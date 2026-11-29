@@ -83,6 +83,9 @@ export function voiceLimitWarning(startedAtMs: number | null, maxSessionSec: num
 
 /** Screen sharing failed for a reason other than the person cancelling the picker. */
 export const VOICE_SCREEN_SHARE_FAILED = "Couldn’t share your screen.";
+/** The browser or the system refused the camera: say where to change it. */
+export const VOICE_CAMERA_BLOCKED = "Camera access is off for this site. Turn it on in the browser’s settings to show what you see.";
+export const VOICE_CAMERA_FAILED = "Couldn’t open the camera.";
 
 /**
  * The one thing to do next once a call is over, or null when there is

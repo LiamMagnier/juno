@@ -8,6 +8,8 @@ export const STAGE_STATES = [
   "muted",
   "muted-speaking",
   "reconnecting",
+  "approval",
+  "camera",
   "error",
   "ended",
 ] as const;

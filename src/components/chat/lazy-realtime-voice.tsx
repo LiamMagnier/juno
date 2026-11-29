@@ -32,6 +32,8 @@ const idle: VoiceController = {
   usage: null,
   muted: false,
   screenSharing: false,
+  cameraOn: false,
+  visualStream: null,
   assistantSpeaking: false,
   userSpeaking: false,
   awaitingResponse: false,
@@ -65,6 +67,8 @@ const idle: VoiceController = {
   toggleMute: () => undefined,
   startScreenShare: async () => undefined,
   stopScreenShare: () => undefined,
+  startCamera: async () => undefined,
+  stopCamera: () => undefined,
 };
 export const IDLE_VOICE: VoiceController = Object.freeze(idle);
 

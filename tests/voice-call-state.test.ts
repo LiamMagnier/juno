@@ -65,6 +65,20 @@ test("muted outranks speaking for the word, while the meter still shows the voic
   assert.equal(view({ muted: true, transport: "connecting" }).state, "connecting");
 });
 
+test("a waiting approval says so, under muted and the transport, over the turn words", () => {
+  const v = view({ awaitingApproval: true, awaitingResponse: true });
+  assert.deepEqual([v.state, v.word, v.mark], ["approval", "Waiting for your approval", "ask"]);
+  // The voice still playing keeps its meter: the meter is a picture of sound.
+  assert.equal(view({ awaitingApproval: true, assistantSpeaking: true }).meter, "alevr");
+  assert.equal(view({ awaitingApproval: true, assistantSpeaking: true }).state, "approval");
+  // Believing you are heard when you are not still comes first.
+  assert.equal(view({ awaitingApproval: true, muted: true }).state, "muted");
+  assert.equal(view({ awaitingApproval: true, transport: "reconnecting" }).state, "reconnecting");
+  // Said once, aloud for a screen reader; answering it says nothing more.
+  assert.equal(voiceCallAnnouncement("listening", "approval"), "Approval needed on screen.");
+  assert.equal(voiceCallAnnouncement("approval", "listening"), null);
+});
+
 test("your own speech reads Listening, the meter does the moving; thinking waits for you to stop", () => {
   assert.equal(view({ userSpeaking: true }).word, "Listening");
   assert.equal(view({ userSpeaking: true }).meter, "you");

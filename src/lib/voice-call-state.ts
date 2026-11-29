@@ -21,6 +21,7 @@ export type VoiceCallState =
   | "thinking"
   | "speaking"
   | "muted"
+  | "approval"
   | "reconnecting"
   | "ended"
   | "error";
@@ -33,6 +34,12 @@ export interface VoiceCallInput {
   assistantSpeaking: boolean;
   /** The call came up at least once. An error after that stopped a call; before it, the call never started. */
   wasLive?: boolean;
+  /**
+   * A tool is waiting on the person's approval and it was not answered
+   * aloud (INTERACTION_SPEC C16 "Waiting for your approval"). The call is
+   * stopped on a card on screen, so the word says so.
+   */
+  awaitingApproval?: boolean;
 }
 
 /**
@@ -41,8 +48,8 @@ export interface VoiceCallInput {
  */
 export type VoiceCallMeter = "you" | "alevr" | "rest" | "none";
 
-/** What stands in the chip's graphic slot: the meter, the working mark, or a warning. */
-export type VoiceCallMark = "meter" | "working" | "alert";
+/** What stands in the chip's graphic slot: the meter, the working mark, a raised hand (an ask), or a warning. */
+export type VoiceCallMark = "meter" | "working" | "ask" | "alert";
 
 export interface VoiceCallView {
   state: VoiceCallState;
@@ -60,6 +67,7 @@ export const VOICE_CALL_WORD: Record<Exclude<VoiceCallState, "error">, string> =
   thinking: "Thinking",
   speaking: "Speaking",
   muted: "Muted",
+  approval: "Waiting for your approval",
   reconnecting: "Reconnecting…",
   ended: "Call ended",
 };
@@ -67,13 +75,18 @@ export const VOICE_CALL_WORD: Record<Exclude<VoiceCallState, "error">, string> =
 /**
  * Total and ordered: the first rule that holds wins.
  *
- * `ended > error > reconnecting > connecting > muted > speaking > thinking > listening`
+ * `ended > error > reconnecting > connecting > muted > approval > speaking > thinking > listening`
  *
  * MUTED OUTRANKS SPEAKING. Believing you are heard when you are not is the
  * one confusion a call must never produce, and the model talking is exactly
  * when people mute (to cough, to answer someone in the room). So the word is
  * "Muted"; the meter still follows the model's voice, because that audio is
  * still playing and the meter is a picture of sound, not a second word.
+ *
+ * APPROVAL OUTRANKS THE TURN WORDS, NOT MUTED. While a tool waits on the
+ * person the call is stopped on a card on screen; "Thinking" there would
+ * say the opposite. Muted still comes first, for the reason above, and the
+ * card is visible either way.
  *
  * Your own speech reads "Listening", as silence does: the hook flips between
  * the two with every syllable, and a word that changed at that rate would be
@@ -103,6 +116,9 @@ export function voiceCallView(input: VoiceCallInput): VoiceCallView {
       edge: assistantSpeaking ? "alevr" : null,
     };
   }
+  if (input.awaitingApproval) {
+    return { state: "approval", word: VOICE_CALL_WORD.approval, meter: assistantSpeaking ? "alevr" : "none", mark: "ask", edge: assistantSpeaking ? "alevr" : null };
+  }
   if (assistantSpeaking) return { state: "speaking", word: VOICE_CALL_WORD.speaking, meter: "alevr", mark: "meter", edge: "alevr" };
   if (awaitingResponse && !userSpeaking) {
     return { state: "thinking", word: VOICE_CALL_WORD.thinking, meter: "none", mark: "working", edge: null };
@@ -130,12 +146,15 @@ export function voiceCallAnnouncement(previous: VoiceCallState | null, next: Voi
       return "Reconnecting.";
     case "muted":
       return "Microphone off.";
+    case "approval":
+      return "Approval needed on screen.";
     case "ended":
       return "The call has ended.";
     case "error":
       return null;
     default:
       if (previous === "muted") return "Microphone on.";
+      if (previous === "approval") return null;
       if (previous === "connecting" || previous === null) return next === "listening" ? "Connected. Listening." : "Connected.";
       if (previous === "reconnecting") return "Reconnected.";
       // listening ⇄ thinking ⇄ speaking: the call is doing its job.
@@ -216,6 +235,11 @@ export class VoiceAnnouncer {
  */
 export function canShareScreen(nav: { mediaDevices?: { getDisplayMedia?: unknown } } | undefined = typeof navigator === "undefined" ? undefined : navigator): boolean {
   return typeof nav?.mediaDevices?.getDisplayMedia === "function";
+}
+
+/** Whether this browser can open a camera at all (phones included, unlike screen sharing). */
+export function canUseCamera(nav: { mediaDevices?: { getUserMedia?: unknown } } | undefined = typeof navigator === "undefined" ? undefined : navigator): boolean {
+  return typeof nav?.mediaDevices?.getUserMedia === "function";
 }
 
 /* ———————————————————————— the meter and the edge, as numbers ———————————————————————— */

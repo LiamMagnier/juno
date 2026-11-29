@@ -171,6 +171,8 @@ function useFakeCall(state: { userSpeaking: boolean; awaitingResponse: boolean; 
     transcript: [],
     muted: false,
     screenSharing: false,
+    cameraOn: false,
+    visualStream: null,
     memory: false,
     persona: false,
     levelRef,
@@ -183,6 +185,8 @@ function useFakeCall(state: { userSpeaking: boolean; awaitingResponse: boolean; 
     interrupt: noop,
     startScreenShare: noop,
     stopScreenShare: noop,
+    startCamera: async () => undefined,
+    stopCamera: () => undefined,
     start: noop,
     stop: noop,
   } as unknown as Parameters<typeof voiceCallParts>[0]["voice"];

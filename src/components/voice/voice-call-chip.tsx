@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { GalaxyMark } from "@/components/brand/galaxy-mark";
 import { onVoiceFrame } from "@/components/voice/voice-level-loop";
+import { Hand } from "@/components/ui/icons";
 import { StatusIcons } from "@/lib/app-icons";
 import { TIMING } from "@/lib/interaction";
 import { useReducedMotion } from "@/lib/motion-preference";
@@ -59,6 +60,10 @@ export function VoiceCallChip({ view, stop }: { view: VoiceCallView; stop?: Reac
         <span className="voice-chip-face text-foreground" data-shown={view.mark === "working"}>
           <GalaxyMark phase={view.mark === "working" ? "thinking" : "idle"} size={16} />
         </span>
+        {/* An ask: the raised hand Activity uses for "Needs you", in its ink. */}
+        <span className="voice-chip-face text-status-needs-you-ink" data-shown={view.mark === "ask"}>
+          <Hand className="size-4" />
+        </span>
         <span className="voice-chip-face text-destructive-ink" data-shown={view.mark === "alert"}>
           <StatusIcons.warning className="size-4" />
         </span>
@@ -69,7 +74,7 @@ export function VoiceCallChip({ view, stop }: { view: VoiceCallView; stop?: Reac
         className={cn(
           "grid min-w-0 whitespace-nowrap text-ui font-medium transition-colors duration-fast",
           // Muted and a failed call are the states a person acts on: full ink.
-          view.state === "speaking" || view.state === "listening" || view.state === "muted" || view.state === "error" ? "text-foreground" : "text-muted-foreground"
+          view.state === "speaking" || view.state === "listening" || view.state === "muted" || view.state === "approval" || view.state === "error" ? "text-foreground" : "text-muted-foreground"
         )}
       >
         {words.map((entry) => (

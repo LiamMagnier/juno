@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { VOICE_SCREEN_SHARE_FAILED, voiceEndedCopy, voiceErrorCopy, voiceLimitWarning, voiceStartErrorCopy } from "@/lib/voice-copy";
-import { canShareScreen } from "@/lib/voice-call-state";
+import { VOICE_CAMERA_BLOCKED, VOICE_CAMERA_FAILED, VOICE_SCREEN_SHARE_FAILED, voiceEndedCopy, voiceErrorCopy, voiceLimitWarning, voiceStartErrorCopy } from "@/lib/voice-copy";
+import { canShareScreen, canUseCamera } from "@/lib/voice-call-state";
 import { createCallWakeLock, createVoiceHeartbeat, type CallWakeLock, type VoiceHeartbeat } from "@/lib/voice-keepalive";
 import { getAudioContext } from "@/lib/audio-context";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
@@ -324,7 +324,16 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
   const [transcript, setTranscript] = React.useState<RealtimeTranscriptLine[]>([]);
   const [usage, setUsage] = React.useState<RealtimeUsage | null>(null);
   const [muted, setMuted] = React.useState(false);
-  const [screenSharing, setScreenSharing] = React.useState(false);
+  /**
+   * What the model can see, if anything: the screen or the camera. One at a
+   * time, because the relay takes frames from one source (`video.frame`);
+   * turning one on turns the other off. The stream is kept for the call's
+   * own self-view, so what is being sent is never a secret.
+   */
+  const [visualKind, setVisualKind] = React.useState<"screen" | "camera" | null>(null);
+  const [visualStream, setVisualStream] = React.useState<MediaStream | null>(null);
+  const screenSharing = visualKind === "screen";
+  const cameraOn = visualKind === "camera";
   const [error, setError] = React.useState<string | null>(null);
   const [closedReason, setClosedReason] = React.useState<string | null>(null);
   /** This call came up at least once: an error after that stopped a call, before it the call never started. */
@@ -746,7 +755,8 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
       video.pause();
       video.srcObject = null;
     }
-    setScreenSharing(false);
+    setVisualKind(null);
+    setVisualStream(null);
   }, []);
 
   /** Release every browser resource owned by the current generation. */
@@ -1606,14 +1616,14 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
     turnAttachmentsRef.current.clear();
   }, []);
 
-  const startScreenShare = React.useCallback(async () => {
+  const startVisual = React.useCallback(async (kind: "screen" | "camera") => {
     const generation = generationRef.current;
     const providerEpoch = providerEpochRef.current;
     const socket = wsRef.current;
     if (
       statusRef.current !== "live" ||
       !capsRef.current?.screenInput ||
-      !canShareScreen() ||
+      !(kind === "screen" ? canShareScreen() : canUseCamera()) ||
       !socket ||
       socket.readyState !== WebSocket.OPEN
     ) return;
@@ -1621,7 +1631,10 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
     let stream: MediaStream | null = null;
     let video: HTMLVideoElement | null = null;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 2 }, audio: false });
+      stream =
+        kind === "screen"
+          ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 2 }, audio: false })
+          : await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, frameRate: { ideal: 15 } }, audio: false });
       const isCurrent = () =>
         generationRef.current === generation &&
         providerEpochRef.current === providerEpoch &&
@@ -1649,7 +1662,8 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
       stopScreenShare();
       screenStreamRef.current = activeStream;
       screenVideoRef.current = activeVideo;
-      setScreenSharing(true);
+      setVisualKind(kind);
+      setVisualStream(activeStream);
       const canvas = document.createElement("canvas");
       activeStream.getVideoTracks()[0]?.addEventListener(
         "ended",
@@ -1682,16 +1696,23 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
         video.srcObject = null;
       }
       if (stream && screenStreamRef.current === stream) stopScreenShare();
-      // Cancelling the browser's picker is a choice, not a failure: quiet.
-      // Anything else used to fail silently too, leaving the person to
-      // wonder whether the model could see their screen.
-      const cancelled = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "AbortError");
-      if (!cancelled) {
+      // Cancelling the browser's screen picker is a choice, not a failure:
+      // quiet. A camera refused is different: there was no picker to cancel,
+      // so a blocked permission is said, or the person is left wondering
+      // whether the model can see them. Anything else is said too.
+      const denied = err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "AbortError");
+      if (kind === "screen" && !denied) {
         console.warn("[voice] screen share failed:", err);
         setNotice(VOICE_SCREEN_SHARE_FAILED);
+      } else if (kind === "camera") {
+        console.warn("[voice] camera failed:", err);
+        setNotice(denied ? VOICE_CAMERA_BLOCKED : VOICE_CAMERA_FAILED);
       }
     }
   }, [stopScreenShare]);
+
+  const startScreenShare = React.useCallback(() => startVisual("screen"), [startVisual]);
+  const startCamera = React.useCallback(() => startVisual("camera"), [startVisual]);
 
   const end = React.useCallback(() => {
     generationRef.current += 1;
@@ -1778,6 +1799,10 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
     usage,
     muted,
     screenSharing,
+    /** The camera is what the model sees (frames at about one a second). */
+    cameraOn,
+    /** The screen or camera stream being sent, for the call's self-view; null when nothing is. */
+    visualStream,
     assistantSpeaking,
     userSpeaking,
     awaitingResponse,
@@ -1827,5 +1852,8 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
     toggleMute,
     startScreenShare,
     stopScreenShare,
+    startCamera,
+    /** Stops whatever is being shown, screen or camera (one source at a time). */
+    stopCamera: stopScreenShare,
   };
 }

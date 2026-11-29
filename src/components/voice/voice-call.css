@@ -41,6 +41,12 @@
   animation: voice-part-in var(--dur-fast) var(--ease-out-soft) both;
   animation-delay: calc(var(--voice-i, 0) * var(--stagger-tile) / 2);
 }
+/* The self-view (camera or shared screen) arrives the way the call's parts
+   do, on the base rung so a picture appearing is noticed; its travel is the
+   parts' own and collapses with them under reduced motion. */
+.voice-self-view {
+  animation: voice-part-in var(--dur-base) var(--ease-out-soft) both;
+}
 .voice-call-end {
   animation: voice-end-in var(--dur-fast) var(--ease-out-expo) both;
 }

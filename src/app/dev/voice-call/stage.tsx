@@ -71,6 +71,10 @@ interface CallState {
   error: string | null;
   closedReason: string | null;
   endedNote: string | null;
+  /** A tool waiting on the person's approval (the chip says so). */
+  approval?: boolean;
+  /** The camera is on: the self-view shows a synthetic picture (no real camera in a gallery). */
+  camera?: boolean;
 }
 
 const LIVE: CallState = {
@@ -103,6 +107,10 @@ function snapshotFor(state: StageState): CallState | null {
       return { ...LIVE, muted: true, assistantSpeaking: true };
     case "reconnecting":
       return { ...LIVE, status: "reconnecting" };
+    case "approval":
+      return { ...LIVE, approval: true };
+    case "camera":
+      return { ...LIVE, userSpeaking: true, camera: true };
     case "error":
       return { ...LIVE, status: "error", error: "Gemini 3.8 Live stopped responding. Try again." };
     case "ended":
@@ -137,9 +145,42 @@ function controllerFor(call: CallState, actions: { set: (next: Partial<CallState
     reconnectAttempt: call.status === "reconnecting" ? 1 : 0,
     transcript: [],
     screenSharing: false,
+    cameraOn: !!call.camera,
+    visualStream: call.camera ? syntheticCameraStream() : null,
     memory: live,
     persona: false,
-    toolActivity: [],
+    toolActivity: call.approval
+      ? [{
+          id: "t1",
+          name: "gmail_send",
+          label: "Send the reply to Dana",
+          status: "awaiting_approval",
+          spoken: true,
+          answeredAloud: null,
+          approval: {
+            id: "ap1",
+            surface: "voice",
+            sessionId: "s1",
+            conversationId: null,
+            connectorId: "gmail",
+            connectorLabel: "Gmail",
+            toolName: "gmail_send",
+            action: "Send email",
+            riskClass: "external_write",
+            preview: "To: Dana Reyes — Re: Thursday's review. “Thursday at 2 works, I'll bring the draft.”",
+            detail: {},
+            receiptDigest: "gallery",
+            status: "pending",
+            decision: null,
+            canAllowScope: false,
+            derivedFromUntrusted: false,
+            expiresAt: new Date(Date.now() + 9 * 60_000).toISOString(),
+            decidedAt: null,
+            completedAt: null,
+            createdAt: AT,
+          },
+        }]
+      : [],
     toolsOffered: null,
     levelRef: { current: 0 },
     audioStreams: { mic: null, output: null },
@@ -148,11 +189,44 @@ function controllerFor(call: CallState, actions: { set: (next: Partial<CallState
     toggleMute: () => actions.set({ muted: !call.muted }),
     startScreenShare: async () => undefined,
     stopScreenShare: noop,
+    startCamera: async () => actions.set({ camera: true }),
+    stopCamera: () => actions.set({ camera: false }),
     switchProvider: noop,
     setThinking: noop,
     setEffort: noop,
     start: async () => undefined,
   } as unknown as Controller;
+}
+
+/**
+ * A camera stand-in for the gallery: a slowly changing canvas, so the
+ * self-view tile can be seen and measured without a device. One stream for
+ * the page, so re-renders do not open new ones.
+ */
+let galleryCamera: MediaStream | null = null;
+function syntheticCameraStream(): MediaStream | null {
+  if (typeof document === "undefined") return null;
+  if (galleryCamera) return galleryCamera;
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 240;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || typeof canvas.captureStream !== "function") return null;
+  const draw = (t: number) => {
+    const g = ctx.createLinearGradient(0, 0, 320, 240);
+    g.addColorStop(0, `hsl(${(t / 80) % 360} 30% 55%)`);
+    g.addColorStop(1, "hsl(220 12% 22%)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 320, 240);
+    ctx.fillStyle = "hsl(0 0% 100% / 0.85)";
+    ctx.beginPath();
+    ctx.arc(160, 110, 46, 0, Math.PI * 2);
+    ctx.fill();
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+  galleryCamera = canvas.captureStream(15);
+  return galleryCamera;
 }
 
 declare global {

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { flushSync } from "react-dom";
-import { CallEnd, CallMic, CallMicOff, CallSettings, CallStop, MonitorUp, MonitorX } from "@/components/ui/icons";
+import { CallEnd, CallMic, CallMicOff, CallSettings, CallStop, MonitorUp, MonitorX, Video } from "@/components/ui/icons";
 import { ActionIcons, StatusIcons } from "@/lib/app-icons";
 import { Badge } from "@/components/ui/badge";
 import { IconSwap } from "@/components/ui/icon-swap";
@@ -12,7 +12,7 @@ import { ApprovalCard } from "@/components/chat/approval-card";
 import { GalaxyMark } from "@/components/brand/galaxy-mark";
 import { useRealtimeVoice, type VoiceToolActivity } from "@/hooks/use-realtime-voice";
 import { voiceToolStatusWord } from "@/lib/voice-tool-activity";
-import { canShareScreen, voiceCallView, type VoiceCallState, type VoiceCallView } from "@/lib/voice-call-state";
+import { canShareScreen, canUseCamera, voiceCallView, type VoiceCallState, type VoiceCallView } from "@/lib/voice-call-state";
 import { voiceRestartLabel } from "@/lib/voice-copy";
 import { inputModality } from "@/lib/input-modality";
 import {
@@ -130,6 +130,8 @@ function viewOf(voice: VoiceController): VoiceCallView {
     awaitingResponse: voice.awaitingResponse,
     assistantSpeaking: voice.assistantSpeaking,
     wasLive: voice.wasLive,
+    // The same test as the approval chips below: asked, and not answered aloud.
+    awaitingApproval: (voice.toolActivity ?? []).some((entry) => entry.status === "awaiting_approval" && !!entry.approval && !entry.answeredAloud),
   });
 }
 
@@ -311,6 +313,24 @@ export function VoiceCallControls({
               <IconSwap swapped={voice.muted} from={<CallMic className="size-[18px]" />} to={<CallMicOff className="size-[18px]" />} />
             </CallButton>
           </span>
+          {/* The camera, where the model takes pictures (screenInput: frames
+              about once a second) and the browser has one: phones included,
+              which cannot share a screen. On, it replaces a shared screen. */}
+          {voice.capabilities?.screenInput && live && canUseCamera() && (
+            <span className="voice-call-part" style={{ "--voice-i": 1 } as React.CSSProperties}>
+              <CallButton
+                onClick={() => {
+                  if (voice.cameraOn) voice.stopCamera();
+                  else void voice.startCamera();
+                }}
+                pressed={voice.cameraOn}
+                label="Show your camera"
+                tooltip={voice.cameraOn ? "Turn camera off" : "Turn camera on"}
+              >
+                <Video className="size-4.5" />
+              </CallButton>
+            </span>
+          )}
           {voice.capabilities?.screenInput && live && canShareScreen() && (
             <span className="voice-call-part" style={{ "--voice-i": 1 } as React.CSSProperties}>
               <CallButton
@@ -386,9 +406,43 @@ const NOTICE_GLYPH = "mt-0.5 size-3.5 shrink-0";
 export function VoiceCallNotices({ voice }: { voice: VoiceController }) {
   return (
     <>
+      <VoiceSelfView voice={voice} />
       <VoiceCallNotice voice={voice} />
       <VoiceToolActivityRow voice={voice} />
     </>
+  );
+}
+
+/**
+ * WHAT ALEVR CAN SEE, ON SCREEN WHILE IT SEES IT. The camera or the shared
+ * screen as a small tile above the composer, right-aligned with the call's
+ * controls: the person always knows a picture is leaving, and of what. The
+ * camera is mirrored, as a self-view is everywhere; a screen is not.
+ * Decorative for a screen reader: the pressed Camera or Share button and its
+ * name already say that a picture is being shown.
+ */
+function VoiceSelfView({ voice }: { voice: VoiceController }) {
+  const ref = React.useRef<HTMLVideoElement>(null);
+  const stream = voice.visualStream;
+  React.useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    video.srcObject = stream;
+    if (stream) void video.play().catch(() => undefined);
+  }, [stream]);
+  if (!stream) return null;
+  return (
+    <div className="mx-auto mb-2 flex w-full max-w-[39rem] justify-end max-sm:px-4" aria-hidden="true">
+      <video
+        ref={ref}
+        muted
+        playsInline
+        className={cn(
+          "voice-self-view h-[7.5rem] w-40 rounded-card bg-secondary object-cover shadow-float max-sm:h-32 max-sm:w-24",
+          voice.cameraOn && "-scale-x-100"
+        )}
+      />
+    </div>
   );
 }
 
