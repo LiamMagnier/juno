@@ -79,6 +79,8 @@ jobs:
           npm ci --prefix relay
           npm ci --prefix runner/agent-core
           npm run build --prefix runner/agent-core
+          # tests/code-v2-env-link.test.ts starts the env server itself.
+          npm ci --prefix runner/env-server
           ./scripts/release-gates.sh
           npm run design:editor:check
           npm run native:contract:check

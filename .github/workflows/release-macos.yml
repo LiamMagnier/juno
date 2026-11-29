@@ -136,6 +136,10 @@ jobs:
           npm ci --prefix runner/agent-core
           npm run build --prefix runner/agent-core
           npm test --prefix runner/agent-core
+          # tests/code-v2-env-link.test.ts starts the env server itself, as
+          # deploy.yml's test job prepares it; without its dependencies the
+          # 1.13.1 release stopped in the web gates.
+          npm ci --prefix runner/env-server
 
       - name: Web and contract release gates
         run: |
