@@ -26,16 +26,34 @@
    hovered fill it takes the on-fill ink, as every caption on a fill does. */
 .orbit-filters > button > span { font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
 .orbit-filters > button:hover > span, .orbit-filters > button[aria-pressed=true] > span { color: hsl(var(--muted-foreground-on-fill)); }
-.orbit-crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-.orbit-crew__agent { display: flex; flex-direction: column; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: theme("borderRadius.card"); background: hsl(var(--card)); }
-.orbit-crew__agent:hover, .orbit-crew__agent:focus-within { border-color: hsl(var(--foreground) / .24); }
-.orbit-agent-card { display: flex; flex: 1; align-items: center; gap: .75rem; min-height: 4.5rem; padding: .75rem 3rem .5rem .875rem; }
+/* THE ROSTER IS A LIST, ONE ROW PER AGENT (2026-11-29). It was a grid of
+   bordered cards, each a face, a role, a sentence, a machine line, a footer
+   of buttons and a menu: six objects per agent, and status said up to four
+   times. A row says it once: the face (which draws the state), the name, one
+   sentence, where it runs and when it last acted, its one task action, its
+   menu. No box: the menu recipe's tone under the pointer (0ms in, 120ms
+   out), concentric with the list's own edge. */
+.orbit-crew { display: flex; flex-direction: column; gap: 2px; }
+.orbit-crew__agent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "card when actions";
+  align-items: center;
+  column-gap: 4px;
+  min-height: 64px;
+  padding-inline-end: 44px;
+  border-radius: theme("borderRadius.control");
+  transition: background-color var(--dur-fast) var(--ease-out-soft);
+}
+.orbit-crew__agent:hover, .orbit-crew__agent:focus-within { background: hsl(var(--accent)); transition-duration: 0ms; }
+.orbit-crew__agent .orbit-crew__more { top: 50%; transform: translateY(-50%); }
+.orbit-agent-card { grid-area: card; display: flex; min-width: 0; align-items: center; gap: .75rem; min-height: 64px; padding: .5rem .75rem; border-radius: inherit; }
 .orbit-crew__face { display: block; flex-shrink: 0; }
-.orbit-agent-card__open { color: hsl(var(--muted-foreground)); opacity: 0; transition: opacity var(--dur-fast); }
-.orbit-agent-card:hover .orbit-agent-card__open, .orbit-agent-card:focus-visible .orbit-agent-card__open { opacity: 1; }
-.orbit-agent-card:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: calc(theme("borderRadius.card") - 1px); }
-@media (hover: none) { .orbit-agent-card__open { opacity: 1; } }
-.orbit-crew__when { padding: 0 .875rem .625rem; }
+.orbit-agent-card__open { display: none; }
+.orbit-agent-card:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.orbit-crew__when { grid-area: when; display: flex; align-items: center; gap: 6px; padding-inline: .5rem; max-width: 14rem; }
+.orbit-crew__agent .orbit-agent-actions { grid-area: actions; padding: 0; border-top: 0; }
+.orbit-crew__agent:hover .orbit-crew__when, .orbit-crew__agent:focus-within .orbit-crew__when { color: hsl(var(--muted-foreground-on-fill)); }
 .orbit-workspace-nav { display: flex; flex-wrap: wrap; gap: .125rem; margin: 0 0 1rem -.5rem; }
 .orbit-workspace-nav a { display: inline-flex; min-height: 36px; align-items: center; gap: .5rem; padding-inline: .625rem; border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); font-size: 13px; }
 .orbit-workspace-nav a:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
@@ -54,7 +72,6 @@
   .orbit-roster { grid-area: roster; }
   .orbit-machines { grid-area: computers; }
 }
-@container page (min-width: 56rem) { .orbit-crew { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container page (14rem <= width < 40rem) {
   .orbit-heading .app-section-heading-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .orbit-heading .app-section-heading-actions { margin-block-start: 0; }
@@ -64,9 +81,10 @@
   .orbit-heading p { margin-block-start: .5rem; }
   .orbit-search { width: min(12rem, 54%); min-height: 44px; }
   .orbit-search input { font-size: 16px; }
-  .orbit-crew { grid-template-columns: minmax(0, 1fr); }
-  .orbit-agent-actions { padding: 4px; }
-  .orbit-agent-computer, .orbit-agent-task { flex: 1; justify-content: flex-start; white-space: nowrap; }
+  /* A phone's row: the face, the name and its sentence, the menu. Where it
+     runs and its actions live in the menu's neighbour, the thread. */
+  .orbit-crew__agent { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card"; }
+  .orbit-crew__when, .orbit-crew__agent .orbit-agent-actions { display: none; }
   .orbit-filters > button { padding-inline: 7px; min-height: 44px; }
 }
 @container page (max-width: 22rem) {

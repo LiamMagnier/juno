@@ -123,18 +123,22 @@ function CrewTile({ agent, size, asked, href, machine, onChanged }: { agent: Cli
         <span className="orbit-crew__face">
           <AgentPresence avatar={agent.avatar} state={drawnState(agent)} size={size} gaze />
         </span>
+        {/* Two lines: the name (its role after it, quieter), then one
+            sentence of what it is doing. The face already draws the state. */}
         <span className="grid min-w-0 gap-0.5">
-          <span className="truncate text-body font-semibold">{agent.name}</span>
-          {agent.role && <span className="truncate text-caption text-muted-foreground">{agent.role}</span>}
+          <span className="truncate text-ui">
+            <span className="font-medium text-foreground">{agent.name}</span>
+            {agent.role ? <span className="text-muted-foreground group-hover/tile:text-muted-on-fill">{` · ${agent.role}`}</span> : null}
+          </span>
           {!asked && (
-            <span className={cn("line-clamp-2 text-ui leading-5", busy ? "text-foreground" : "text-muted-foreground")} aria-live="polite">
-              {lead ? <><span className="text-muted-foreground">{lead}</span> {task}</> : words}
+            <span className={cn("truncate text-caption", busy ? "text-foreground" : "text-muted-foreground group-hover/tile:text-muted-on-fill")} aria-live="polite">
+              {lead ? <><span className="text-muted-foreground group-hover/tile:text-muted-on-fill">{lead}</span> {task}</> : words}
             </span>
           )}
         </span>
         <ArrowUpRight className="orbit-agent-card__open size-4" aria-hidden="true" />
       </Link>
-      <span className="orbit-crew__when flex items-center gap-1.5 text-caption text-muted-foreground">
+      <span className="orbit-crew__when text-caption text-muted-foreground">
         <MachineIcon className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{machine.name}</span>
         {last && <span className="tabular-nums">{last}</span>}
