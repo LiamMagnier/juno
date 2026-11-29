@@ -87,7 +87,7 @@ export function CloudFilePicker({ open, onOpenChange, ...body }: CloudFilePicker
   const busy = React.useRef(false);
   return (
     <Dialog open={open} onOpenChange={(next) => !busy.current && onOpenChange(next)}>
-      <DialogContent className="max-w-2xl overflow-hidden p-6">
+      <DialogContent className="max-w-dialog-wide overflow-hidden p-6">
         <CloudFilePickerBody {...body} busy={busy} onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>

@@ -83,7 +83,7 @@ export function ResetDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Reset memory?</DialogTitle>
           <DialogDescription>

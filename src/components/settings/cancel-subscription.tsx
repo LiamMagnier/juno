@@ -164,7 +164,7 @@ export function CancelSubscription() {
             Cancel subscription
           </Button>
         </DialogTrigger>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>Cancel your subscription</DialogTitle>
             <DialogDescription>Check the details below, then notify the cancellation.</DialogDescription>

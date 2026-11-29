@@ -172,7 +172,7 @@ export function CodeSessionMenu({ conversation }: { conversation: ClientConversa
       </DropdownMenu>
 
       <Dialog open={renaming} onOpenChange={setRenaming}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>Rename this session</DialogTitle>
             <DialogDescription>

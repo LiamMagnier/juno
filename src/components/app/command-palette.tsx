@@ -1717,7 +1717,7 @@ function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (
           40rem, not 32: at 512px a column was 216px, and off a Mac five
           labels wrapped beside a "Ctrl+Shift+C" cap ("Copy the last /
           response", "Focus the / composer"). Every row is one line now. */}
-      <DialogContent className="max-w-[40rem]">
+      <DialogContent className="max-w-dialog-wide">
         <DialogTitle>Keyboard shortcuts</DialogTitle>
         <div className="mt-1 grid gap-4 sm:grid-cols-2 sm:gap-x-8">
           {columns.map((column, ci) => (

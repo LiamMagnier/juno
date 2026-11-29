@@ -88,7 +88,7 @@ export function SubmitDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-dialog">
         <DialogHeader>
           <DialogTitle>Request a feature</DialogTitle>
           <DialogDescription>{`Tell us what would make ${PRODUCT_NAME} better. Others can vote it up.`}</DialogDescription>

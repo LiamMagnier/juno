@@ -51,7 +51,7 @@ export function IncognitoLeaveDialog({
     >
       <DialogContent
         role="alertdialog"
-        className="max-w-sm"
+        className="max-w-dialog-sm"
         data-incognito-leave=""
         hideClose
         onOpenAutoFocus={(event) => {

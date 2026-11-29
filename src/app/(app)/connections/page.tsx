@@ -357,7 +357,7 @@ export default function ConnectionsPage() {
       </p>
 
       <Dialog open={permissionTarget !== null} onOpenChange={(open) => !open && setPermissionTarget(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>{`Allow ${PRODUCT_NAME} to use this app?`}</DialogTitle>
             <DialogDescription>Its tools become available when you add it to a chat. Your action approval policy still applies.</DialogDescription>

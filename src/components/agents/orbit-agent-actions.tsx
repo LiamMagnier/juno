@@ -134,7 +134,7 @@ function OrbitTaskDialog({ agent, onStarted }: { agent: ClientAgent; onStarted: 
           <Plus className="size-4.5" aria-hidden="true" /> New task
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-dialog">
         <DialogHeader>
           <DialogTitle>Start a task with {agent.name}</DialogTitle>
           <DialogDescription>Describe the result you want. You can follow progress in {agent.name}’s chat and Activity.</DialogDescription>

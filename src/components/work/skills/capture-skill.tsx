@@ -223,7 +223,7 @@ function CaptureSkillDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-dialog-wide">
         <DialogHeader>
           <DialogTitle>Save this task as a skill</DialogTitle>
           {/*

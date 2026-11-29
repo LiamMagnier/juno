@@ -82,7 +82,7 @@ export function ShareCopyButton({
         <Phrase text={busy ? SHARE_REMIX_COPY.making : SHARE_REMIX_COPY.label} />
       </Button>
       <Dialog open={asking} onOpenChange={(open) => !busy && setAsking(open)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>
               <Phrase text={SHARE_REMIX_COPY.title} />

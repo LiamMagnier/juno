@@ -364,7 +364,7 @@ export function ArtifactLifecycleActions({
       </ConfirmDialog>
 
       <Dialog open={renaming} onOpenChange={(open) => !busy && setRenaming(open)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-dialog-sm">
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -401,7 +401,7 @@ export function ArtifactLifecycleActions({
       </Dialog>
 
       <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-dialog">
           <DialogHeader>
             <DialogTitle>
               <Phrase text={LIFECYCLE_COPY.historyTitle} />

@@ -139,7 +139,7 @@ export function AddMcpServerDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent bare hideClose className="flex max-w-md flex-col gap-0 overflow-hidden">
+      <DialogContent bare hideClose className="flex max-w-dialog-sm flex-col gap-0 overflow-hidden">
         <div className="flex shrink-0 items-start gap-3 border-b border-border/60 p-5 pb-4">
           <span className="surface-inset flex size-10 shrink-0 items-center justify-center rounded-field text-muted-foreground">
             <Plug className="size-5" />

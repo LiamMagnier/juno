@@ -76,7 +76,7 @@ export function ConfirmDialog({
       <DialogContent
         role="alertdialog"
         hideClose
-        className="max-w-sm"
+        className="max-w-dialog-sm"
         {...(description ? {} : { "aria-describedby": undefined })}
         onOpenAutoFocus={(event) => {
           event.preventDefault();

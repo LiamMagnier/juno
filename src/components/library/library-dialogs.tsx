@@ -62,7 +62,7 @@ export function RenameFileDialog({
   return (
     <Dialog open={!!item} onOpenChange={(open) => !saving && onOpenChange(open)}>
       <DialogContent
-        className="max-w-sm"
+        className="max-w-dialog-sm"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           const input = inputRef.current;
@@ -173,7 +173,7 @@ export function FileVersionsDialog({
 
   return (
     <Dialog open={!!item} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Versions</DialogTitle>
           <DialogDescription>Restoring an earlier version keeps the current one.</DialogDescription>

@@ -888,7 +888,7 @@ export function LinksAdmin() {
       </Card>
 
       <Dialog open={takedownOpen} onOpenChange={(open) => !open && !takingDown && closeTakedown()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>
               Take down <span className="break-words">“{takedownTarget?.title || "Untitled"}”</span>?

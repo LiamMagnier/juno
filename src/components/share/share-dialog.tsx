@@ -411,7 +411,7 @@ export function ShareDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>{title ?? (kind === "CHAT" ? "Share this chat" : peopleAllowed ? "Share this artifact" : "Publish this artifact")}</DialogTitle>
           {/* A caller's description is about its link (a Code session's), so it

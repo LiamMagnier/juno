@@ -89,7 +89,7 @@ export function ProjectLibraryDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !adding && onOpenChange(next)}>
-      <DialogContent className="max-w-[560px]">
+      <DialogContent className="max-w-dialog">
         <DialogHeader>
           <div className="flex items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-secondary text-muted-foreground" aria-hidden="true">

@@ -207,7 +207,7 @@ function TeamEditor({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className="cv2-team-dialog max-w-[42rem]">
+      <DialogContent className="cv2-team-dialog max-w-dialog-wide">
         <DialogHeader>
           <DialogTitle>Orchestrator</DialogTitle>
           <DialogDescription>{editing ? `Choose a model for ${editing.label}.` : "Choose how Code runs this task."}</DialogDescription>

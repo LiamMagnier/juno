@@ -157,7 +157,7 @@ export function CredentialsDialog({
 
   return (
     <Dialog open={!!connector} onOpenChange={(open) => !open && !busy && onOpenChange(open)}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Connect {connector?.label}</DialogTitle>
           <DialogDescription>

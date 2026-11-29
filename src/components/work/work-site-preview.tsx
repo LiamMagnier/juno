@@ -615,7 +615,7 @@ function WorkSitePreview({ artifactId, version, title, open, onOpenChange }: Pre
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         // A preview is the one dialog in Work whose content is the point, so it
-        // takes the width and the height rather than the `max-w-lg` default —
+        // takes the width and the height rather than the `max-w-dialog` default —
         // and it does not scroll, because the frame inside it does. `bare`
         // with the house inset: its rows are its own (header, then the frame).
         bare
@@ -776,7 +776,7 @@ function WorkReportPreview({ artifactId, version, title, open, onOpenChange }: P
         // 64rem is a measure nobody can read a paragraph across. This one
         // scrolls, because there is no frame inside it to do the scrolling.
         bare
-        className="h-[min(48rem,calc(100dvh-2rem))] max-w-3xl grid-rows-[auto_minmax(0,1fr)] overflow-hidden p-5 sm:p-6"
+        className="h-[min(48rem,calc(100dvh-2rem))] max-w-dialog-wide grid-rows-[auto_minmax(0,1fr)] overflow-hidden p-5 sm:p-6"
       >
         <DialogHeader>
           {/* pr-10 so a long report title never runs under the close button. */}

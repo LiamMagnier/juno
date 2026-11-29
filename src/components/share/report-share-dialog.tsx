@@ -128,7 +128,7 @@ export function ReportShareButton({ token }: { token: string }) {
           Report
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Report this page</DialogTitle>
           <DialogDescription>

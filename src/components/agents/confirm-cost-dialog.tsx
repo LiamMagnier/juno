@@ -34,7 +34,7 @@ export function ConfirmCostDialog({
   }, [pending]);
   return (
     <Dialog open={pending !== null} onOpenChange={(open) => (!open ? onAnswer(false) : undefined)}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Start this task?</DialogTitle>
           <DialogDescription>

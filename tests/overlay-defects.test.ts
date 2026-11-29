@@ -100,7 +100,7 @@ test("every confirmation is the one ConfirmDialog: one width, Cancel first and f
   const confirm = read("src/components/ui/confirm-dialog.tsx");
   assert.match(confirm, /role="alertdialog"/);
   assert.match(confirm, /hideClose/);
-  assert.match(confirm, /className="max-w-sm"/);
+  assert.match(confirm, /className="max-w-dialog-sm"/);
   assert.match(confirm, /cancelRef\.current\?\.focus\(/);
   assert.match(confirm, /if \(!next && busy\) return;/);
   assert.match(confirm, /<Button ref=\{cancelRef\} type="button" variant="ghost"/);
@@ -180,7 +180,7 @@ test("the skill and MCP dialogs are the house dialog: radius, motion, exit, focu
   const mcp = read("src/components/connections/add-mcp-server-dialog.tsx");
   // On the shared primitive, whose modal-out keyframe plays through Radix
   // presence: no framer exit left without an AnimatePresence to run it.
-  assert.match(mcp, /<DialogContent bare hideClose className="flex max-w-md flex-col gap-0 overflow-hidden">/);
+  assert.match(mcp, /<DialogContent bare hideClose className="flex max-w-dialog-sm flex-col gap-0 overflow-hidden">/);
   assert.doesNotMatch(mcp, /framer-motion|exit=\{/);
 });
 

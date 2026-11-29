@@ -168,7 +168,7 @@ export function SharedArtifactViewer({
       </TabsContent>
 
       <Dialog open={consent !== null} onOpenChange={(open) => !open && answerConsent("denied")}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>Let this app use AI?</DialogTitle>
             <DialogDescription>

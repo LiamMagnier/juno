@@ -86,7 +86,7 @@ export function MoveSkillDialog({
   const unchanged = choice === (current ?? NO_PROJECT);
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !busy ? onCancel() : undefined)}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Move to a project</DialogTitle>
           <DialogDescription>

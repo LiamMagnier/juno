@@ -238,7 +238,7 @@ function TwoStepSetupDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (busy ? undefined : onOpenChange(next))}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         {recoveryCodes ? (
           <>
             <DialogHeader>
@@ -519,7 +519,7 @@ function PasswordRow({ hasPassword, email }: { hasPassword: boolean; email: stri
           }
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>Change your password</DialogTitle>
             <DialogDescription>
@@ -627,7 +627,7 @@ function EmailRow({ hasPassword }: { hasPassword: boolean }) {
           }
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>Change your email address</DialogTitle>
             <DialogDescription>

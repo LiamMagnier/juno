@@ -119,7 +119,7 @@ export function ReviewDeck({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent bare hideClose aria-describedby={undefined} className="rv flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[30rem]">
+      <DialogContent bare hideClose aria-describedby={undefined} className="rv flex flex-col gap-0 overflow-hidden p-0 sm:max-w-dialog-sm">
         <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
           <div className="min-w-0">
             <DialogTitle className="text-body font-semibold tracking-[-0.01em]">Review memory</DialogTitle>

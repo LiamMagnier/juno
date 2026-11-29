@@ -193,6 +193,14 @@ const config: Config = {
           measure: "hsl(var(--canvas-measure) / <alpha-value>)",
         },
       },
+      // The dialog's three widths (DIRECTION §5: 440 small, 560 default,
+      // 720 wide). Dialogs had seven (384 to 768); every DialogContent names
+      // one of these, and only full-screen viewers set their own.
+      maxWidth: {
+        "dialog-sm": "27.5rem",
+        dialog: "35rem",
+        "dialog-wide": "45rem",
+      },
       borderRadius: {
         // The Soft UI radius ladder (docs/design/SOFT_UI.md §2.3), single source.
         //

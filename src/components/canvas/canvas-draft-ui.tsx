@@ -89,7 +89,7 @@ export function CloseWithDraftDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent className="max-w-sm" data-canvas-close-dialog="">
+      <DialogContent className="max-w-dialog-sm" data-canvas-close-dialog="">
         <DialogHeader>
           <DialogTitle>
             <Phrase text={CANVAS_DRAFT_COPY.closeTitle} />

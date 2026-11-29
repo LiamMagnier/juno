@@ -2109,7 +2109,7 @@ export function AppSidebar({
         />
 
         <Dialog open={renameTarget !== null} onOpenChange={(o) => !o && setRenameTarget(null)}>
-          <DialogContent className="max-w-sm">
+          <DialogContent className="max-w-dialog-sm">
             <DialogHeader>
               <DialogTitle>Rename project</DialogTitle>
               <DialogDescription>Change the name of this project.</DialogDescription>
@@ -3563,7 +3563,7 @@ function ArchivedChatsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>{isCode ? "Archived sessions" : "Archived chats"}</DialogTitle>
           <DialogDescription>

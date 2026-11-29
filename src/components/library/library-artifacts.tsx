@@ -947,7 +947,7 @@ function ArtifactsHome() {
 
       {/* Rename */}
       <Dialog open={!!renameTarget} onOpenChange={(open) => !open && !renaming && setRenameTarget(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-dialog-sm">
           <DialogHeader>
             <DialogTitle>Rename artifact</DialogTitle>
             <DialogDescription>The new name shows everywhere this artifact appears.</DialogDescription>

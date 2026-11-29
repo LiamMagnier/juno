@@ -143,7 +143,7 @@ const DialogContent = React.forwardRef<
         data-dialog-layout={bare ? "bare" : "pinned"}
         data-dialog-close={hideClose ? undefined : ""}
         className={cn(
-          "ui-dialog overlay-glass fixed left-[50%] top-[50%] z-modal w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] [translate:-50%_-50%] rounded-panel outline-none data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out",
+          "ui-dialog overlay-glass fixed left-[50%] top-[50%] z-modal w-[calc(100%-2rem)] max-w-dialog max-h-[calc(100dvh-2rem)] [translate:-50%_-50%] rounded-panel outline-none data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out",
           bare ? "grid gap-4 overflow-y-auto" : "flex flex-col overflow-hidden",
           className
         )}

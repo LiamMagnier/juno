@@ -206,3 +206,71 @@ three modes.
   run used a Node 24 binary from the npm registry via `ALEVR_QA_NODE_BIN`.
 - Web performance was not measured in a production build; dev-mode timings
   in `screenshots/*/report.json` are compile-dominated and are not a baseline.
+
+## 12. Second round (28–29 Nov 2026)
+
+The owner asked for: Code's composer the same as Chat's, Google Drive working,
+a redesign of the Drive and first-agent pages, a voice mode as good as
+ChatGPT's, Orbit reworked "and working", and one design everywhere. Replies on
+29 Nov: "something that looks good" for the call view, "the best features"
+for voice, continue Orbit, unify it all.
+
+### Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D11 | Configuration errors (`not_configured`, `not_enabled`) get a calm setup state, not an error with Try again. | Retrying cannot fix a missing server setting; the person needs what is missing and where to go. |
+| D12 | Code's model chip carries Chat's `composer-model-chip` classes. | The owner's one-chip rule (15 Nov); Code's was the one muted chip. |
+| D13 | Screen and camera are one "what Alevr can see" source; turning one on turns the other off; a self-view shows what is sent. | The relay takes frames from one source (`video.frame`); a picture leaving the device must always be visible. |
+| D14 | Voice gains an `approval` state ranked under muted, over the turn words. | "Thinking" while the call is stopped on a card said the opposite of the truth; muted stays first (believing you are heard when you are not is the worst confusion). |
+| D15 | The call view is opt-in, remembered per browser, in the flow above the composer. | C16 keeps voice in the thread; the owner asked for something that looks good. The orb reads the real level bus and sleeps when settled. |
+| D16 | Orbit's first run has one way in (field, caption, three example rows) on web and native together; the capability grid is gone. | Four ways to start one action, and a card promising a Linux computer the server lacks. A parity test holds both platforms to it. |
+| D17 | An agent offers its computer only when it has one; without desktops the panel says "Cloud · Tasks run here, without a desktop". | "Computer access" led to "Computers aren't available": the main reason agents "did not work". |
+| D18 | Orbit's roster is rows, not cards; the face carries the state. | Six objects per agent and the state said up to four times. |
+| D19 | Dialogs have three widths: `max-w-dialog-sm` 440, `max-w-dialog` 560, `max-w-dialog-wide` 720. | Seven widths were in use (384–768). Full-screen viewers keep their own. |
+| D20 | One page-title style, one header action size, one search field, one section-title rung. | Measured variants across signed-in pages (§12 results). |
+
+### Commits
+
+| Commit | What |
+|---|---|
+| `ffbd636` | Drive picker setup state; Code model chip in Chat's ink. (On main.) |
+| `16c2904` | iOS release workflow builds the runner core first. (On main.) |
+| `5871f5b` | Camera in voice calls; "Waiting for your approval". |
+| `4ec1f23` | Orbit first run; honest computers; readable filter counts; "Start your first agent". |
+| `b2af5c6` | Both release workflows install the env server's dependencies. |
+| `54d1364` | Orbit roster as rows. |
+| `878b5a5` | Agent thread bar: icons and a menu; accurate Retire copy. |
+| `03a5b39` | Optional call view with an audio-reactive orb. |
+| `594d3e0` | One page title, header action size, search field, section title. |
+| (next) | Three dialog widths. |
+
+### Verified
+
+- Orbit: creating an agent end to end against the local database (POST
+  `/api/agents` 201, the starter message sent, the reply received).
+- Measured unification (computed styles, 8 signed-in routes at 1440): page
+  titles 2 variants → 1, search fields 2 → 1, header "New …" actions 36 and
+  32px → 36, Orbit section titles 2 → the shared rung.
+- Voice states, camera and call view in `/dev/voice-call` at 1440/390, light
+  and dark; the self-view's right edge equals the composer's (1032/1032,
+  358/358); the orb's transform follows the level bus and rests at 0.92
+  while thinking.
+- Tests: voice 151, Orbit/agents 579 then 490 and 602 across later commits,
+  overlay 25, typecheck clean. Full unit suite: see the commit for the dialog
+  widths.
+
+### Blocked
+
+- **Main and deploy:** commits after `16c2904` are on
+  `claude/awesome-bardeen-uv5uih`; pushing them to main needs the owner's go.
+- **iOS and Mac 1.13.1:** the workflows are fixed on the branch, but the
+  Production environment's signing secrets appear unset (the logs print them
+  empty, not masked): `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID`,
+  `IOS_ASC_PRIVATE_KEY_BASE64`, `APPLE_DEVELOPER_ID_P12_BASE64`,
+  `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY_BASE64`,
+  `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER`.
+- **Google Drive:** needs a Google OAuth client and
+  `CONNECTOR_GOOGLE_DRIVE_CLIENT_ID` / `_SECRET` in `PROD_ENV`.
+- **Cloud computers:** `COMPUTER_PROVIDER` is unset in production
+  (`docs/design/agents-v2/ENABLE_COMPUTERS.md`).

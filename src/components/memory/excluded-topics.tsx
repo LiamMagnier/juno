@@ -114,7 +114,7 @@ export function ExcludedTopicsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
           <DialogTitle>Topics not remembered</DialogTitle>
           <DialogDescription>

@@ -224,7 +224,7 @@ export function AccountSection() {
       </SettingsGroup>
 
       <Dialog open={nameOpen} onOpenChange={(next) => (savingName ? undefined : setNameOpen(next))}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-dialog-sm">
           <form onSubmit={(e) => void saveName(e)} className="grid gap-4">
             <DialogHeader>
               <DialogTitle>Change your name</DialogTitle>
