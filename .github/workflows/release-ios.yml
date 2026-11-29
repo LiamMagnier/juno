@@ -72,6 +72,13 @@ jobs:
         run: |
           set -euo pipefail
           npm ci
+          # The unit tests and the typecheck import the relay's dependencies and
+          # the built runner core (runner/agent-core/dist), as release-macos.yml
+          # and deploy.yml prepare them. Without these the first iOS release
+          # (1.13.1) stopped here on ERR_MODULE_NOT_FOUND.
+          npm ci --prefix relay
+          npm ci --prefix runner/agent-core
+          npm run build --prefix runner/agent-core
           ./scripts/release-gates.sh
           npm run design:editor:check
           npm run native:contract:check
