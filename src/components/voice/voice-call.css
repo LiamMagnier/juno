@@ -215,3 +215,69 @@
   }
 }
 
+
+/* ———————————————————————— the call view (voice-stage.tsx) ———————————————————————— */
+
+/* The stage opens on the slow rung, from slightly smaller, like a sheet
+   arriving; its travel collapses under reduced motion with the parts'. */
+.voice-stage {
+  animation: voice-stage-in var(--dur-slow) var(--ease-out-soft) both;
+}
+@keyframes voice-stage-in {
+  from {
+    opacity: 0;
+    transform: scale(calc(1 - 0.04 * var(--motion-shift, 1)));
+  }
+}
+
+/* The orb: a lit graphite sphere (a highlight up and to the left, depth at the
+   rim) and a soft halo behind it. Its tone is the voice it follows: yours in
+   the ink, Alevr's in the accent; thinking and connecting rest in the quiet
+   ink, muted is desaturated. Only transform and opacity move, from script. */
+.voice-orb {
+  --orb-tone: var(--foreground);
+  will-change: transform;
+}
+.voice-orb[data-orb="alevr"],
+.voice-orb[data-orb="speaking"] {
+  --orb-tone: var(--primary);
+}
+.voice-orb[data-orb="thinking"],
+.voice-orb[data-orb="connecting"],
+.voice-orb[data-orb="reconnecting"],
+.voice-orb[data-orb="approval"] {
+  --orb-tone: var(--muted-foreground);
+}
+.voice-orb__core {
+  background:
+    radial-gradient(circle at 34% 28%, hsl(0 0% 100% / 0.55), transparent 42%),
+    radial-gradient(circle at 50% 62%, hsl(var(--orb-tone) / 0.92), hsl(var(--orb-tone) / 0.62) 58%, hsl(var(--orb-tone) / 0.42));
+  box-shadow:
+    inset 0 -10px 24px hsl(var(--orb-tone) / 0.35),
+    0 18px 40px -18px hsl(var(--orb-tone) / 0.55);
+  transition: background var(--dur-base) var(--ease-out-soft), filter var(--dur-base) var(--ease-out-soft);
+  transform-origin: center;
+}
+.dark .voice-orb__core {
+  background:
+    radial-gradient(circle at 34% 28%, hsl(0 0% 100% / 0.35), transparent 42%),
+    radial-gradient(circle at 50% 62%, hsl(var(--orb-tone) / 0.95), hsl(var(--orb-tone) / 0.6) 58%, hsl(var(--orb-tone) / 0.38));
+}
+.voice-orb[data-orb="muted"] .voice-orb__core {
+  filter: grayscale(1) opacity(0.6);
+}
+.voice-orb[data-orb="thinking"] .voice-orb__core {
+  transform: scale(0.92);
+}
+.voice-orb__halo {
+  background: radial-gradient(circle, hsl(var(--orb-tone) / 0.32), transparent 68%);
+  opacity: 0.18;
+  transform: scale(1.04);
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-orb__core,
+  .voice-orb__halo {
+    transition: none;
+  }
+}

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { flushSync } from "react-dom";
-import { CallEnd, CallMic, CallMicOff, CallSettings, CallStop, MonitorUp, MonitorX, Video } from "@/components/ui/icons";
+import { CallEnd, CallMic, CallMicOff, CallSettings, CallStop, Maximize2, Minimize2, MonitorUp, MonitorX, Video } from "@/components/ui/icons";
+import { setVoiceStageExpanded, useVoiceStageExpanded, VoiceStage } from "@/components/voice/voice-stage";
 import { ActionIcons, StatusIcons } from "@/lib/app-icons";
 import { Badge } from "@/components/ui/badge";
 import { IconSwap } from "@/components/ui/icon-swap";
@@ -348,10 +349,26 @@ export function VoiceCallControls({
           )}
         </>
       )}
+      {!restartable && <VoiceStageToggle />}
       <span className="voice-call-part" style={{ "--voice-i": 0 } as React.CSSProperties}>
         <VoiceSettings voice={voice} />
       </span>
     </div>
+  );
+}
+
+/**
+ * Opens and closes the call view (voice-stage.tsx): the orb above the
+ * composer. A toggle with one name and a pressed state, like Mute.
+ */
+function VoiceStageToggle() {
+  const open = useVoiceStageExpanded();
+  return (
+    <span className="voice-call-part max-[22.5rem]:hidden" style={{ "--voice-i": 0 } as React.CSSProperties}>
+      <CallButton onClick={() => setVoiceStageExpanded(!open)} pressed={open} label="Call view" tooltip={open ? "Back to the chat" : "Call view"}>
+        <IconSwap swapped={open} from={<Maximize2 className="size-4" />} to={<Minimize2 className="size-4" />} />
+      </CallButton>
+    </span>
   );
 }
 
@@ -406,6 +423,7 @@ const NOTICE_GLYPH = "mt-0.5 size-3.5 shrink-0";
 export function VoiceCallNotices({ voice }: { voice: VoiceController }) {
   return (
     <>
+      <VoiceStage voice={voice} view={viewOf(voice)} />
       <VoiceSelfView voice={voice} />
       <VoiceCallNotice voice={voice} />
       <VoiceToolActivityRow voice={voice} />
