@@ -27,7 +27,6 @@ import {
 import type { AgentState } from "@/lib/agents/domain";
 import type { ClientAgent } from "@/lib/agents/types";
 import { cn } from "@/lib/utils";
-import { BRAND } from "@/lib/brand/names";
 import { prefersReducedMotion } from "@/lib/motion-preference";
 import { staggerDelay } from "@/lib/motion";
 import { TIMING_TOKENS } from "@/lib/design/tokens.generated";
@@ -144,7 +143,7 @@ export function AgentThreadHeader({
   // (a blink under way finishes first), never a swap for another copy.
   const greeting = useGreetingShown(agent.id);
   const faceStill = profileOpen || greeting;
-  const { ref: barRef, roomy } = useBarRoom();
+  const { ref: barRef } = useBarRoom();
 
   return (
     <div
@@ -201,30 +200,27 @@ export function AgentThreadHeader({
               <TooltipContent>Computer</TooltipContent>
             </Tooltip>
           ) : null}
-          {/* Named actions where the bar has room (design: About, Appearance,
-              Pause), icons when it is narrow. Keyed on the bar's own width,
-              not the viewport's: with the profile open the bar is half the
-              window. */}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-pressed={profileOpen}
-            onClick={() => onTogglePanel?.("profile")}
-            className={cn("gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground", profileOpen && "bg-selected text-foreground")}
-          >
-            <User className="size-4" aria-hidden="true" />
-            <span className="hidden @[40rem]/bar:inline">{`About ${agent.name}`}</span>
-            <span className="sr-only @[40rem]/bar:hidden">{`About ${agent.name}`}</span>
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setStudio(true)} className="hidden gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground @[44rem]/bar:inline-flex">
-            <Shapes className="size-4" aria-hidden="true" />
-            Appearance
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => void handlePauseResume()} className="hidden gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground @[44rem]/bar:inline-flex">
-            {agent.status === "paused" ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
-            {agent.status === "paused" ? "Resume" : "Pause"}
-          </Button>
+          {/* One quiet row of icons, like the chat header's: the profile
+              (the face beside it opens it too), the computer when it has one,
+              and the menu. Appearance and Pause were labelled buttons that
+              came and went with the bar's width; they live in the menu, every
+              width the same. */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`About ${agent.name}`}
+                aria-pressed={profileOpen}
+                onClick={() => onTogglePanel?.("profile")}
+                className={cn("text-muted-foreground hover:text-foreground", profileOpen && "bg-selected text-foreground")}
+              >
+                <User className="size-4" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{`About ${agent.name}`}</TooltipContent>
+          </Tooltip>
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -239,16 +235,13 @@ export function AgentThreadHeader({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
-              {/* The menu opens in a portal, outside the bar's container, so
-                  these two follow the bar's measured width instead. */}
-              {roomy ? null : (
-                <>
-                  <DropdownMenuItem onSelect={() => setStudio(true)}>Appearance</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void handlePauseResume()}>
-                    {agent.status === "paused" ? "Resume" : "Pause"}
-                  </DropdownMenuItem>
-                </>
-              )}
+              <DropdownMenuItem onSelect={() => setStudio(true)}>
+                <Shapes className="size-4" aria-hidden="true" /> Appearance
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handlePauseResume()}>
+                {agent.status === "paused" ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
+                {agent.status === "paused" ? "Resume" : "Pause"}
+              </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() =>
                   void run("Pin", () => updateAgent(agent.id, { pinned: !agent.pinnedAt }))
@@ -275,7 +268,10 @@ export function AgentThreadHeader({
         open={confirmRetire}
         onOpenChange={setConfirmRetire}
         title={`Retire ${agent.name}?`}
-        description={`Its routines and tasks stop and it leaves ${BRAND.orbit.label}. This conversation stays in your history.`}
+        // Said as it is: retiring switches routines off and deletes the
+        // computer and its saved logins (store.ts retire); a task already
+        // running is not cancelled by it.
+        description={`Its routines stop, and its computer and saved logins are deleted. This conversation stays in your history.`}
         confirmLabel="Retire"
         onConfirm={() => {
           setConfirmRetire(false);
