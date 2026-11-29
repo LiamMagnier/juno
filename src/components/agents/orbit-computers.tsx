@@ -252,8 +252,11 @@ export function OrbitComputers({
       <ul className="nest-card nest-p-1 flex flex-col border border-foreground/[0.08] bg-card">
         <MachineRow
           kind="cloud"
-          name={CLOUD_LABEL}
-          status={desktopConfigured ? (awake > 0 ? `${awake} awake` : "Starts on demand") : "Desktop not available"}
+          // Without cloud desktops on this server the agents still work in the
+          // cloud (tasks, browsing, files); there is just no screen. "Cloud
+          // computer · Desktop not available" read as a broken computer.
+          name={desktopConfigured ? CLOUD_LABEL : "Cloud"}
+          status={desktopConfigured ? (awake > 0 ? `${awake} awake` : "Starts on demand") : "Tasks run here, without a desktop"}
           detail={null}
           presence={awake > 0 ? "online" : "off"}
           agents={cloudAgents}

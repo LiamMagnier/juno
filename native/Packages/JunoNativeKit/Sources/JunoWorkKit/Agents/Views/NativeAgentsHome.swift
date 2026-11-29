@@ -87,7 +87,9 @@ private struct NativeAgentsFirst: View {
                 NativeAgentJobComposer(model: model, team: [], style: .hero, autoFocus: true, suggestion: suggestion, openAgent: openAgent) {
                     heading(size: size)
                 }
-                NativeOrbitCapabilities { suggestion = NativeAgentJobSuggestion(prompt: $0) }
+                // One way in, as the web's first run (agents-home.tsx): the six
+                // capability cards went, one of them promising a computer a
+                // server may not have.
             }
             .frame(maxWidth: 672)
             .padding(.horizontal, JunoSpace.regular)
@@ -174,8 +176,6 @@ private struct NativeAgentsTeam: View {
             ) {
                 EmptyView()
             }
-            NativeOrbitCapabilities { suggestion = NativeAgentJobSuggestion(prompt: $0) }
-                .padding(.top, JunoSpace.expanse)
         }
     }
 

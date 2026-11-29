@@ -21,7 +21,11 @@
 .orbit-filters > button { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 6px 10px; border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); font-size: 13px; font-weight: 500; transition: background var(--dur-fast), color var(--dur-fast); }
 .orbit-filters > button:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
 .orbit-filters > button[aria-pressed=true] { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
-.orbit-filters > button > span { font-family: var(--font-mono), monospace; font-size: 10px; opacity: .65; }
+/* The count: the label's own face at the caption size, in the quiet ink
+   (was mono 10px at 65%: under 12px and under contrast). On the pressed or
+   hovered fill it takes the on-fill ink, as every caption on a fill does. */
+.orbit-filters > button > span { font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+.orbit-filters > button:hover > span, .orbit-filters > button[aria-pressed=true] > span { color: hsl(var(--muted-foreground-on-fill)); }
 .orbit-crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .orbit-crew__agent { display: flex; flex-direction: column; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: theme("borderRadius.card"); background: hsl(var(--card)); }
 .orbit-crew__agent:hover, .orbit-crew__agent:focus-within { border-color: hsl(var(--foreground) / .24); }
@@ -42,18 +46,8 @@
 .orbit-agent-computer:disabled { color: hsl(var(--muted-foreground)); }
 .orbit-agent-actions__error { padding: 4px 7px 7px; color: hsl(var(--destructive-ink)); font-size: 12px; line-height: 1.5; }
 .orbit-no-results { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed hsl(var(--border)); border-radius: 16px; font-size: 14px; }
-.orbit-capabilities { margin-top: 36px; padding-top: 30px; border-top: 1px solid hsl(var(--border) / .7); }
-.orbit-capabilities__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.orbit-capability { display: flex; align-items: flex-start; gap: 12px; padding: 17px 14px; text-align: left; border: 1px solid transparent; border-radius: 12px; transition: background var(--dur-base), border-color var(--dur-base); }
-.orbit-capability:hover, .orbit-capability:focus-visible { background: hsl(var(--card)); border-color: hsl(var(--border)); }
-.orbit-capability__icon { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border: 1px solid hsl(var(--border) / .8); border-radius: 10px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); transition: color var(--dur-base), border-color var(--dur-base); }
-.orbit-capability:hover .orbit-capability__icon { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .25); }
-.orbit-capability__arrow { flex-shrink: 0; margin-top: 2px; color: hsl(var(--muted-foreground)); opacity: 0; transition: opacity var(--dur-base), transform var(--dur-base); }
-.orbit-capability:hover .orbit-capability__arrow, .orbit-capability:focus-visible .orbit-capability__arrow { opacity: 1; }
-.orbit-first .orbit-capabilities { border-top: 0; margin-top: 0; padding-top: 0; }
 .orbit-first .orbit-section-heading { justify-content: center; text-align: center; }
 .orbit-first .orbit-overline { display: none; }
-@container page (max-width: 47rem) { .orbit-capabilities__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container page (min-width: 47rem) {
   .orbit-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 30%); grid-template-areas: "task computers" "roster roster"; }
   .orbit-start { grid-area: task; }
@@ -73,9 +67,6 @@
   .orbit-crew { grid-template-columns: minmax(0, 1fr); }
   .orbit-agent-actions { padding: 4px; }
   .orbit-agent-computer, .orbit-agent-task { flex: 1; justify-content: flex-start; white-space: nowrap; }
-  .orbit-capabilities__grid { grid-template-columns: 1fr; gap: 2px; }
-  .orbit-capability { padding: 13px 8px; }
-  .orbit-capability__arrow { opacity: 1; }
   .orbit-filters > button { padding-inline: 7px; min-height: 44px; }
 }
 @container page (max-width: 22rem) {
@@ -89,7 +80,7 @@
   .orbit-filters > button { flex-shrink: 0; white-space: nowrap; }
 }
 @media (pointer: coarse) { .orbit-agent-computer, .orbit-agent-task, .orbit-workspace-nav a { min-height: 44px; } .orbit-search button { min-width: 32px; min-height: 40px; } }
-@media (prefers-reduced-motion: reduce) { .orbit-workspace *, .orbit-crew *, .orbit-capabilities * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .orbit-workspace *, .orbit-crew * { animation: none !important; transition: none !important; } }
 .orbit-computer-header { border-bottom: 1px solid hsl(var(--border) / .6); margin-bottom: 16px; }
 .orbit-computer-mark { display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid hsl(var(--border)); border-radius: 28px; background: hsl(var(--card) / .6); box-shadow: inset 0 1px 0 hsl(var(--foreground) / .03); }
 .orbit-startup-track { overflow: hidden; width: 144px; height: 3px; border-radius: 3px; background: hsl(var(--foreground) / .08); }

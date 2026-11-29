@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarClock, Plus, Search, Workflow, X } from "@/components/ui/icons";
+import { ArrowRight, ArrowUpRight, CalendarClock, Plus, Search, Workflow, X } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,6 @@ import { AGENT_NOUN, BRAND, FEATURE_NAMES } from "@/lib/brand/names";
 import { staggerDelay } from "@/lib/motion";
 import { touchReturnBreaksLine } from "@/lib/touch-keyboard";
 import { agentIsWorking, filterRoster, type RosterFilter } from "@/lib/agents/roster-view";
-import { OrbitCapabilities } from "./orbit-capabilities";
 import { useWorkHosts, type WorkHostsState } from "./use-work-hosts";
 import { OrbitComputers, RunsOnChip, runsOnInput, type RunsOn } from "./orbit-computers";
 
@@ -105,15 +104,10 @@ export function AgentsHome({
   };
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<RosterFilter>("all");
-  const [starter, setStarter] = React.useState<{ text: string } | null>(null);
   const composerSection = React.useRef<HTMLElement>(null);
   const focusNewAgent = () => {
     composerSection.current?.scrollIntoView({ behavior: "instant", block: "center" });
     composerSection.current?.querySelector("textarea")?.focus({ preventScroll: true });
-  };
-  const chooseStarter = (text: string) => {
-    setStarter({ text });
-    focusNewAgent();
   };
 
   if (error && !agents) {
@@ -143,8 +137,8 @@ export function AgentsHome({
           slogan for a lede ("A capable crew. A clearer day."). */}
       <AppPageHeader
         heading={BRAND.orbit.label}
-        className={cn(TITLE_FINISH, "orbit-heading")}
         actions={canHire ? <Button type="button" onClick={focusNewAgent}><Plus className="size-4" aria-hidden="true" />New agent</Button> : undefined}
+        className={cn(TITLE_FINISH, "orbit-heading")}
       />
 
       <nav aria-label="Orbit workspace" className="orbit-workspace-nav">
@@ -176,7 +170,7 @@ export function AgentsHome({
 
       <div className="orbit-grid">
         <section ref={composerSection} aria-label={`New ${AGENT_NOUN.singular}`} className="orbit-start min-w-0">
-          {canHire || !hiring ? <DescribeAgent team={ordered} autoFocus={focusComposer} starter={starter} hosts={hosts} /> : <AgentsUpgrade gate={hiring} kept />}
+          {canHire || !hiring ? <DescribeAgent team={ordered} autoFocus={focusComposer} starter={null} hosts={hosts} /> : <AgentsUpgrade gate={hiring} kept />}
         </section>
 
         <section aria-labelledby="orbit-crew" className="orbit-roster min-w-0">
@@ -198,7 +192,6 @@ export function AgentsHome({
         <OrbitComputers agents={ordered} hosts={hosts} onRetry={retryHosts} onChanged={refresh} />
       </div>
 
-      {canHire ? <OrbitCapabilities onChoose={chooseStarter} /> : null}
     </AppPage>
   );
 }
@@ -293,13 +286,17 @@ export function AgentsUpgrade({ gate, kept = false }: { gate: AgentHiringGate; k
   );
 }
 
-/** No agents yet: a face, a question, and the same field. */
+/**
+ * No agents yet: a face, a question, and the same field. One way in, as the
+ * Chat home has one: the six capability cards that followed (one promising
+ * a Linux computer a server may not have) and a paragraph restating the
+ * caption went; what an agent is fits in the caption under the field.
+ */
 function FirstAgent() {
   const { user } = useApp();
-  const [starter, setStarter] = React.useState<{ text: string } | null>(null);
   const firstName = user.name?.trim().split(/\s+/)[0];
   return (
-    <div className="orbit-workspace orbit-first flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-5 pb-12 pt-12">
+    <div className="orbit-workspace orbit-first flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pb-12 pt-16 sm:justify-center sm:pb-[12vh] sm:pt-12">
       <div className="flex w-full max-w-2xl shrink-0 flex-col items-center">
         {/* A question in the chat greeting's voice ("What's next, Liam?"),
             as this component's note says. It was a marketing masthead ("Meet
@@ -307,18 +304,16 @@ function FirstAgent() {
             space. A lot more possible."): a landing page inside the app. */}
         <HeroComposer
           team={[]}
-          starter={starter}
+          starter={null}
           heading={
-            <h1 className="text-balance text-center font-serif text-display font-normal tracking-[-0.03em] text-foreground [font-optical-sizing:auto]">
+            // The Chat home's greeting, word for word in its type: one voice
+            // for "what's next" across the product (empty-state.tsx).
+            <h1 className="chat-home__title text-balance text-center font-serif font-normal text-foreground max-sm:text-[2.25rem] max-sm:leading-[2.625rem]">
               {`What should your first ${AGENT_NOUN.singular} take on${firstName ? `, ${firstName}` : ""}?`}
             </h1>
           }
         />
-        <p className="mt-6 max-w-[52ch] text-center text-ui text-muted-foreground">
-          {`An ${AGENT_NOUN.singular} carries one kind of work forward: it remembers what it learned, works on a schedule if you want, and asks before sending, paying or deleting anything.`}
-        </p>
       </div>
-      <div className="mt-12 w-full max-w-5xl shrink-0"><OrbitCapabilities onChoose={(text) => setStarter({ text })} /></div>
     </div>
   );
 }
@@ -491,12 +486,12 @@ function HeroComposer({ team, heading, starter }: { team: readonly ClientAgent[]
   const state: AgentState = arrived ? "done" : busy ? "working" : value.trim() ? "listening" : "idle";
   return (
     <div className="flex w-full flex-col items-center">
-      <div className="mb-7">
-        <AgentPresence avatar={face} state={focused && !value ? "idle" : state} size={84} spread={0.6} name={name} gaze />
+      <div className="mb-5">
+        <AgentPresence avatar={face} state={focused && !value ? "idle" : state} size={56} spread={0.6} name={name} gaze />
       </div>
       {heading}
       <form
-        className="relative mt-8 w-full"
+        className="relative mt-7 w-full"
         onSubmit={(event) => {
           event.preventDefault();
           void create(value);
@@ -531,15 +526,25 @@ function HeroComposer({ team, heading, starter }: { team: readonly ClientAgent[]
           dimmed={busy}
         />
       </form>
+      {/* One line under the field, the way Chat's says what it can do: what
+          an agent is, in its own name, and what it never does unasked. It
+          becomes the progress line while the agent is set up, and the
+          server's own sentence if that fails (the draft stays). */}
       {error ? (
-        <p role="alert" className="mt-3 text-ui text-destructive-ink">
+        <p role="alert" className="mt-3 text-center text-ui text-destructive-ink">
           {error}
         </p>
-      ) : null}
+      ) : (
+        <p aria-live="polite" className="mt-3 text-center text-caption text-muted-foreground">
+          {busy ? `Setting up ${name}…` : `${name} sets itself up from this, and asks before sending, paying or deleting.`}
+        </p>
+      )}
       {/* Jobs other people hand off, one tap from the field: the blank page
-          is the hardest part of a first agent. They fill, never send. */}
+          is the hardest part of a first agent. They fill, never send. Rows of
+          the one menu recipe (radius 6, a tone under the pointer), not pills:
+          a list to pick from, quieter than the field above it. */}
       {!value && !busy ? (
-        <ul aria-label="Example jobs" className="mt-5 flex flex-wrap justify-center gap-2">
+        <ul aria-label="Example jobs" className="mt-6 flex w-full flex-col">
           {EXAMPLES.slice(1).map((example, index) => (
             <li key={example} className="[animation-fill-mode:backwards] motion-safe:animate-rise-in" style={staggerDelay(index, "tight", 120)}>
               <button
@@ -548,9 +553,10 @@ function HeroComposer({ team, heading, starter }: { team: readonly ClientAgent[]
                   setValue(example);
                   field.current?.focus();
                 }}
-                className="pressable rounded-full border border-border bg-card px-3.5 py-1.5 text-ui text-muted-foreground hover:border-foreground/20 hover:bg-accent hover:text-foreground motion-reduce:active:scale-100"
+                className="group flex min-h-10 w-full items-center gap-3 rounded-md px-5 py-2 text-start text-ui text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground hover:duration-0 coarse:min-h-11"
               >
-                {example}
+                <span className="min-w-0 flex-1">{example}</span>
+                <ArrowUpRight className="size-4 shrink-0 opacity-60 transition-opacity duration-fast group-hover:opacity-100" aria-hidden="true" />
               </button>
             </li>
           ))}

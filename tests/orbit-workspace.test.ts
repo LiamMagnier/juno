@@ -54,10 +54,12 @@ test("transitional computer states are checked promptly; steady states use the s
   for (const state of ["awake", "asleep", "disabled", "error", undefined]) assert.equal(computerPollDelay(state), 5000);
 });
 
-test("the six native and web starters carry the same job descriptions", () => {
-  const web = readFileSync(new URL("../src/components/agents/orbit-capabilities.tsx", import.meta.url), "utf8");
-  const native = readFileSync(new URL("../native/Packages/JunoNativeKit/Sources/JunoWorkKit/Agents/NativeAgentWorkspace.swift", import.meta.url), "utf8");
-  const prompts = [...web.matchAll(/prompt: "([^"]+)"/g)].map(m => m[1]);
-  assert.equal(prompts.length, 6);
-  for (const prompt of prompts) assert.ok(native.includes(`prompt: "${prompt}"`), prompt);
+test("neither the web nor the apps draw the six capability cards on Orbit: one way in, the field", () => {
+  // Removed on both together (2026-11-29): the grid repeated the field's job,
+  // and its "Use a Linux computer" card promised a computer that a server
+  // without COMPUTER_PROVIDER cannot start.
+  const web = readFileSync(new URL("../src/components/agents/agents-home.tsx", import.meta.url), "utf8");
+  const native = readFileSync(new URL("../native/Packages/JunoNativeKit/Sources/JunoWorkKit/Agents/Views/NativeAgentsHome.swift", import.meta.url), "utf8");
+  assert.doesNotMatch(web, /<OrbitCapabilities\b/);
+  assert.doesNotMatch(native, /^\s*NativeOrbitCapabilities\s*\{/m);
 });

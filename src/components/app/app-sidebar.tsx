@@ -1832,7 +1832,7 @@ export function AppSidebar({
                               <span className="sidebar-nav-glyph relative flex size-5 shrink-0 items-center justify-center [&_svg]:size-[18px]">
                                 <SidebarMotionIcon kind="agents" />
                               </span>
-                              <span className="min-w-0 flex-1 truncate text-nav">Hire your first agent</span>
+                              <span className="min-w-0 flex-1 truncate text-nav">Start your first agent</span>
                             </Link>
                           </div>
                         )}

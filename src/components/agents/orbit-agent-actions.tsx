@@ -50,7 +50,9 @@ export function OrbitAgentActions({ agent, href, onChanged }: {
   return (
     <div className="orbit-agent-actions">
       <div className="orbit-agent-actions__row">
-        {hasCloudComputer && (canWake ? (
+        {/* Only an agent that has a computer offers one: with none on this
+            server, "Computer access" led to "Computers aren't available". */}
+        {hasCloudComputer && computer && (canWake ? (
           <button className="orbit-agent-computer" type="button" onClick={() => void wake()} disabled={waking}>
             <Monitor aria-hidden="true" className="size-4.5" />
             <span>{waking ? "Starting…" : "Start computer"}</span>
