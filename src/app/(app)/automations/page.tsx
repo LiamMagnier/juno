@@ -87,9 +87,11 @@ export default function AutomationsPage() {
   const paused = (schedules ?? []).filter((schedule) => !schedule.enabled);
 
   const action = (
-    <Button asChild size="sm" className="gap-1.5">
+    // The page header's one action, at the default size like every other
+    // page's (New agent, New project, Upload): it was the one 32px "New".
+    <Button asChild className="gap-1.5">
       <Link href="/automations/new">
-        <Plus className="size-3.5" aria-hidden="true" /> New routine
+        <Plus className="size-4" aria-hidden="true" /> New routine
       </Link>
     </Button>
   );

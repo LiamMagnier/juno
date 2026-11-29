@@ -6,17 +6,15 @@
 .orbit-heading p { margin-top: 10px; }
 .orbit-overline { font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .1em; color: hsl(var(--muted-foreground)); }
 .orbit-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.orbit-section-heading h2 { font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
+/* Section titles in the Customize sections' one rung (editorial.css
+   .customize-title: 17/1.4, 600, -0.014em): Orbit set two of
+   its own (16px with and without -0.025em). */
+.orbit-section-heading h2, .orbit-label { font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: -0.014em; }
 .orbit-section-heading p { margin-top: 4px; font-size: 13px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
 .orbit-attention { margin-block-end: 1.25rem; }
 .orbit-attention-card:active { background: hsl(var(--accent)); }
 .orbit-label { display: flex; min-height: 1.5rem; align-items: center; gap: .5rem; margin: 0 0 .625rem; font-weight: 600; }
 .orbit-grid { display: grid; align-items: start; gap: 1.5rem; }
-.orbit-search { display: flex; align-items: center; gap: 8px; width: 230px; min-height: 36px; padding: 0 10px; border: 1px solid hsl(var(--border)); border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); transition: border-color var(--dur-fast) var(--ease-out-soft); }
-.orbit-search:focus-within { border-color: hsl(var(--primary) / .6); }
-.orbit-search input { width: 100%; min-width: 0; background: transparent; outline: none; color: hsl(var(--foreground)); font-size: 13px; }
-.orbit-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-.orbit-search button { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 30px; border-radius: 6px; }
 .orbit-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
 .orbit-filters > button { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 6px 10px; border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); font-size: 13px; font-weight: 500; transition: background var(--dur-fast), color var(--dur-fast); }
 .orbit-filters > button:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
@@ -79,8 +77,6 @@
 @container page (max-width: 31rem) {
   .orbit-workspace .app-page-content { padding-block-start: 1rem; }
   .orbit-heading p { margin-block-start: .5rem; }
-  .orbit-search { width: min(12rem, 54%); min-height: 44px; }
-  .orbit-search input { font-size: 16px; }
   /* A phone's row: the face, the name and its sentence, the menu. Where it
      runs and its actions live in the menu's neighbour, the thread. */
   .orbit-crew__agent { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card"; }
@@ -97,7 +93,7 @@
   .orbit-filters { flex-wrap: nowrap; }
   .orbit-filters > button { flex-shrink: 0; white-space: nowrap; }
 }
-@media (pointer: coarse) { .orbit-agent-computer, .orbit-agent-task, .orbit-workspace-nav a { min-height: 44px; } .orbit-search button { min-width: 32px; min-height: 40px; } }
+@media (pointer: coarse) { .orbit-agent-computer, .orbit-agent-task, .orbit-workspace-nav a { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .orbit-workspace *, .orbit-crew * { animation: none !important; transition: none !important; } }
 .orbit-computer-header { border-bottom: 1px solid hsl(var(--border) / .6); margin-bottom: 16px; }
 .orbit-computer-mark { display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid hsl(var(--border)); border-radius: 28px; background: hsl(var(--card) / .6); box-shadow: inset 0 1px 0 hsl(var(--foreground) / .03); }

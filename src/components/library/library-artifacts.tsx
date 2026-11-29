@@ -523,14 +523,14 @@ function ArtifactsHome() {
     <DropdownMenu open={newMenuOpen} onOpenChange={setNewMenuOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          size="sm"
+          size={placement === "header" ? "default" : "sm"}
           variant={placement === "header" ? "default" : "secondary"}
           loading={creating !== null}
           className="gap-1.5"
         >
           {placement === "header" ? (
             <>
-              <Plus className="size-3.5" aria-hidden />
+              <Plus className="size-4" aria-hidden />
               New
             </>
           ) : (

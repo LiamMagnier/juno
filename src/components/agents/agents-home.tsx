@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, CalendarClock, Plus, Search, Workflow, X } from "@/components/ui/icons";
+import { ArrowRight, ArrowUpRight, CalendarClock, Plus, Search, Workflow } from "@/components/ui/icons";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AppPage, AppPageHeader, AppPageHeaderSkeleton } from "@/components/app/app-page";
+import { SearchField } from "@/components/ui/search-field";
 import { useApp, useOptionalApp } from "@/components/app/app-provider";
 import { ComposerShell, ComposerPrimaryAction, composerFieldClass } from "@/components/ui/composer-shell";
 import type { Plan } from "@prisma/client";
@@ -51,7 +52,9 @@ import { OrbitComputers, RunsOnChip, runsOnInput, type RunsOn } from "./orbit-co
  * The homepage's finish on the page title: tight serif tracking with optical
  * sizing (alv-display), one rung calmer than the hero.
  */
-const TITLE_FINISH = "[&_h1]:tracking-[-0.03em] [&_h1]:[font-optical-sizing:auto]";
+// The page title keeps the one page-title style (its -0.01em tracking, owner
+// 15 Nov 2026); only optical sizing is added for the serif at this size.
+const TITLE_FINISH = "[&_h1]:[font-optical-sizing:auto]";
 
 /**
  * Quiet entrance: rise 6px on the expo ease, on the shared row stagger
@@ -176,11 +179,9 @@ export function AgentsHome({
         <section aria-labelledby="orbit-crew" className="orbit-roster min-w-0">
           <div className="orbit-section-heading">
             <h2 id="orbit-crew">Your agents</h2>
-            <div className="orbit-search">
-              <Search className="size-4 shrink-0" aria-hidden="true" />
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search agents" placeholder="Search agents" />
-              {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear agent search"><X className="size-4" aria-hidden="true" /></button>}
-            </div>
+            {/* The product's one search field (ui/search-field.tsx), as on
+                Projects and Library: it was a bordered box of its own. */}
+            <SearchField value={query} onValueChange={setQuery} label="Search agents" className="w-[14.5rem] max-w-[54%]" />
           </div>
           <div className="orbit-filters workspace-filter-rail" role="group" aria-label="Filter agents">
             {filters.map(({ value, label, count }) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}<span>{count}</span></button>)}

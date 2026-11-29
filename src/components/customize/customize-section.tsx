@@ -15,11 +15,11 @@ import { fieldSurfaceClass } from "@/components/ui/field-recipe";
  */
 
 /**
- * Passed to `AppPageHeader` on these tabs: the homepage's display tracking and
- * optical sizing on the serif title, and the 32px step from header to toolbar every tab shares.
+ * Passed to `AppPageHeader` on these tabs: optical sizing on the serif title
+ * (its tracking is the one page-title style's), and the 32px step from header to toolbar every tab shares.
  */
 export const customizeHeaderClass =
-  "mb-8 @[40rem]/page:mb-8 [&_h1]:tracking-[-0.03em] [&_h1]:[font-optical-sizing:auto]";
+  "mb-8 @[40rem]/page:mb-8 [&_h1]:[font-optical-sizing:auto]";
 
 /**
  * A list of rows on hairlines (editorial.css `.ed-list`): no box round it, a
