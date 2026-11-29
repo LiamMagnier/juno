@@ -46,6 +46,12 @@ interface CloudFilePickerProps {
 
 /** Codes after which "Try again" cannot help: the connection itself needs the person. */
 const CONNECTION_CODES = new Set(["connector_not_connected", "connector_reconnect", "connector_blocked"]);
+/**
+ * Codes that mean the server itself has no sign-in for this drive. Not an
+ * error the person made or a blip a retry fixes: the picker says what is
+ * missing, drops the search and Attach it cannot use, and leaves one Close.
+ */
+const SETUP_CODES = new Set(["not_configured", "not_enabled"]);
 
 type LoadError = { message: string; code: string | null };
 
@@ -217,6 +223,8 @@ function CloudFilePickerBody({
     }
   };
 
+  const needsSetup = Boolean(error?.code && SETUP_CODES.has(error.code));
+
   return (
     <>
       <DialogHeader className="gap-2">
@@ -236,6 +244,7 @@ function CloudFilePickerBody({
         </div>
       </DialogHeader>
 
+      {!needsSetup && (
       <label className="relative block">
         <span className="sr-only">{`Search ${label}`}</span>
         <span className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 text-muted-foreground">
@@ -252,9 +261,28 @@ function CloudFilePickerBody({
           className="pl-9 [&::-webkit-search-cancel-button]:hidden"
         />
       </label>
+      )}
 
       <div className="max-h-[50vh] min-h-[16rem] overflow-y-auto overscroll-contain pr-1">
-        {error ? (
+        {needsSetup ? (
+          <EmptyState
+            size="panel"
+            icon={Cloud}
+            title={`${label} isn’t set up yet`}
+            description={
+              provider === "google-drive"
+                ? `This server doesn’t have a Google sign-in for Drive yet, so ${PRODUCT_NAME} can’t open it. Until it’s added, attach the file from this device.`
+                : `This server doesn’t have a Microsoft sign-in for ${label} yet, so ${PRODUCT_NAME} can’t open it. Until it’s added, attach the file from this device.`
+            }
+            action={
+              provider === "google-drive" ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/library?view=drive">How to turn it on</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : error ? (
           <EmptyState
             tone="error"
             size="panel"
@@ -313,12 +341,20 @@ function CloudFilePickerBody({
       </div>
 
       <DialogFooter className="gap-2 sm:gap-0">
+        {needsSetup ? (
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+        ) : (
+        <>
         <Button variant="ghost" onClick={onClose} disabled={attaching}>
           Cancel
         </Button>
         <Button onClick={() => void attach()} disabled={selected.size === 0} loading={attaching}>
           {selected.size > 0 ? `Attach ${selected.size} ${selected.size === 1 ? "file" : "files"}` : "Attach"}
         </Button>
+        </>
+        )}
       </DialogFooter>
     </>
   );

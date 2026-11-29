@@ -1032,10 +1032,10 @@ export const Composer = React.forwardRef<
           sectionLabels: ["Attach", "Compose"],
         } : undefined}
         model={connected ? (
-          <button type="button" className={cn(composerChipClass, "cv2-model-chip")} aria-expanded={popover === "model" || popover === "catalog"} aria-haspopup="dialog" aria-label={`Model: ${words.model}${words.effortName ? `, ${words.effortName}` : ""}`} onClick={() => setPopover(popover === "catalog" || popover === "model" ? null : "catalog")}>
+          <button type="button" className={cn(composerChipClass, "composer-model-chip cv2-model-chip")} aria-expanded={popover === "model" || popover === "catalog"} aria-haspopup="dialog" aria-label={`Model: ${words.model}${words.effortName ? `, ${words.effortName}` : ""}`} onClick={() => setPopover(popover === "catalog" || popover === "model" ? null : "catalog")}>
             {instance && <ModelMark modelId={selection.model} instance={instance} className="mark" />}
             <span className="v cv2-trunc">{words.model}</span>
-            {words.effort && <span className="eff">{words.effort}</span>}
+            {words.effort && <span className="eff composer-model-chip__effort">{words.effort}</span>}
             <Glyph name="chevron-down" size={12} className="chev" />
           </button>
         ) : (
