@@ -327,6 +327,18 @@ test("cron day-of-month and day-of-week combine with OR, as every crontab does",
   assert.deepEqual(fires, ["2026-08-31", "2026-09-01", "2026-09-07", "2026-09-14"]);
 });
 
+test("a stepped wildcard day field is still unrestricted for cron's OR rule", () => {
+  // `*/1` contains `*`, so crontab semantics treat day-of-month as unrestricted.
+  // The Monday field alone decides the day; without this, the always-matching
+  // `*/1` side makes the job fire every day.
+  const fields = parseCron("0 9 */1 * 1");
+  assert.equal(fields!.monthdayRestricted, false);
+  assert.equal(fields!.weekdayRestricted, true);
+  const cron = spec("cron", { expression: "0 9 */1 * 1" }, "UTC");
+  const fire = nextFireAfter(cron, new Date("2026-08-30T00:00:00Z")); // Sunday
+  assert.equal(fire?.toISOString(), "2026-08-31T09:00:00.000Z");
+});
+
 test("a cron 31st skips short months instead of clamping", () => {
   // The opposite of the monthly picker on purpose: an expression copied out of
   // a crontab must fire on the days that crontab fires on.
