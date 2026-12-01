@@ -46,22 +46,11 @@ export function contentHash(text: string): string {
 
 /**
  * The page cache key: `canonicalUrl` (no fragment, no tracking parameters,
- * lowercased host without `www.`) WITH the port. `canonicalUrl` drops the
- * port, which is harmless for de-duplicating a run's sources but would let a
- * page served on one port answer for another in a shared cache.
+ * lowercased host without `www.`). The port is already part of that key, so
+ * a page served on one port can never answer for another in the shared cache.
  */
 export function pageCacheKey(url: string): string {
-  const key = canonicalUrl(url);
-  try {
-    const port = new URL(url).port;
-    if (!port) return key;
-    const at = key.indexOf("//");
-    const slash = key.indexOf("/", at + 2);
-    const end = slash < 0 ? key.length : slash;
-    return `${key.slice(0, end)}:${port}${key.slice(end)}`;
-  } catch {
-    return key;
-  }
+  return canonicalUrl(url);
 }
 
 const MIN_TTL_S = 5 * 60;

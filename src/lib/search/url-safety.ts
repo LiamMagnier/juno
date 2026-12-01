@@ -314,7 +314,11 @@ export function canonicalUrl(raw: string): string {
     }
     const path = u.pathname.replace(/\/+$/, "") || "/";
     const qs = u.searchParams.toString();
-    return `${u.protocol}//${u.hostname}${path}${qs ? `?${qs}` : ""}`;
+    // `URL.port` is empty for the scheme's default. Any other port is part of
+    // the origin: merging example.com with example.com:8443 fuses two different
+    // services into one search result.
+    const port = u.port ? `:${u.port}` : "";
+    return `${u.protocol}//${u.hostname}${port}${path}${qs ? `?${qs}` : ""}`;
   } catch {
     return raw.trim().toLowerCase();
   }
