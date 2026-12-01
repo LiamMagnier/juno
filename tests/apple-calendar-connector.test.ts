@@ -430,6 +430,39 @@ describe("ical expansion", () => {
     assert.deepEqual(between(monthly, "2027-06-04T12:00:00Z", "2027-06-06T00:00:00Z"), ["Anniversaire@2027-06-05T00:00+02:00"]);
   });
 
+  it("expands a yearly BYDAY without BYMONTH across the whole year", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:ym1",
+      "DTSTART:20260105T090000Z",
+      "RRULE:FREQ=YEARLY;BYDAY=MO",
+      "SUMMARY:Every Monday",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const occurrences = between(ics, "2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z", "UTC");
+    assert.equal(occurrences.length, 52);
+    assert.equal(occurrences[0], "Every Monday@2026-01-05T09:00+00:00");
+    assert.equal(occurrences[occurrences.length - 1], "Every Monday@2026-12-28T09:00+00:00");
+  });
+
+  it("keeps ordinal yearly BYDAY counted within the year", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:yo1",
+      "DTSTART:20260518T090000Z",
+      "RRULE:FREQ=YEARLY;BYDAY=20MO",
+      "SUMMARY:Twentieth Monday",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    assert.deepEqual(between(ics, "2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z", "UTC"), [
+      "Twentieth Monday@2026-05-18T09:00+00:00",
+    ]);
+  });
+
   it("resolves Windows and prefixed TZIDs", () => {
     const ics = [
       "BEGIN:VCALENDAR",
