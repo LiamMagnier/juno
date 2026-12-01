@@ -313,6 +313,10 @@ test("cron refuses what it cannot represent rather than guessing", () => {
   assert.equal(parseCron("0 9 * * MON"), null, "weekday names disagree between schedulers");
   assert.equal(parseCron("0 9 * * */0"), null, "zero step");
   assert.equal(parseCron("0 17-9 * * *"), null, "inverted range");
+  assert.equal(parseCron("-1 * * * *"), null, "a negative minute is not a 0-1 range");
+  assert.equal(parseCron("0x10 * * * *"), null, "hexadecimal is not cron decimal syntax");
+  assert.equal(parseCron("1e1 * * * *"), null, "exponent notation is not cron decimal syntax");
+  assert.equal(parseCron("1, * * * *"), null, "an empty list item is not zero");
 });
 
 test("cron day-of-month and day-of-week combine with OR, as every crontab does", () => {
