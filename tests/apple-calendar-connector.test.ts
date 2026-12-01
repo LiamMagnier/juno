@@ -430,6 +430,36 @@ describe("ical expansion", () => {
     assert.deepEqual(between(monthly, "2027-06-04T12:00:00Z", "2027-06-06T00:00:00Z"), ["Anniversaire@2027-06-05T00:00+02:00"]);
   });
 
+  it("honours RECURRENCE-ID RANGE=THISANDFUTURE", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:future1",
+      "DTSTART:20260105T090000Z",
+      "DTEND:20260105T100000Z",
+      "RRULE:FREQ=WEEKLY",
+      "SUMMARY:Original time",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      "UID:future1",
+      "RECURRENCE-ID;RANGE=THISANDFUTURE:20260302T090000Z",
+      "DTSTART:20260302T100000Z",
+      "SUMMARY:Moved time",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    assert.deepEqual(between(ics, "2026-02-20T00:00:00Z", "2026-03-03T00:00:00Z", "UTC"), [
+      "Original time@2026-02-23T09:00+00:00",
+      "Moved time@2026-03-02T10:00+00:00",
+    ]);
+    assert.deepEqual(between(ics, "2026-03-03T00:00:00Z", "2026-03-17T00:00:00Z", "UTC"), [
+      "Moved time@2026-03-09T10:00+00:00",
+      "Moved time@2026-03-16T10:00+00:00",
+    ]);
+    const moved = ical.occurrencesInRange(ics, at("2026-03-09T00:00:00Z"), at("2026-03-10T00:00:00Z"), "UTC")[0];
+    assert.equal(moved.endMs - moved.startMs, 3_600_000, "an omitted DTEND inherits the series duration");
+  });
+
   it("resolves Windows and prefixed TZIDs", () => {
     const ics = [
       "BEGIN:VCALENDAR",
