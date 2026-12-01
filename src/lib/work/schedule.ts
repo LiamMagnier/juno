@@ -299,32 +299,39 @@ function integerIn(value: unknown, min: number, max: number): number | null {
  * the wrong day is worse than refusing the expression with a message that says
  * to use a number.
  */
+function cronNumber(raw: string): number | null {
+  // JavaScript's Number() accepts forms cron does not: "-1", "0x10", "1e1"
+  // and the empty left side of "-1". Cron numbers are decimal digits only.
+  return /^\d+$/.test(raw) ? Number(raw) : null;
+}
+
 function expandCronField(raw: string, min: number, max: number): number[] | null {
   const values = new Set<number>();
   for (const part of raw.split(",")) {
     const [rangePart, stepPart, ...extra] = part.split("/");
     if (extra.length > 0) return null;
-    const step = stepPart === undefined ? 1 : Number(stepPart);
-    if (!Number.isInteger(step) || step < 1) return null;
+    const parsedStep = stepPart === undefined ? 1 : cronNumber(stepPart);
+    if (parsedStep === null || parsedStep < 1) return null;
+    const step = parsedStep;
 
-    let start: number;
-    let end: number;
+    let start: number | null;
+    let end: number | null;
     if (rangePart === "*") {
       start = min;
       end = max;
     } else if (rangePart.includes("-")) {
       const [from, to, ...rest] = rangePart.split("-");
       if (rest.length > 0) return null;
-      start = Number(from);
-      end = Number(to);
+      start = cronNumber(from);
+      end = cronNumber(to);
     } else {
-      start = Number(rangePart);
+      start = cronNumber(rangePart);
       // `5/15` means "from 5 to the end of the field, every 15", which is how
       // Vixie cron reads a bare number with a step. Without a step it is the
       // single value 5.
       end = stepPart === undefined ? start : max;
     }
-    if (!Number.isInteger(start) || !Number.isInteger(end)) return null;
+    if (start === null || end === null) return null;
     if (start < min || end > max || start > end) return null;
     for (let value = start; value <= end; value += step) values.add(value);
   }
