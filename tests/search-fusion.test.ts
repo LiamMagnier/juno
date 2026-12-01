@@ -122,6 +122,13 @@ test("canonicalUrl keeps the scheme, so http and https are not silently merged",
   assert.notEqual(canonicalUrl("http://example.com/a"), canonicalUrl("https://example.com/a"));
 });
 
+test("canonicalUrl keeps a non-default port, so different services are not merged", () => {
+  assert.equal(canonicalUrl("https://example.com:8443/a"), "https://example.com:8443/a");
+  assert.notEqual(canonicalUrl("https://example.com:8443/a"), canonicalUrl("https://example.com/a"));
+  // An explicit default port is already normalized away by URL, as it should be.
+  assert.equal(canonicalUrl("https://example.com:443/a"), canonicalUrl("https://example.com/a"));
+});
+
 test("canonicalUrl falls back to a trimmed string rather than throwing", () => {
   assert.equal(canonicalUrl("  Not A URL  "), "not a url");
 });
