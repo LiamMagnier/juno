@@ -355,8 +355,10 @@ export function parseCron(expression: string): CronFields | null {
     monthdays,
     months,
     weekdays,
-    monthdayRestricted: fields[2] !== "*",
-    weekdayRestricted: fields[4] !== "*",
+    // Restricted means "contains no *", not "is not exactly *": `*/1` matches
+    // every day and must not switch the two day fields into their OR mode.
+    monthdayRestricted: !fields[2].includes("*"),
+    weekdayRestricted: !fields[4].includes("*"),
   };
 }
 
