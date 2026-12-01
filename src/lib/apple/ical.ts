@@ -413,6 +413,36 @@ function timeToMs(t: IcsTime, floating: Zone): number {
   return wallToUtc(t.wall, t.zone);
 }
 
+function wallAsUtcMs(wall: Wall): number {
+  return Date.UTC(wall.y, wall.m - 1, wall.d, wall.h, wall.mi, wall.s);
+}
+
+/** The calendar-clock difference between two recurrence times, before zones resolve it. */
+function nominalDeltaMs(from: IcsTime, to: IcsTime, floating: Zone): number {
+  if (from.kind === "date" && to.kind === "date") return (to.day - from.day) * DAY_MS;
+  if (from.kind === "datetime" && to.kind === "datetime") return wallAsUtcMs(to.wall) - wallAsUtcMs(from.wall);
+  return timeToMs(to, floating) - timeToMs(from, floating);
+}
+
+/** Move an occurrence in its own calendar frame, not by an absolute UTC duration. */
+function shiftIcsTime(t: IcsTime, shiftMs: number): IcsTime {
+  if (shiftMs === 0) return t;
+  if (t.kind === "date") return { kind: "date", day: t.day + Math.round(shiftMs / DAY_MS) };
+  const shifted = new Date(wallAsUtcMs(t.wall) + shiftMs);
+  return {
+    kind: "datetime",
+    wall: {
+      y: shifted.getUTCFullYear(),
+      m: shifted.getUTCMonth() + 1,
+      d: shifted.getUTCDate(),
+      h: shifted.getUTCHours(),
+      mi: shifted.getUTCMinutes(),
+      s: shifted.getUTCSeconds(),
+    },
+    zone: t.zone,
+  };
+}
+
 /** Key that identifies an instance (for EXDATE / RECURRENCE-ID matching). */
 function instanceKey(t: IcsTime, floating: Zone): string {
   return t.kind === "date" ? `d${t.day}` : `t${timeToMs(t, floating)}`;
@@ -663,6 +693,16 @@ function eventShape(comp: IcsComponent, ctx: ZoneCtx): MasterLike | null {
   return { comp, uid, start, length };
 }
 
+function inheritedOverrideShape(master: MasterLike, override: MasterLike): MasterLike {
+  const overrideNames = new Set(override.comp.props.map((p) => p.name));
+  const inherited = master.comp.props.filter((p) => !overrideNames.has(p.name));
+  const comp = { ...override.comp, props: [...override.comp.props, ...inherited] };
+  // A recurrence override is a patch, not a complete copy: an omitted DTEND or
+  // DURATION leaves the series' duration unchanged, while either one replaces it.
+  const length = prop(override.comp, "DTEND") || prop(override.comp, "DURATION") ? override.length : master.length;
+  return { ...override, comp, length };
+}
+
 function occurrenceAt(shape: MasterLike, start: IcsTime, ctx: ZoneCtx, recurring: boolean): EventOccurrence {
   const base = eventBase(shape.comp);
   if (start.kind === "date") {
@@ -707,32 +747,30 @@ export function occurrencesInRange(ics: string, fromMs: number, toMs: number, zo
   }
 
   const out: EventOccurrence[] = [];
-  for (const { master, overrides } of series.values()) {
-    const overrideKeys = new Set<string>();
-    for (const ov of overrides) {
-      const rid = prop(ov, "RECURRENCE-ID")!;
-      const t = parseIcsTimeValue(rid.value, rid.params, ctx);
-      if (t) overrideKeys.add(instanceKey(t, zone));
-      const shape = eventShape(ov, ctx);
-      if (!shape) continue;
-      const occ = occurrenceAt(shape, shape.start, ctx, true);
-      if (occ.status === "CANCELLED") continue;
-      if (overlaps(occ, fromMs, toMs)) out.push(occ);
-    }
-    if (!master) continue;
-    const shape = eventShape(master, ctx);
-    if (!shape) continue;
-    const rruleProp = prop(master, "RRULE");
-    const rule = rruleProp ? parseRRule(rruleProp.value, ctx) : null;
-    const rdates = props(master, "RDATE").flatMap((p) => parseIcsTimes(p, ctx));
-    const isSeries = !!rule || rdates.length > 0 || overrides.length > 0;
-    if (eventBase(master).status === "CANCELLED") continue;
 
-    const excluded = new Set(props(master, "EXDATE").flatMap((p) => parseIcsTimes(p, ctx).map((t) => instanceKey(t, zone))));
+  type InstanceResolution = { shape: MasterLike; shiftMs: number } | null;
+
+  const expandComponent = (
+    component: IcsComponent,
+    shape: MasterLike,
+    recurring: boolean,
+    resolveInstance: (t: IcsTime) => InstanceResolution,
+    shiftPaddingMs = 0
+  ) => {
+    const rruleProp = prop(component, "RRULE");
+    const rule = rruleProp ? parseRRule(rruleProp.value, ctx) : null;
+    const rdates = props(component, "RDATE").flatMap((p) => parseIcsTimes(p, ctx));
+    const isSeries = recurring || !!rule || rdates.length > 0;
+    if (eventBase(component).status === "CANCELLED") return;
+
+    const excluded = new Set(
+      props(component, "EXDATE").flatMap((p) => parseIcsTimes(p, ctx).map((t) => instanceKey(t, zone)))
+    );
     const emit = (t: IcsTime) => {
       const key = instanceKey(t, zone);
-      if (excluded.has(key) || overrideKeys.has(key)) return;
-      const occ = occurrenceAt(shape, t, ctx, isSeries);
+      const resolved = resolveInstance(t);
+      if (excluded.has(key) || !resolved) return;
+      const occ = occurrenceAt(resolved.shape, shiftIcsTime(t, resolved.shiftMs), ctx, isSeries);
       if (overlaps(occ, fromMs, toMs)) out.push(occ);
     };
 
@@ -743,7 +781,7 @@ export function occurrencesInRange(ics: string, fromMs: number, toMs: number, zo
         shape.start.kind === "date" ? shape.start.day : dayNum(shape.start.wall.y, shape.start.wall.m, shape.start.wall.d);
       const lengthDays = shape.start.kind === "date" ? shape.length : Math.ceil(shape.length / DAY_MS);
       // Walk in the event's own frame; a window edge in that frame is within a day of the UTC one.
-      const skipToDay = Math.floor(fromMs / DAY_MS) - lengthDays - 2;
+      const skipToDay = Math.floor((fromMs - shiftPaddingMs) / DAY_MS) - lengthDays - 2;
       const untilMs = rule.until
         ? rule.until.kind === "date"
           ? shape.start.kind === "date"
@@ -765,7 +803,7 @@ export function occurrencesInRange(ics: string, fromMs: number, toMs: number, zo
         const ms = timeToMs(t, zone);
         if (untilMs !== null && ms > untilMs) return false;
         if (untilDay !== null && shape.start.kind === "date" && day > untilDay) return false;
-        if (ms >= toMs) return false;
+        if (ms >= toMs + shiftPaddingMs) return false;
         produced++;
         if (rule.count !== undefined && produced > rule.count) return false;
         emit(t);
@@ -775,6 +813,68 @@ export function occurrencesInRange(ics: string, fromMs: number, toMs: number, zo
       emit(shape.start);
     }
     for (const t of rdates) emit(t);
+  };
+
+  for (const { master, overrides } of series.values()) {
+    const exactOverrideKeys = new Set<string>();
+    const exactOverrides: Array<{ shape: MasterLike }> = [];
+    const futureAdjustments: Array<{ cutoffMs: number; shiftMs: number; shape: MasterLike; cancelled: boolean }> = [];
+    for (const ov of overrides) {
+      const rid = prop(ov, "RECURRENCE-ID")!;
+      const recurrence = parseIcsTimeValue(rid.value, rid.params, ctx);
+      const shape = eventShape(ov, ctx);
+      if (!recurrence || !shape) continue;
+      const isFuture = rid.params.RANGE?.toUpperCase() === "THISANDFUTURE";
+      if (isFuture) {
+        const cutoffMs = timeToMs(recurrence, zone);
+        futureAdjustments.push({
+          cutoffMs,
+          shiftMs: nominalDeltaMs(recurrence, shape.start, zone),
+          shape,
+          cancelled: eventBase(ov).status === "CANCELLED",
+        });
+      } else {
+        exactOverrideKeys.add(instanceKey(recurrence, zone));
+        exactOverrides.push({ shape });
+      }
+    }
+    futureAdjustments.sort((a, b) => a.cutoffMs - b.cutoffMs);
+
+    for (const { shape } of exactOverrides) {
+      const occ = occurrenceAt(shape, shape.start, ctx, true);
+      if (occ.status === "CANCELLED") continue;
+      if (overlaps(occ, fromMs, toMs)) out.push(occ);
+    }
+
+    if (!master) {
+      // Without the master there is no recurrence set to shift. Keep the
+      // override's own instance visible rather than discarding the event.
+      for (const { shape } of futureAdjustments) {
+        const occ = occurrenceAt(shape, shape.start, ctx, true);
+        if (occ.status !== "CANCELLED" && overlaps(occ, fromMs, toMs)) out.push(occ);
+      }
+      continue;
+    }
+    const shape = eventShape(master, ctx);
+    if (!shape) continue;
+
+    const resolveOriginal = (t: IcsTime): InstanceResolution => {
+      if (exactOverrideKeys.has(instanceKey(t, zone))) return null;
+      const originalMs = timeToMs(t, zone);
+      let adjustment: (typeof futureAdjustments)[number] | null = null;
+      for (const candidate of futureAdjustments) {
+        if (originalMs < candidate.cutoffMs) break;
+        adjustment = candidate;
+      }
+      if (!adjustment) return { shape, shiftMs: 0 };
+      // RFC 5545 §3.8.4.4: subsequent instances are selected by their original
+      // RECURRENCE-ID, then rescheduled by the override's time difference. An
+      // exact override is a separately defined instance and stays as written.
+      if (adjustment.cancelled) return null;
+      return { shape: inheritedOverrideShape(shape, adjustment.shape), shiftMs: adjustment.shiftMs };
+    };
+    const shiftPaddingMs = futureAdjustments.reduce((max, adjustment) => Math.max(max, Math.abs(adjustment.shiftMs)), 0);
+    expandComponent(master, shape, overrides.length > 0, resolveOriginal, shiftPaddingMs);
   }
 
   // One instance once, however many times it was reached (DTSTART re-emit, RDATE overlap).
