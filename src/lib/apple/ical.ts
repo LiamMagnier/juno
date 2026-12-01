@@ -592,16 +592,20 @@ function walkRule(rule: RRule, startDay: number, skipToDay: number, visit: (day:
     const months = rule.byMonth.length > 0 ? [...rule.byMonth].sort((a, b) => a - b) : [start.m];
     let days: number[] = [];
     for (const m of months) {
-      // Without BYMONTH, an ordinal BYDAY (e.g. 20MO) counts within the year;
-      // approximating it per DTSTART's month is wrong, so read the year.
-      if (rule.byMonth.length === 0 && rule.byDay.some((b) => b.n !== undefined) && rule.byMonthDay.length === 0) {
+      // Without BYMONTH, BYDAY is evaluated over the whole year: BYDAY=MO is
+      // every Monday of the year, and 20MO is the year's twentieth Monday.
+      // Approximating either per DTSTART's month drops the rest of the year.
+      if (rule.byMonth.length === 0 && rule.byDay.length > 0 && rule.byMonthDay.length === 0) {
         const first = dayNum(y, 1, 1);
         const len = dayNum(y + 1, 1, 1) - first;
         for (const b of rule.byDay) {
           const matching: number[] = [];
           for (let j = 0; j < len; j++) if (weekday(first + j) === b.wd) matching.push(first + j);
-          const pick = b.n === undefined ? undefined : b.n > 0 ? matching[b.n - 1] : matching[matching.length + b.n];
-          if (pick !== undefined) days.push(pick);
+          if (b.n === undefined) days.push(...matching);
+          else {
+            const pick = b.n > 0 ? matching[b.n - 1] : matching[matching.length + b.n];
+            if (pick !== undefined) days.push(pick);
+          }
         }
         break;
       }
