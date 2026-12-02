@@ -1,0 +1,3 @@
+{
+  "install": "sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; if [ -s /opt/nvm/nvm.sh ] && ! node -v 2>/dev/null | grep -q '^v24\\.'; then export NVM_DIR=/opt/nvm && . /opt/nvm/nvm.sh && nvm install 24 && nvm alias default 24 && ln -sfn \"$(dirname \"$(dirname \"$(nvm which 24)\")\")\" /opt/nvm/current; fi && npm ci --no-audit --no-fund && npm run test:prepare"
+}
