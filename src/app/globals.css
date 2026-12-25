@@ -4505,7 +4505,7 @@
     background-color: hsl(var(--surface-0));
     box-shadow: none;
     /* ScrollFade's edge bands fade from this ground, not the page's. */
-    --scroll-fade-ground: var(--surface-0);
+    --scroll-fade-ground: var(--sidebar);
   }
   /* At md–lg the expanded panel floats over the content (app-shell.tsx):
      it takes the floating rung's throw so it reads as lifted, not as a wider

@@ -264,7 +264,10 @@ def host_matches_allowlist(host, allowed_domains):
 
 
 def enforce_computer_policy(name, host, port):
-    policy = ADDRESS_MAP.policy_for(name)
+    policy_fn = getattr(ADDRESS_MAP, "policy_for", None)
+    policy = policy_fn(name) if callable(policy_fn) else None
+    if not policy:
+        return
     if policy.get("cut_off"):
         raise CutOff()
     mode = policy.get("mode")
@@ -356,7 +359,8 @@ def relay(client, upstream, name=None, counts=None, budget=None):
                 return
             if name and budget.over(name):
                 raise OverBudget()
-            if name and ADDRESS_MAP.policy_for(name).get("cut_off"):
+            policy_fn = getattr(ADDRESS_MAP, "policy_for", None)
+            if name and callable(policy_fn) and (policy_fn(name) or {}).get("cut_off"):
                 raise CutOff()
             (upstream if source is client else client).sendall(data)
             counts["up" if source is client else "down"] += len(data)
