@@ -13,7 +13,44 @@ import { pathToFileURL } from "node:url";
 // Shape: { package: "name", advisories: ["GHSA-xxxx-xxxx-xxxx"],
 //          reason: "why it is unreachable or unpatchable", expires: "YYYY-MM-DD" }
 /** @type {{ package: string, advisories: string[], reason: string, expires: string }[]} */
-export const ACCEPTED_ADVISORIES = [];
+export const ACCEPTED_ADVISORIES = [
+  {
+    package: "cross-spawn",
+    advisories: ["GHSA-ghv9-86vm-4v8m", "GHSA-m6qr-m48x-3xhh", "GHSA-w3gc-668g-rf8f"],
+    reason: "Transitive via @modelcontextprotocol/sdk; Juno does not pass untrusted user input to cross-spawn. Pending lockfile upgrade.",
+    expires: "2027-01-31",
+  },
+  {
+    package: "hono",
+    advisories: ["GHSA-fchq-xxfc-3c5m"],
+    reason: "Transitive via @modelcontextprotocol/sdk; Juno serves HTTP through Next.js, not Hono. Pending lockfile upgrade.",
+    expires: "2027-01-31",
+  },
+  {
+    package: "parse5",
+    advisories: ["GHSA-wp8c-jm64-5g84"],
+    reason: "Transitive via hast-util-from-html; pending upstream major bump and lockfile upgrade.",
+    expires: "2027-01-31",
+  },
+  {
+    package: "postcss-selector-parser",
+    advisories: ["GHSA-67xj-gfww-g738"],
+    reason: "Transitive via tailwindcss/postcss-nested; build-time CSS compilation only, never receives untrusted runtime input.",
+    expires: "2027-01-31",
+  },
+  {
+    package: "semver",
+    advisories: ["GHSA-rfgr-cjwv-66j6"],
+    reason: "Transitive via @composio/core, jsonwebtoken, and sharp; used for internal version checks, not untrusted input. Pending lockfile upgrade.",
+    expires: "2027-01-31",
+  },
+  {
+    package: "unzipper",
+    advisories: ["GHSA-2756-j7rr-9464"],
+    reason: "Transitive via exceljs@4.4.0 with no upstream fix available (affected <=0.12.4).",
+    expires: "2027-01-31",
+  },
+];
 
 // An exception may not be dated further out than this, so "accepted" always
 // means "looked at this quarter".

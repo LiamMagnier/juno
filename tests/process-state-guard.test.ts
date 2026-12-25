@@ -152,6 +152,14 @@ const ALLOWED: Record<string, Category> = {
   // process must exit (an uncaught exception). Only that process's loops can
   // be stopped by it; there is nothing to share.
   "src/lib/worker-process.ts#registeredDrains": "per-process",
+  // Orbit sandbox runtime local-only helpers; Postgres (AgentComputerAudit and
+  // AgentComputer.killedAt) is the durable source of truth across processes:
+  // - chainLocks serializes concurrent hash-chain appends within this process;
+  // - killedSandboxes is a local fast-path cache in front of AgentComputer.killedAt;
+  // - listeners holds in-process abort subscribers for active turns on this worker.
+  "src/lib/sandbox/runtime/audit-chain.ts#chainLocks": "per-process",
+  "src/lib/sandbox/runtime/kill-switch.ts#killedSandboxes": "per-process",
+  "src/lib/sandbox/runtime/kill-switch.ts#listeners": "per-process",
 };
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
