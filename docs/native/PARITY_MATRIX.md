@@ -62,30 +62,30 @@ Browser sign-in hands the apps a PKCE code; everything after that is `/api/v1/au
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
 | `/api/account` | DELETE | Web only |  | Legacy: no client calls it; the web and the apps delete an account with POST /api/account/delete. |
-| `/api/account/delete` | POST | Native |  |  |
-| `/api/account/email` | POST | Native |  |  |
-| `/api/account/export` | GET | Native |  |  |
-| `/api/account/mfa` | GET | Native |  |  |
-| `/api/account/mfa/confirm` | POST | Native |  |  |
-| `/api/account/mfa/disable` | POST | Native |  |  |
-| `/api/account/mfa/start` | POST | Native |  |  |
-| `/api/account/password` | POST | Native |  |  |
-| `/api/account/sessions/revoke` | POST | Native |  |  |
-| `/api/account/username` | GET, PATCH | Native |  | Settings › Account › Username on both apps (DesktopUsernameRow on the Mac, JunoMobileUsernameView on the iPhone), with the web's debounced ?check= and its words; NativeUsernameClient/NativeUsernameModel in JunoChatKit/NativeUsername.swift. |
+| `/api/account/delete` | POST | Native | JunoChatKit |  |
+| `/api/account/email` | POST | Native | JunoChatKit |  |
+| `/api/account/export` | GET | Native | JunoChatKit |  |
+| `/api/account/mfa` | GET | Native | JunoChatKit |  |
+| `/api/account/mfa/confirm` | POST | Native | JunoChatKit |  |
+| `/api/account/mfa/disable` | POST | Native | JunoChatKit |  |
+| `/api/account/mfa/start` | POST | Native | JunoChatKit |  |
+| `/api/account/password` | POST | Native | JunoChatKit |  |
+| `/api/account/sessions/revoke` | POST | Native | JunoChatKit |  |
+| `/api/account/username` | GET, PATCH | Native | JunoChatKit | Settings › Account › Username on both apps (DesktopUsernameRow on the Mac, JunoMobileUsernameView on the iPhone), with the web's debounced ?check= and its words; NativeUsernameClient/NativeUsernameModel in JunoChatKit/NativeUsername.swift. |
 | `/api/account/verification` | GET, POST | Planned |  | The web's check-your-inbox banner for an unverified email; the apps do not show it yet. |
 | `/api/auth/[...nextauth]` | GET, POST | Web only |  | The web's session (Auth.js). The apps sign in through the browser and hold /api/v1/auth tokens. |
-| `/api/auth/forgot-password` | POST | Native |  |  |
+| `/api/auth/forgot-password` | POST | Native | JunoChatKit |  |
 | `/api/auth/mfa/challenge` | POST | Web only |  | The web sign-in's second factor, which the apps' browser sign-in passes through. |
 | `/api/auth/register` | POST | Web only |  | Accounts are created on the web; the apps sign in through the browser. |
 | `/api/auth/reset-password` | POST | Web only |  | The emailed reset link opens on the web; the apps ask for the email with /api/auth/forgot-password. |
 | `/api/auth/verify-email` | GET | Web only |  | The emailed verification link opens on the web. |
 | `/api/v1/auth/devices` | GET | Planned |  | Signed-in devices and their revocation. Settings › Devices lists Macs for Work, not signed-in devices. |
 | `/api/v1/auth/devices/[id]` | DELETE | Planned |  | As /api/v1/auth/devices. |
-| `/api/v1/auth/logout` | POST | Native |  |  |
-| `/api/v1/auth/password` | POST | Native |  |  |
-| `/api/v1/auth/refresh` | POST | Native |  |  |
-| `/api/v1/auth/session` | GET | Native |  |  |
-| `/api/v1/auth/token` | POST | Native |  |  |
+| `/api/v1/auth/logout` | POST | Native | JunoAuth |  |
+| `/api/v1/auth/password` | POST | Native | JunoAuth |  |
+| `/api/v1/auth/refresh` | POST | Native | JunoAuth |  |
+| `/api/v1/auth/session` | GET | Native | JunoAuth |  |
+| `/api/v1/auth/token` | POST | Native | JunoAuth |  |
 
 <a id="sync"></a>
 
@@ -97,15 +97,15 @@ The apps render from their local store and reconcile through the `/api/v1` sync 
 |---|---|---|---|---|
 | `/api/sync/changes` | GET | Web only |  | The web's own change feed; the apps sync through /api/v1/changes. |
 | `/api/sync/stream` | GET | Web only |  | The web's own wake-up stream; the apps listen on /api/v1/changes/stream. |
-| `/api/sync/threads` | GET | Native |  | Per-thread draft, composer settings, unread and needs-you, long-polled by the apps and the web (docs/code-v2/REMOTE-CONTROL.md §Sync). |
-| `/api/sync/threads/[key]` | GET, PUT | Native |  | One thread's shared state, written debounced by every composer. |
-| `/api/sync/handoff` | POST | Native |  | Continue on iPhone / Mac: the open thread pushed to the other app as a notification that opens it. |
-| `/api/v1/bootstrap` | GET | Native |  |  |
-| `/api/v1/changes` | GET | Native |  |  |
-| `/api/v1/changes/stream` | GET | Native |  |  |
-| `/api/v1/entities` | GET | Native |  |  |
-| `/api/v1/entities/index` | GET | Native |  |  |
-| `/api/v1/mutations` | POST | Native |  |  |
+| `/api/sync/threads` | GET | Native | JunoSync | Per-thread draft, composer settings, unread and needs-you, long-polled by the apps and the web (docs/code-v2/REMOTE-CONTROL.md §Sync). |
+| `/api/sync/threads/[key]` | GET, PUT | Native | JunoSync | One thread's shared state, written debounced by every composer. |
+| `/api/sync/handoff` | POST | Native | JunoSync | Continue on iPhone / Mac: the open thread pushed to the other app as a notification that opens it. |
+| `/api/v1/bootstrap` | GET | Native | JunoSync |  |
+| `/api/v1/changes` | GET | Native | JunoSync |  |
+| `/api/v1/changes/stream` | GET | Native | JunoSync |  |
+| `/api/v1/entities` | GET | Native | JunoSync |  |
+| `/api/v1/entities/index` | GET | Native | JunoSync |  |
+| `/api/v1/mutations` | POST | Native | JunoSync |  |
 
 <a id="chat"></a>
 
@@ -120,26 +120,26 @@ POST /api/chat's body and frames are classified field by field in the chat wire 
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/approvals` | GET | Native |  |  |
-| `/api/approvals/[id]` | POST | Native |  |  |
-| `/api/approvals/grants` | GET | Native |  |  |
-| `/api/approvals/grants/[id]` | DELETE | Native |  |  |
-| `/api/chat` | POST | Native |  |  |
-| `/api/chat/cancel` | POST | Native |  |  |
+| `/api/approvals` | GET | Native | JunoChatKit |  |
+| `/api/approvals/[id]` | POST | Native | JunoChatKit |  |
+| `/api/approvals/grants` | GET | Native | JunoChatKit |  |
+| `/api/approvals/grants/[id]` | DELETE | Native | JunoChatKit |  |
+| `/api/chat` | POST | Native | JunoChatKit |  |
+| `/api/chat/cancel` | POST | Native | JunoChatKit |  |
 | `/api/chat/clarify` | POST | Planned |  | Whether to ask a clarifying question before a turn runs; the Mac's composer has no pre-flight questions yet (request.preflightClarification in the chat wire). |
-| `/api/chat/follow-ups` | POST | Native |  |  |
+| `/api/chat/follow-ups` | POST | Native | JunoChatKit |  |
 | `/api/conversations/[id]/task-mode` | GET, PATCH | Planned |  | How often a task started from this chat asks (the web composer's hand chip, src/lib/chat/task-approval-mode.ts). The apps do not offer the choice yet, so their chats' tasks run as the saved mode or the default; request.taskApprovalMode in the chat wire is the same choice sent with a turn. |
-| `/api/chat/local-tools/[callId]` | POST | Native |  | The Mac answers a chat turn's local folder tool call here (NativeLocalFolderWire); the waiting turn reads it from an in-memory wait, so it needs a single backend instance. |
-| `/api/mentions` | GET | Native |  | The composer's @ lookup for typed context tokens (agents, files, projects, apps with their connection and approval state, skills, chats, artifacts). Both apps' composers call it and send the chosen tokens as request.context. |
+| `/api/chat/local-tools/[callId]` | POST | Native | JunoChatKit | The Mac answers a chat turn's local folder tool call here (NativeLocalFolderWire); the waiting turn reads it from an in-memory wait, so it needs a single backend instance. |
+| `/api/mentions` | GET | Native | JunoChatKit | The composer's @ lookup for typed context tokens (agents, files, projects, apps with their connection and approval state, skills, chats, artifacts). Both apps' composers call it and send the chosen tokens as request.context. |
 | `/api/chat/receipt` | GET | Planned |  | Receipt refresh for a durable first submission, built for native recovery; the Swift apps append the turn first and have not adopted the durable pair (request.clientRequestId in the chat wire). |
-| `/api/chat/stream/[generationId]` | GET | Native |  |  |
-| `/api/chat/stream/active` | GET | Native |  |  |
-| `/api/code/console` | POST | Native |  | The console document a chat code block or a Live UI exercise answer runs in (JavaScript, TypeScript, Python, SQL), built from the web's own builder; the apps load it in a WKWebView for Run. |
+| `/api/chat/stream/[generationId]` | GET | Native | JunoChatKit |  |
+| `/api/chat/stream/active` | GET | Native | JunoChatKit |  |
+| `/api/code/console` | POST | Native | JunoChatKit | The console document a chat code block or a Live UI exercise answer runs in (JavaScript, TypeScript, Python, SQL), built from the web's own builder; the apps load it in a WKWebView for Run. |
 | `/api/code/run` | GET, POST | Planned |  | Run a chat code block or a Live UI exercise answer in the hosted sandbox (C, C++, Java, Go, Rust, Ruby, PHP, Lua, Perl, Bash); the web's Run button. The apps have no Run button yet. |
-| `/api/generate` | POST | Native |  |  |
+| `/api/generate` | POST | Native | JunoChatKit, JunoCodeBridge |  |
 | `/api/models` | GET | Web only |  | The web's model list. The apps read /api/v1/models. |
 | `/api/models/registry` | GET | Planned |  | Dynamic model registry snapshot with capabilities, pricing, and freshness metadata; the apps still read /api/v1/models. |
-| `/api/v1/models` | GET | Native |  |  |
+| `/api/v1/models` | GET | Native | JunoChatKit |  |
 
 <a id="conversations"></a>
 
@@ -147,20 +147,20 @@ POST /api/chat's body and frames are classified field by field in the chat wire 
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/conversations` | GET, POST, DELETE | Native |  |  |
-| `/api/conversations/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/conversations/[id]/fork` | POST | Native |  |  |
-| `/api/conversations/[id]/messages` | GET, POST | Native |  |  |
-| `/api/conversations/[id]/title` | POST | Native |  |  |
+| `/api/conversations` | GET, POST, DELETE | Native | JunoChatKit, JunoCodeKit |  |
+| `/api/conversations/[id]` | GET, PATCH, DELETE | Native | JunoChatKit |  |
+| `/api/conversations/[id]/fork` | POST | Native | JunoChatKit |  |
+| `/api/conversations/[id]/messages` | GET, POST | Native | JunoChatKit |  |
+| `/api/conversations/[id]/title` | POST | Native | JunoChatKit |  |
 | `/api/conversations/[id]/tasks` | GET | Planned |  | Every task a conversation draws (all live ones plus the newest finished one), for several tasks per conversation. The apps still follow the newest task through /api/work/sessions?conversationId=, which is unchanged. |
 | `/api/folders` | GET, POST | Web only |  | The apps create and rename folders through sync (/api/v1/mutations). |
 | `/api/folders/[id]` | PATCH, DELETE | Web only |  | As /api/folders. |
 | `/api/messages/[id]` | PATCH | Planned |  | Edit a sent question as a new branch, keeping the old wording and every answer after it; the apps branch locally (NativeBranchNavigator) and do not call it. |
 | `/api/messages/[id]/branch` | POST | Planned |  | Switch the shown branch from the pager under an edited question or a regenerated answer; the apps read only the shown branch and keep their own local tree. |
-| `/api/messages/[id]/feedback` | POST | Native |  |  |
-| `/api/messages/[id]/versions` | GET | Native |  |  |
-| `/api/share` | GET, POST | Native |  |  |
-| `/api/share/[id]` | DELETE | Native |  |  |
+| `/api/messages/[id]/feedback` | POST | Native | JunoChatKit |  |
+| `/api/messages/[id]/versions` | GET | Native | JunoChatKit |  |
+| `/api/share` | GET, POST | Native | JunoChatKit, JunoDesktop |  |
+| `/api/share/[id]` | DELETE | Native | JunoChatKit |  |
 | `/api/share/copy` | POST | Web only |  | Make a copy of a shared artifact into the visitor's own account, from the public shared page, which only the web draws. |
 | `/api/share/people` | GET, POST | Planned |  | Share a chat or artifact with specific people by email (the web Share dialog's default): list who has access and add people. The apps' share sheets make public links only (NativeShareClient); revoking a people share is DELETE /api/share/[id], which they already call. |
 | `/api/share/people/[id]` | DELETE | Planned |  | Remove one person from a share with specific people, from the same web dialog; not in the apps' share sheets yet. |
@@ -174,8 +174,8 @@ The Mac's ⌘K panel searches chats, messages, projects, files and artifacts on 
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/recents` | GET | Native |  |  |
-| `/api/search` | GET | Native |  |  |
+| `/api/recents` | GET | Native | JunoChatKit |  |
+| `/api/search` | GET | Native | JunoChatKit |  |
 
 <a id="projects"></a>
 
@@ -188,8 +188,8 @@ The Mac's ⌘K panel searches chats, messages, projects, files and artifacts on 
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/projects` | GET, POST | Native |  |  |
-| `/api/projects/[id]` | GET, PATCH, DELETE | Native |  | NativeProjectFoldersClient (JunoChatKit/NativeProjectFolders.swift): GET reads the folder fields (breadcrumbs, children, inherited), PATCH sends parentId for Move to…, DELETE sends ?children=lift\|cascade for a project that holds folders. Other edits still go through sync (/api/v1/mutations); New folder is POST /api/projects with parentId, and the project sync entity carries parentId. |
+| `/api/projects` | GET, POST | Native | JunoChatKit, JunoDesktop |  |
+| `/api/projects/[id]` | GET, PATCH, DELETE | Native | JunoChatKit | NativeProjectFoldersClient (JunoChatKit/NativeProjectFolders.swift): GET reads the folder fields (breadcrumbs, children, inherited), PATCH sends parentId for Move to…, DELETE sends ?children=lift\|cascade for a project that holds folders. Other edits still go through sync (/api/v1/mutations); New folder is POST /api/projects with parentId, and the project sync entity carries parentId. |
 | `/api/projects/[id]/members` | GET, POST | Planned |  | Project members (sharing a project); not in the apps yet. |
 | `/api/projects/[id]/sources` | GET, POST | Planned |  | A project's Google Drive sources (list and add a file or folder). The apps read the mirrored files as ordinary project attachments through sync, but cannot add or see a source yet. |
 | `/api/projects/[id]/sources/[sourceId]` | POST, DELETE | Planned |  | Sync now and remove for one Drive source; web only until the apps show sources. |
@@ -207,27 +207,27 @@ The Mac's ⌘K panel searches chats, messages, projects, files and artifacts on 
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/attachments/[id]` | GET, PATCH, DELETE | Native |  |  |
+| `/api/attachments/[id]` | GET, PATCH, DELETE | Native | JunoChatKit |  |
 | `/api/attachments/[id]/document` | GET | Web only |  | The web's document viewer beside the chat; the Mac opens files in Quick Look (register #19). |
-| `/api/attachments/[id]/preview` | GET | Native |  |  |
-| `/api/attachments/[id]/restore` | POST | Native |  |  |
-| `/api/attachments/[id]/thumbnail` | GET | Native |  |  |
-| `/api/attachments/[id]/versions` | GET, POST | Native |  |  |
-| `/api/attachments/[id]/versions/[version]/restore` | POST | Native |  |  |
-| `/api/files/[...key]` | GET | Native |  |  |
+| `/api/attachments/[id]/preview` | GET | Native | JunoChatKit |  |
+| `/api/attachments/[id]/restore` | POST | Native | JunoChatKit |  |
+| `/api/attachments/[id]/thumbnail` | GET | Native | JunoChatKit |  |
+| `/api/attachments/[id]/versions` | GET, POST | Native | JunoChatKit |  |
+| `/api/attachments/[id]/versions/[version]/restore` | POST | Native | JunoChatKit |  |
+| `/api/files/[...key]` | GET | Native | JunoChatKit, JunoCodeBridge, JunoSync |  |
 | `/api/files/sandbox/[...key]` | GET | Web only |  | Files the web's in-browser Python sandbox writes. |
 | `/api/knowledge/documents` | GET | Planned |  | Which documents became citable, and the document inspector; a Library detail on the Mac (fact-check errata, Web). |
 | `/api/knowledge/documents/[id]` | GET | Planned |  | As /api/knowledge/documents. |
-| `/api/library` | GET | Native |  |  |
-| `/api/library/[id]` | DELETE | Native |  |  |
-| `/api/library/made` | GET | Native |  |  |
-| `/api/library/attach` | POST | Native |  |  |
+| `/api/library` | GET | Native | JunoChatKit |  |
+| `/api/library/[id]` | DELETE | Native | JunoChatKit |  |
+| `/api/library/made` | GET | Native | JunoChatKit |  |
+| `/api/library/attach` | POST | Native | JunoChatKit |  |
 | `/api/connectors/[id]/files` | GET | Planned |  | The web composer's Add from Google Drive / OneDrive picker (recent files and search). The apps' + menu has no cloud picker yet; the rows are in the shell contract as optional. |
 | `/api/connectors/[id]/files/attach` | POST | Planned |  | As /api/connectors/{id}/files: stores the picked files through the upload pipeline and answers with ready-to-send attachments, the shape /api/library/attach returns. |
 | `/api/prompts` | GET, POST | Planned |  | The saved-prompt library (insert, use counts); the apps read saved prompts through sync but have no library dialog. |
 | `/api/prompts/[id]` | POST, PATCH, DELETE | Planned |  | As /api/prompts. |
-| `/api/upload` | POST | Native |  |  |
-| `/api/v1/attachments` | POST | Native |  |  |
+| `/api/upload` | POST | Native | JunoChatKit |  |
+| `/api/v1/attachments` | POST | Native | JunoChatKit |  |
 
 <a id="artifacts"></a>
 
@@ -244,28 +244,28 @@ Design is a type of artifact (register #73).
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/artifacts` | GET | Native |  | The apps list live artifacts from sync; they call this route for Recently deleted (?deleted=1) on the Mac Artifacts page and the iPhone Artifacts list. |
-| `/api/artifacts/[id]` | GET, POST, PATCH, DELETE | Native |  |  |
-| `/api/artifacts/[id]/download` | GET | Native |  | Download this version, or a ZIP with history (format=zip&history=1), from the Mac's artifact page and list (save panel) and the iPhone's artifact menu (file exporter). |
+| `/api/artifacts` | GET | Native | JunoChatKit | The apps list live artifacts from sync; they call this route for Recently deleted (?deleted=1) on the Mac Artifacts page and the iPhone Artifacts list. |
+| `/api/artifacts/[id]` | GET, POST, PATCH, DELETE | Native | JunoChatKit |  |
+| `/api/artifacts/[id]/download` | GET | Native | JunoChatKit | Download this version, or a ZIP with history (format=zip&history=1), from the Mac's artifact page and list (save panel) and the iPhone's artifact menu (file exporter). |
 | `/api/artifacts/[id]/draft` | GET, POST, PUT, DELETE | Web only |  | Seals or discards the web design editor's working copy (ArtifactDraft), and reads, autosaves and drops the web canvas's unsaved source edit (ArtifactCanvasDraft, G12). The Mac and iPhone hosted editors keep their own draft and save a whole document through /api/artifacts/[id] with a base version. |
-| `/api/artifacts/[id]/duplicate` | POST | Native |  | Make a Copy (of the version shown, or any version from history) on the Mac's artifact page, list and history sheet, and the iPhone's artifact menu and history. |
-| `/api/artifacts/[id]/export` | GET | Native |  |  |
-| `/api/artifacts/[id]/poster` | GET | Native |  |  |
+| `/api/artifacts/[id]/duplicate` | POST | Native | JunoChatKit | Make a Copy (of the version shown, or any version from history) on the Mac's artifact page, list and history sheet, and the iPhone's artifact menu and history. |
+| `/api/artifacts/[id]/export` | GET | Native | JunoChatKit |  |
+| `/api/artifacts/[id]/poster` | GET | Native | JunoChatKit |  |
 | `/api/artifacts/[id]/proposals/[proposalId]` | GET | Planned |  | Compare a held re-emit (the re-emit guard's suggestion) with the current version. The apps show neither the suggestion bar nor Compare yet; a held tag draws no card there. |
 | `/api/artifacts/[id]/proposals/[proposalId]/apply` | POST | Planned |  | Apply a held re-emit as the next version, against the version the person compared. |
 | `/api/artifacts/[id]/proposals/[proposalId]/dismiss` | POST | Planned |  | Dismiss a held re-emit. |
 | `/api/artifacts/[id]/proposals/[proposalId]/poster` | GET | Planned |  | The picture of a suggested design, for Compare. |
-| `/api/artifacts/[id]/publication` | GET, POST, DELETE | Native |  | The apps read an existing publication (GET) to share its live link; opening an artifact never publishes it. Publish, Update, Roll back and Unpublish stay on the web until the native lane adds the panel. |
+| `/api/artifacts/[id]/publication` | GET, POST, DELETE | Native | JunoChatKit | The apps read an existing publication (GET) to share its live link; opening an artifact never publishes it. Publish, Update, Roll back and Unpublish stay on the web until the native lane adds the panel. |
 | `/api/artifacts/[id]/publication/reset` | POST | Planned |  | Reset a published link: the old token answers link gone, a new token serves. |
-| `/api/artifacts/[id]/restore` | POST | Native |  | Restore from Recently deleted: the Mac's Recently Deleted sheet on Artifacts and the iPhone's Recently Deleted list. A delete from the apps moves the artifact there (the sync feed tombstones it); a restore brings it back through sync. |
-| `/api/artifacts/[id]/versions` | GET | Native |  | Paginated version history (newest first): the Mac's Version History sheet and the iPhone's Version history, fifty at a time. |
-| `/api/artifacts/[id]/versions/[version]` | GET | Native |  | One version's body: restoring a version older than the synced window fetches it here first. |
+| `/api/artifacts/[id]/restore` | POST | Native | JunoChatKit | Restore from Recently deleted: the Mac's Recently Deleted sheet on Artifacts and the iPhone's Recently Deleted list. A delete from the apps moves the artifact there (the sync feed tombstones it); a restore brings it back through sync. |
+| `/api/artifacts/[id]/versions` | GET | Native | JunoChatKit | Paginated version history (newest first): the Mac's Version History sheet and the iPhone's Version history, fifty at a time. |
+| `/api/artifacts/[id]/versions/[version]` | GET | Native | JunoChatKit | One version's body: restoring a version older than the synced window fetches it here first. |
 | `/api/artifact-runtime/complete` | POST | Planned |  | window.alevr.complete in an HTML or React artifact: the web's sandbox bridge (src/lib/artifact-ai/bridge-host.ts) calls it for the canvas, the chat card, /a/{id} and scripted shared pages, billed to the viewer. The Mac and iPhone run artifact previews without the bridge, so an app there gets no window.alevr yet (the system prompt teaches it to web turns only). |
 | `/api/artifact-runtime/storage` | POST | Planned |  | window.alevr.storage (get, set, delete, list) for the same artifacts: JSON values per artifact and per viewer, encrypted at rest. Native previews have no bridge yet, as above. |
-| `/api/design` | POST | Native |  |  |
+| `/api/design` | POST | Native | JunoDesktop |  |
 | `/api/design/[artifactId]` | GET | Web only |  | The Mac reads a design's document from its artifact and hands it to the hosted editor. |
 | `/api/design/[artifactId]/edit` | POST | Planned |  | Ask Juno to change the selected layers of a design; the Mac's hosted editor has no Ask Juno yet. |
-| `/api/design/[artifactId]/export` | GET | Native |  |  |
+| `/api/design/[artifactId]/export` | GET | Native | JunoChatKit |  |
 | `/api/design/[artifactId]/transactions` | GET, POST | Planned |  | The web's editor commits each edit here as it goes; the Mac's host saves edits its own way and does not call it. |
 | `/api/artifacts/[id]/ops` | POST | Web only |  | Targeted edits to a semantic spreadsheet, document or deck. The apps now draw semantic artifacts read-only (SemanticArtifactView in JunoChatKit) and read a streaming <juno:artifact-ops> block as an Editing card; editing them stays on the web and in the chat. |
 | `/api/artifacts/promote` | POST | Planned |  | Promotes a chat artifact or code block into a unified workspace patch session; web workspace fusion first. |
@@ -280,22 +280,22 @@ Design is a type of artifact (register #73).
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/memory` | GET, POST, DELETE | Native |  |  |
-| `/api/memory/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/memory/backfill` | GET, POST | Native |  |  |
-| `/api/memory/consolidate` | POST | Native |  |  |
-| `/api/memory/edit` | POST | Native |  |  |
-| `/api/memory/edit/apply` | POST | Native |  |  |
-| `/api/memory/edits` | GET, POST | Native |  |  |
-| `/api/memory/edits/[id]` | PATCH, DELETE | Native |  |  |
-| `/api/memory/import` | POST | Native |  |  |
-| `/api/memory/import/preview` | POST | Native |  |  |
-| `/api/memory/recap` | GET | Native |  |  |
+| `/api/memory` | GET, POST, DELETE | Native | JunoChatKit |  |
+| `/api/memory/[id]` | GET, PATCH, DELETE | Native | JunoChatKit |  |
+| `/api/memory/backfill` | GET, POST | Native | JunoChatKit |  |
+| `/api/memory/consolidate` | POST | Native | JunoChatKit |  |
+| `/api/memory/edit` | POST | Native | JunoChatKit |  |
+| `/api/memory/edit/apply` | POST | Native | JunoChatKit |  |
+| `/api/memory/edits` | GET, POST | Native | JunoChatKit |  |
+| `/api/memory/edits/[id]` | PATCH, DELETE | Native | JunoChatKit |  |
+| `/api/memory/import` | POST | Native | JunoChatKit |  |
+| `/api/memory/import/preview` | POST | Native | JunoChatKit |  |
+| `/api/memory/recap` | GET | Native | JunoChatKit |  |
 | `/api/memory/topics` | GET, POST | Planned |  | Topics Alevr does not remember (“anything about my divorce”), listed and added from Excluded topics on the web's Memory page. A topic is a SUPPRESSION row, so the apps already list it from /api/memory and lift it with DELETE /api/memory/[id]; adding one (which retires every fact on the topic) has no native control yet. |
-| `/api/projects/[id]/memory` | GET, POST | Native |  |  |
+| `/api/projects/[id]/memory` | GET, POST | Native | JunoChatKit |  |
 | `/api/conversations/[id]/memory` | GET, PATCH | Planned |  | “Memory off for this chat” (src/lib/chat/memory-off.ts), the web's composer + Memory switch and the chat's More menu. The apps already read the switch (`memoryOff` on the conversation sync entity and on GET /api/conversations/[id]) and can set it through sync (`memoryOff` on conversation.create and conversation.update, the same writer as this route); they draw no control for it yet. The server holds every turn to it whatever the client shows. |
-| `/api/memory/skill-candidates` | GET | Native |  |  |
-| `/api/memory/skill-candidates/[id]` | POST | Native |  |  |
+| `/api/memory/skill-candidates` | GET | Native | JunoChatKit |  |
+| `/api/memory/skill-candidates/[id]` | POST | Native | JunoChatKit |  |
 
 <a id="connections"></a>
 
@@ -308,29 +308,29 @@ Design is a type of artifact (register #73).
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/connectors` | GET | Native |  |  |
-| `/api/connectors/[id]` | DELETE | Native |  |  |
-| `/api/connectors/usage` | GET | Native |  |  |
+| `/api/connectors` | GET | Native | JunoChatKit |  |
+| `/api/connectors/[id]` | DELETE | Native | JunoChatKit |  |
+| `/api/connectors/usage` | GET | Native | JunoChatKit |  |
 | `/api/connectors/[id]/callback` | GET | Web only |  | The provider redirects the browser here; the apps start the flow at /api/connectors/{id}/connect in the browser. |
-| `/api/connectors/[id]/connect` | GET | Native |  |  |
+| `/api/connectors/[id]/connect` | GET | Native | JunoDesktop, JunoMobile |  |
 | `/api/connectors/[id]/credentials` | POST | Planned |  | Key and token connectors (Apple Music and others) are connected on the web; the apps have no credential form yet. |
 | `/api/connectors/apple-music/dev-token` | GET | Web only |  | MusicKit JS in the browser needs it; there is no MusicKit JS in the apps. |
-| `/api/connectors/composio/[slug]` | DELETE | Native |  |  |
+| `/api/connectors/composio/[slug]` | DELETE | Native | JunoChatKit |  |
 | `/api/connectors/composio/[slug]/callback` | GET | Web only |  | As /api/connectors/{id}/callback. |
-| `/api/connectors/composio/[slug]/connect` | GET | Native |  |  |
-| `/api/connectors/composio/catalog` | GET | Native |  |  |
-| `/api/connectors/custom` | GET, POST | Native |  | Mac only: lists and adds an OAuth-protected MCP server by URL (DesktopCustomConnectorSheets). The iPhone shows saved ones through /api/connectors but has no add form yet. |
-| `/api/connectors/custom/probe` | POST | Native |  | Mac only: checks a pasted URL before it is added. As /api/connectors/custom. |
+| `/api/connectors/composio/[slug]/connect` | GET | Native | JunoDesktop, JunoMobile |  |
+| `/api/connectors/composio/catalog` | GET | Native | JunoChatKit |  |
+| `/api/connectors/custom` | GET, POST | Native | JunoChatKit | Mac only: lists and adds an OAuth-protected MCP server by URL (DesktopCustomConnectorSheets). The iPhone shows saved ones through /api/connectors but has no add form yet. |
+| `/api/connectors/custom/probe` | POST | Native | JunoChatKit | Mac only: checks a pasted URL before it is added. As /api/connectors/custom. |
 | `/api/connectors/custom/[id]` | GET, PATCH, DELETE | Native | NativeCustomConnectorPath.resource(id) in JunoChatKit/NativeCustomConnectors.swift (GET, PATCH, DELETE) | Mac only: reads, renames, switches tools off and removes a custom server. |
 | `/api/connectors/custom/[id]/tools` | POST | Native | NativeCustomConnectorPath.tools(id) in JunoChatKit/NativeCustomConnectors.swift | Mac only: refreshes the server's tool list. |
 | `/api/connectors/custom/[id]/connect` | GET | Native | NativeCustomConnectorPath.connectURL(backend:id:) in JunoChatKit/NativeCustomConnectors.swift, opened in the browser | Mac only: sign-in to the server starts here in the person's browser. |
 | `/api/connectors/custom/callback` | GET | Web only |  | The server's authorization page redirects the browser here; the Mac starts the flow at /api/connectors/custom/{id}/connect in the browser. |
 | `/api/mcp/[connector]` | GET, POST, DELETE | Internal |  | MCP servers Juno hosts for its own model runs. |
 | `/api/mcp/composio/[slug]` | GET, POST, DELETE | Internal |  | As /api/mcp/{connector}. |
-| `/api/mcp/servers` | GET, POST | Native |  | The Mac adds a custom MCP server (POST). Saved servers reach both apps as `user_mcp:` rows in /api/connectors; the iPhone has no add form yet. |
-| `/api/mcp/servers/[id]` | PATCH, DELETE | Native |  | The Mac edits, enables and disables a custom server (PATCH); Disconnect on either app deletes one (DELETE). |
-| `/api/mcp/servers/[id]/test` | POST | Native |  | Mac only: Test in the edit sheet for a saved server. |
-| `/api/mcp/servers/test` | POST | Native |  | Mac only: Test in the add sheet before saving. |
+| `/api/mcp/servers` | GET, POST | Native | JunoChatKit | The Mac adds a custom MCP server (POST). Saved servers reach both apps as `user_mcp:` rows in /api/connectors; the iPhone has no add form yet. |
+| `/api/mcp/servers/[id]` | PATCH, DELETE | Native | JunoChatKit | The Mac edits, enables and disables a custom server (PATCH); Disconnect on either app deletes one (DELETE). |
+| `/api/mcp/servers/[id]/test` | POST | Native | JunoChatKit | Mac only: Test in the edit sheet for a saved server. |
+| `/api/mcp/servers/test` | POST | Native | JunoChatKit | Mac only: Test in the add sheet before saving. |
 | `/api/connectors/[id]/sync` | POST | Web only |  | Authenticated first-party incremental sync entrypoint; native clients do not expose a sync action yet. |
 | `/api/mcp/first-party/[id]` | POST | Internal |  | First-party provider adapter called only by the server MCP dispatcher with a short-lived connector token. |
 | `/api/mcp/session` | POST | Internal |  | Authenticated env-server and cloud-engine bridge to owner-scoped user MCP tools through the approval and audit broker; no native UI calls this route directly. |
@@ -349,17 +349,17 @@ Design is a type of artifact (register #73).
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/skills` | GET | Native |  |  |
-| `/api/skills/import/file` | POST | Native |  | Mac only: previews an uploaded SKILL.md (the web parses it in the browser); the phone imports from GitHub only. |
-| `/api/skills/import/github` | POST | Native |  |  |
+| `/api/skills` | GET | Native | JunoWorkKit |  |
+| `/api/skills/import/file` | POST | Native | JunoWorkKit | Mac only: previews an uploaded SKILL.md (the web parses it in the browser); the phone imports from GitHub only. |
+| `/api/skills/import/github` | POST | Native | JunoWorkKit |  |
 | `/api/skills/import/package` | POST | Planned |  | Importing an uploaded SKILL.md or .zip/.skill package, pasted text or a public link, through the SSRF-safe fetcher. The Mac previews a SKILL.md through /api/skills/import/file; packages and links are web-only until the native lane adds them. |
-| `/api/skills/sources/[id]` | PATCH, DELETE | Native |  |  |
-| `/api/skills/sources/[id]/check` | POST | Native |  |  |
-| `/api/skills/sources/[id]/update` | POST | Native |  |  |
-| `/api/work/skills` | GET, POST | Native |  |  |
-| `/api/work/skills/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/work/skills/[id]/versions` | GET, POST | Native |  |  |
-| `/api/work/skills/[id]/versions/[version]/consent` | POST | Native |  |  |
+| `/api/skills/sources/[id]` | PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/skills/sources/[id]/check` | POST | Native | JunoWorkKit |  |
+| `/api/skills/sources/[id]/update` | POST | Native | JunoWorkKit |  |
+| `/api/work/skills` | GET, POST | Native | JunoWorkKit |  |
+| `/api/work/skills/[id]` | GET, PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/work/skills/[id]/versions` | GET, POST | Native | JunoWorkKit |  |
+| `/api/work/skills/[id]/versions/[version]/consent` | POST | Native | JunoWorkKit |  |
 | `/api/work/skills/[id]/versions/[version]/files` | GET | Planned |  | Reading a skill version's bundled files (skills as executable workflows, 2026-10-02); the Mac skill detail does not list them yet. |
 | `/api/work/skills/[id]/export` | GET | Planned |  | Download a skill as its SKILL.md or a zip other hosts install from. The apps have no export action yet. |
 | `/api/skills/teach` | GET, POST | Planned |  | Save a taught skill from the Teach page (saved off unless the reviewed permission fingerprint matches), and look up whether a chat's draft card was saved. The apps have no Teach page yet (see /skills/teach). |
@@ -377,8 +377,8 @@ Design is a type of artifact (register #73).
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/assistants` | GET, POST | Native |  |  |
-| `/api/assistants/[id]` | GET, PATCH, DELETE | Native |  |  |
+| `/api/assistants` | GET, POST | Native | JunoChatKit |  |
+| `/api/assistants/[id]` | GET, PATCH, DELETE | Native | JunoChatKit |  |
 | `/api/assistants/[id]/move-to-crew` | POST | Planned |  | Move to crew (D-007): the assistant becomes a crew member and leaves the list. The apps still read and open assistants; they have no Move action yet. |
 
 <a id="activity"></a>
@@ -393,7 +393,7 @@ G70: one overview of everything live across Work tasks, Code tasks and Research 
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/activity` | GET | Native |  | NativeActivityClient and NativeActivityModel in JunoChatKit/NativeActivity.swift. |
+| `/api/activity` | GET | Native | JunoChatKit | NativeActivityClient and NativeActivityModel in JunoChatKit/NativeActivity.swift. |
 | `/api/activity/counts` | GET | Web only |  | The web sidebar's Needs you badge. The apps read the counts that ride on GET /api/activity. |
 
 <a id="tasks"></a>
@@ -409,21 +409,21 @@ The web retired its task pages: a task lives in its chat (Phase 5). `/api/tasks`
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/tasks` | GET, POST | Native |  |  |
-| `/api/tasks/[id]` | PATCH, DELETE | Native |  |  |
-| `/api/work/approvals/[id]/decision` | POST | Native |  |  |
-| `/api/work/artifacts` | GET, POST | Native |  |  |
-| `/api/work/artifacts/[id]` | GET | Native |  |  |
-| `/api/work/artifacts/[id]/download` | GET | Native |  |  |
+| `/api/tasks` | GET, POST | Native | JunoChatKit |  |
+| `/api/tasks/[id]` | PATCH, DELETE | Native | JunoChatKit |  |
+| `/api/work/approvals/[id]/decision` | POST | Native | JunoWorkKit |  |
+| `/api/work/artifacts` | GET, POST | Native | JunoWorkKit |  |
+| `/api/work/artifacts/[id]` | GET | Native | JunoWorkKit |  |
+| `/api/work/artifacts/[id]/download` | GET | Native | JunoWorkKit |  |
 | `/api/work/artifacts/[id]/preview` | GET | Web only |  | A spreadsheet deliverable as a grid for the browser; the Mac opens deliverables in Quick Look (register #58). |
-| `/api/work/runs/[id]/control` | POST | Native |  |  |
+| `/api/work/runs/[id]/control` | POST | Native | JunoChatKit, JunoWorkKit |  |
 | `/api/work/runs/[id]/frames/[callId]` | GET | Planned |  | One step's screenshot from a cloud computer run, owner only, for the web filmstrip and the marked approval card (src/lib/computer/frames.ts). The apps do not draw the filmstrip or the approval frame yet. |
-| `/api/work/sessions` | GET, POST | Native |  |  |
-| `/api/work/sessions/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/work/sessions/[id]/answer` | POST | Native |  |  |
-| `/api/work/sessions/[id]/context` | GET, PATCH | Native |  |  |
-| `/api/work/sessions/[id]/events` | GET | Native |  |  |
-| `/api/work/sessions/[id]/runs` | GET, POST | Native |  |  |
+| `/api/work/sessions` | GET, POST | Native | JunoWorkKit |  |
+| `/api/work/sessions/[id]` | GET, PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/work/sessions/[id]/answer` | POST | Native | JunoWorkKit |  |
+| `/api/work/sessions/[id]/context` | GET, PATCH | Native | JunoWorkKit |  |
+| `/api/work/sessions/[id]/events` | GET | Native | JunoWorkKit |  |
+| `/api/work/sessions/[id]/runs` | GET, POST | Native | JunoWorkKit |  |
 | `/api/work/sessions/[id]/transfer` | POST | Planned |  | Hands a task to another crew member or back to the person, with a reason, at a safe point; recorded as an owner_transferred event. Web-first (crew foundations); no app screen yet. |
 | `/api/work/sessions/counts` | GET | Web only |  | The web's sidebar counts; the Mac counts the chats its column can show (register #69). |
 
@@ -439,11 +439,11 @@ The web retired its task pages: a task lives in its chat (Phase 5). `/api/tasks`
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/work/schedules` | GET, POST | Native |  |  |
-| `/api/work/schedules/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/work/schedules/[id]/run-now` | POST | Native |  |  |
-| `/api/work/schedules/[id]/runs` | GET | Native |  |  |
-| `/api/work/schedules/[id]/token` | POST, DELETE | Native |  |  |
+| `/api/work/schedules` | GET, POST | Native | JunoWorkKit |  |
+| `/api/work/schedules/[id]` | GET, PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/work/schedules/[id]/run-now` | POST | Native | JunoWorkKit |  |
+| `/api/work/schedules/[id]/runs` | GET | Native | JunoWorkKit |  |
+| `/api/work/schedules/[id]/token` | POST, DELETE | Native | JunoWorkKit |  |
 
 <a id="permissions"></a>
 
@@ -456,12 +456,12 @@ The web retired its task pages: a task lives in its chat (Phase 5). `/api/tasks`
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/work/hosts` | GET | Native |  |  |
-| `/api/work/hosts/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/work/hosts/[id]/commands` | GET, POST | Native |  |  |
-| `/api/work/hosts/[id]/commands/[commandId]` | POST | Native |  |  |
-| `/api/work/hosts/[id]/events` | POST | Native |  |  |
-| `/api/work/hosts/register` | POST | Native |  |  |
+| `/api/work/hosts` | GET | Native | JunoWorkKit |  |
+| `/api/work/hosts/[id]` | GET, PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/work/hosts/[id]/commands` | GET, POST | Native | JunoWorkKit |  |
+| `/api/work/hosts/[id]/commands/[commandId]` | POST | Native | JunoWorkKit |  |
+| `/api/work/hosts/[id]/events` | POST | Native | JunoWorkKit |  |
+| `/api/work/hosts/register` | POST | Native | JunoWorkKit |  |
 
 <a id="agents"></a>
 
@@ -476,10 +476,10 @@ The web retired its task pages: a task lives in its chat (Phase 5). `/api/tasks`
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/agents` | GET, POST | Native |  |  |
-| `/api/agents/[id]` | GET, PATCH, DELETE | Native |  |  |
-| `/api/agents/[id]/activity` | GET | Native |  |  |
-| `/api/agents/[id]/computer` | GET, POST | Native |  |  |
+| `/api/agents` | GET, POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]` | GET, PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/agents/[id]/activity` | GET | Native | JunoWorkKit |  |
+| `/api/agents/[id]/computer` | GET, POST | Native | JunoWorkKit |  |
 | `/api/agents/[id]/computer/audit` | GET | Planned |  | Hash-chained Orbit sandbox audit log and CSV/JSON export; web Orbit inspector first. |
 | `/api/agents/[id]/computer/files` | GET, POST | Planned |  | Agent computer file listing and download; web panel disclosure. |
 | `/api/agents/[id]/computer/files/promote` | POST | Planned |  | Promotes an Orbit sandbox file into the user's persistent Library or workspace; web Orbit panel first. |
@@ -489,25 +489,25 @@ The web retired its task pages: a task lives in its chat (Phase 5). `/api/tasks`
 | `/api/agents/[id]/computer/telemetry` | GET | Planned |  | Live CPU, RAM, disk, PID, and egress telemetry for an Orbit sandbox; web Orbit panel first. |
 | `/api/agents/[id]/computer/demonstration` | GET, POST | Planned |  | Teach by demonstration (docs/design/agents-v2/TEACH.md): start and stop recording during a take over, behind AGENT_TEACH_ENABLED; the web computer overlay only for now. |
 | `/api/agents/[id]/computer/demonstration/draft` | POST | Planned |  | Drafts a skill from a recorded demonstration for review on the Teach page; the web computer overlay only for now. |
-| `/api/agents/[id]/computer/heartbeat` | POST | Native |  |  |
-| `/api/agents/[id]/computer/poster` | GET | Native |  |  |
+| `/api/agents/[id]/computer/heartbeat` | POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]/computer/poster` | GET | Native | JunoWorkKit |  |
 | `/api/agents/[id]/computer/shell` | GET | Planned |  | The agent's shell output for one of its Work runs, read after a cursor; the web computer pane's terminal polls it. |
-| `/api/agents/[id]/computer/view` | POST | Native |  |  |
+| `/api/agents/[id]/computer/view` | POST | Native | JunoWorkKit |  |
 | `/api/computer-view/session` | POST | Web only |  | Called by the /computer-view page the apps open in a web view: it trades the page's one-time ticket for the viewer's credentials. The apps never call it themselves. |
 | `/api/agents/[id]/credentials` | GET, POST | Planned |  | An agent's saved site logins (labels and sites, never values), off unless AGENT_VAULT_ENABLED=1; the web profile adds and removes them (docs/design/agents-v2/VAULT.md). |
 | `/api/agents/[id]/credentials/[credentialId]` | PATCH, DELETE | Planned |  | Change or remove one saved login of an agent; web profile only for now. |
-| `/api/agents/[id]/duplicate` | POST | Native |  |  |
-| `/api/agents/[id]/goals` | GET, POST | Native |  |  |
-| `/api/agents/[id]/goals/[goalId]` | PATCH, DELETE | Native |  |  |
-| `/api/agents/[id]/ideas/[ideaId]` | PATCH | Native |  |  |
-| `/api/agents/[id]/notes` | GET, POST | Native |  |  |
-| `/api/agents/[id]/notes/[noteId]` | PATCH, DELETE | Native |  |  |
-| `/api/agents/[id]/reflect` | POST | Native |  |  |
-| `/api/agents/[id]/routines` | GET, POST | Native |  |  |
+| `/api/agents/[id]/duplicate` | POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]/goals` | GET, POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]/goals/[goalId]` | PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/agents/[id]/ideas/[ideaId]` | PATCH | Native | JunoWorkKit |  |
+| `/api/agents/[id]/notes` | GET, POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]/notes/[noteId]` | PATCH, DELETE | Native | JunoWorkKit |  |
+| `/api/agents/[id]/reflect` | POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]/routines` | GET, POST | Native | JunoWorkKit |  |
 | `/api/agents/[id]/setup-changes/[changeId]` | GET, POST | Planned |  | A setup change asked for in a crew member's thread: read its live status, Apply (digest-bound) or Undo. The apps show the thread's text but not the card yet. |
-| `/api/agents/[id]/starter` | GET | Native |  | The Mac sends a new agent's first message when its thread opens (the web reads it server-side in /chat/{id}); the iPhone does not fetch it yet. |
-| `/api/agents/[id]/tasks` | POST | Native |  |  |
-| `/api/agents/[id]/thread` | POST | Native |  |  |
+| `/api/agents/[id]/starter` | GET | Native | JunoWorkKit | The Mac sends a new agent's first message when its thread opens (the web reads it server-side in /chat/{id}); the iPhone does not fetch it yet. |
+| `/api/agents/[id]/tasks` | POST | Native | JunoWorkKit |  |
+| `/api/agents/[id]/thread` | POST | Native | JunoWorkKit |  |
 | `/api/agents/[id]/undo` | POST | Planned |  | Agent event undo; wired into AgentClient.swift in Phase 7. |
 | `/api/agents/[id]/board` | GET | Planned |  | An Orbit member's work board (goals, dependencies, retries). Web first; the apps show the member's tasks without the board yet. |
 | `/api/agents/[id]/goals/[goalId]/advance` | POST | Planned |  | Advancing a durable goal by one step from the board. The apps have no board to press it from yet. |
@@ -529,14 +529,14 @@ The web retired its task pages: a task lives in its chat (Phase 5). `/api/tasks`
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/research` | GET, POST | Native |  |  |
-| `/api/research/[id]` | GET | Native |  |  |
-| `/api/research/[id]/clarify` | POST | Native |  |  |
-| `/api/research/[id]/control` | POST | Native |  |  |
+| `/api/research` | GET, POST | Native | JunoChatKit |  |
+| `/api/research/[id]` | GET | Native | JunoChatKit |  |
+| `/api/research/[id]/clarify` | POST | Native | JunoChatKit |  |
+| `/api/research/[id]/control` | POST | Native | JunoChatKit |  |
 | `/api/research/[id]/export` | POST | Planned |  | A finished report as a Word document, from the Markdown the web's full-screen reader builds (G37). The apps' report reader has no Word export yet. |
-| `/api/research/[id]/plan` | POST | Native |  |  |
-| `/api/research/[id]/steer` | POST | Native |  |  |
-| `/api/research/citations` | GET | Native |  |  |
+| `/api/research/[id]/plan` | POST | Native | JunoChatKit |  |
+| `/api/research/[id]/steer` | POST | Native | JunoChatKit |  |
+| `/api/research/citations` | GET | Native | JunoChatKit |  |
 
 <a id="voice"></a>
 
@@ -546,13 +546,13 @@ Relay wire (not a route): the apps send each dial provider's thinking rung (`eff
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/voice/context` | POST | Native |  |  |
+| `/api/voice/context` | POST | Native | JunoChatKit |  |
 | `/api/voice/memory` | GET | Web only |  | The web's voice call reads memory here; the apps' calls get their context from /api/voice/context. |
 | `/api/voice/persona` | GET | Web only |  | As /api/voice/memory. |
-| `/api/voice/relay-token` | GET | Native |  |  |
+| `/api/voice/relay-token` | GET | Native | JunoDesktop, JunoMobile |  |
 | `/api/voice/stt` | POST | Web only |  | The web's dictation; the apps dictate on the device. |
-| `/api/voice/transcript` | POST | Native |  |  |
-| `/api/voice/tts` | POST | Native |  |  |
+| `/api/voice/transcript` | POST | Native | JunoChatKit |  |
+| `/api/voice/tts` | POST | Native | JunoChatKit |  |
 
 <a id="code"></a>
 
@@ -570,59 +570,59 @@ Owned by the Code rework (`docs/native/code-rework/`), which audits Code's parit
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/agent/[...path]` | POST | Native |  |  |
+| `/api/agent/[...path]` | POST | Native | JunoCodeBridge |  |
 | `/api/agent/usage` | POST | Internal |  | Turn settlement for agent-core reporter hosts only. The Swift engine needs no call here: every Code call on Alevr's keys goes through /api/agent/[...path], which admits each turn like a chat turn and counts it once its opening call is billed (src/lib/metering/code-turn-store.ts). |
 | `/api/code/cloud-runner` | GET | Planned |  | Whether a cloud run could start, asked when the Cloud target is chosen. |
-| `/api/code/devices` | GET, POST | Native |  |  |
-| `/api/code/devices/[deviceId]/commands` | GET, POST | Native |  |  |
-| `/api/code/devices/[deviceId]/sessions` | GET, PUT | Native |  |  |
+| `/api/code/devices` | GET, POST | Native | JunoCodeKit |  |
+| `/api/code/devices/[deviceId]/commands` | GET, POST | Native | JunoCodeKit |  |
+| `/api/code/devices/[deviceId]/sessions` | GET, PUT | Native | JunoCodeKit |  |
 | `/api/code/devices/[deviceId]/sessions/[sessionId]` | GET, PUT, PATCH, DELETE | Planned |  | The host's detail snapshot of one session; native Code uploads the session list only. |
 | `/api/code/devices/[deviceId]/sessions/[sessionId]/approvals/[requestId]` | POST | Web only |  | The web's per-verb form; native Code sends the same verbs as commands (POST /api/code/devices/{deviceId}/commands). |
-| `/api/code/devices/[deviceId]/sessions/[sessionId]/events` | GET, POST | Native |  |  |
+| `/api/code/devices/[deviceId]/sessions/[sessionId]/events` | GET, POST | Native | JunoCodeKit |  |
 | `/api/code/devices/[deviceId]/sessions/[sessionId]/messages` | POST | Web only |  | As the approvals verb. |
 | `/api/code/devices/[deviceId]/sessions/[sessionId]/stop` | POST | Web only |  | As the approvals verb. |
-| `/api/runs/live` | GET | Native |  | REA 8: every live Code session and Work run on the account (steps, current action, elapsed, cost, pending approvals), as a JSON snapshot or an SSE feed. The iPhone's Runs screen and its Live Activity (NativeLiveRunsClient in JunoCodeKit/LiveRuns.swift). |
-| `/api/runs/stop` | POST | Native |  | REA 8: idempotent Stop for a live Code session or Work run, from the iPhone's Runs screen; the web's agents tree can share it. |
-| `/api/runs/approval` | POST | Native |  | REA 8: answer a live run's pending approval from the iPhone; Code answers queue for the Mac, Work answers go through the Work decision route. |
+| `/api/runs/live` | GET | Native | JunoCodeKit | REA 8: every live Code session and Work run on the account (steps, current action, elapsed, cost, pending approvals), as a JSON snapshot or an SSE feed. The iPhone's Runs screen and its Live Activity (NativeLiveRunsClient in JunoCodeKit/LiveRuns.swift). |
+| `/api/runs/stop` | POST | Native | JunoCodeKit | REA 8: idempotent Stop for a live Code session or Work run, from the iPhone's Runs screen; the web's agents tree can share it. |
+| `/api/runs/approval` | POST | Native | JunoCodeKit | REA 8: answer a live run's pending approval from the iPhone; Code answers queue for the Mac, Work answers go through the Work decision route. |
 | `/api/code/environments` | GET, POST | Planned |  | Cloud environments (/code/customize). |
 | `/api/code/environments/[id]` | GET, PATCH, DELETE | Planned |  | As /api/code/environments. |
 | `/api/code/hooks` | GET, POST, DELETE | Planned |  | Review a repository's .alevr/hooks.json and approve its exact bytes for cloud runs (/code/customize). |
 | `/api/code/github/branches` | GET | Planned |  | The base-branch list for a cloud run. |
-| `/api/code/github/pulls` | GET | Native |  |  |
+| `/api/code/github/pulls` | GET | Native | JunoCodeKit |  |
 | `/api/code/github/skills` | GET | Planned |  | A repository's own skills for a cloud run's Skills selector. |
-| `/api/code/github/repos` | GET | Native |  |  |
-| `/api/code/queue` | GET | Native |  |  |
-| `/api/code/search` | POST | Native |  |  |
-| `/api/code/tasks` | GET, POST | Native |  |  |
+| `/api/code/github/repos` | GET | Native | JunoCodeKit |  |
+| `/api/code/queue` | GET | Native | JunoCodeKit |  |
+| `/api/code/search` | POST | Native | JunoCodeBridge |  |
+| `/api/code/tasks` | GET, POST | Native | JunoCodeKit |  |
 | `/api/code/tasks/[id]` | GET | Planned |  | One cloud task's detail. |
 | `/api/code/tasks/[id]/auto-fix` | GET, PUT | Planned |  | A pull request's auto-fix switch. |
-| `/api/code/tasks/[id]/cancel` | POST | Native |  |  |
+| `/api/code/tasks/[id]/cancel` | POST | Native | JunoChatKit, JunoCodeKit |  |
 | `/api/code/tasks/[id]/checks` | GET | Planned |  | CI checks on the pushed branch. |
-| `/api/code/tasks/[id]/claim` | POST | Native |  |  |
-| `/api/code/tasks/[id]/events` | GET, POST | Native |  |  |
+| `/api/code/tasks/[id]/claim` | POST | Native | JunoCodeKit |  |
+| `/api/code/tasks/[id]/events` | GET, POST | Native | JunoCodeKit |  |
 | `/api/code/tasks/[id]/pull-request` | POST | Planned |  | Open a pull request for a cloud run. |
-| `/api/code/tasks/[id]/respond` | POST | Native |  |  |
+| `/api/code/tasks/[id]/respond` | POST | Native | JunoCodeKit |  |
 | `/api/code/tasks/[id]/rollback` | POST | Planned |  | Revert a cloud run's change. |
 | `/api/code/tasks/[id]/steer` | POST | Planned |  | Steer a running cloud task. |
-| `/api/code/workspaces/remove` | POST | Native |  |  |
+| `/api/code/workspaces/remove` | POST | Native | JunoDesktop |  |
 | `/api/code/workspaces` | GET, PUT | Planned |  | The app is meant to mirror its Code workspaces here so the web's Code tab lists them; native Code does not yet. |
-| `/api/v1/code/devices/[deviceId]` | DELETE | Native |  |  |
+| `/api/v1/code/devices/[deviceId]` | DELETE | Native | JunoCodeKit |  |
 | `/api/code/routing/[conversationId]` | GET, PUT | Web only |  | Code v2 per-thread role routing (Orchestrate). The Mac keeps routing in its own session state and sends it with each run. |
 | `/api/code/prefs` | GET, PATCH | Planned |  | The account's Code defaults (access, work log, team and budget) that web Settings edits without a session open. The Mac keeps its own defaults until it reads these. |
 | `/api/code/feedback` | GET, PUT | Planned |  | Good / Bad response on answers in a Mac-hosted Code v2 session, keyed by turn (those answers have no Message row). The Mac's v2 thread has no answer feedback yet. |
-| `/api/code/v2/link/[deviceId]` | POST | Native |  | The controller side of the Code v2 device link: the web and the iPhone's remote (JunoCodeRemote) drive the env server on a paired Mac through it. Needs a live remote-control pair (docs/code-v2/REMOTE-CONTROL.md). |
-| `/api/code/pairing` | POST | Native |  | A Mac's pairing offer for its "Control this Mac remotely" sheet: a QR token (phone) or a URL plus code (browser). |
-| `/api/code/pairing/offers/[offerId]` | GET | Native |  | The Mac's sheet polls its offer: pending, approved, denied or expired. |
-| `/api/code/pairing/inspect` | POST | Native |  | The approve screen's summary of a scanned (iPhone) or typed (web /pair) offer. |
-| `/api/code/pairing/approve` | POST | Native |  | Approve on the iPhone, or in the browser at /pair. |
-| `/api/code/pairing/deny` | POST | Native |  | Deny on the iPhone, or in the browser at /pair. |
-| `/api/code/pairing/pairs` | GET | Native |  | The Mac's paired devices (?deviceId=), or the Macs this iPhone may control. |
-| `/api/code/pairing/pairs/[pairId]` | DELETE | Native |  | Remove a paired device on the Mac. |
+| `/api/code/v2/link/[deviceId]` | POST | Native | JunoCodeRemote, JunoMobile | The controller side of the Code v2 device link: the web and the iPhone's remote (JunoCodeRemote) drive the env server on a paired Mac through it. Needs a live remote-control pair (docs/code-v2/REMOTE-CONTROL.md). |
+| `/api/code/pairing` | POST | Native | JunoCodeKit | A Mac's pairing offer for its "Control this Mac remotely" sheet: a QR token (phone) or a URL plus code (browser). |
+| `/api/code/pairing/offers/[offerId]` | GET | Native | JunoCodeKit | The Mac's sheet polls its offer: pending, approved, denied or expired. |
+| `/api/code/pairing/inspect` | POST | Native | JunoCodeKit | The approve screen's summary of a scanned (iPhone) or typed (web /pair) offer. |
+| `/api/code/pairing/approve` | POST | Native | JunoCodeKit | Approve on the iPhone, or in the browser at /pair. |
+| `/api/code/pairing/deny` | POST | Native | JunoCodeKit | Deny on the iPhone, or in the browser at /pair. |
+| `/api/code/pairing/pairs` | GET | Native | JunoCodeKit | The Mac's paired devices (?deviceId=), or the Macs this iPhone may control. |
+| `/api/code/pairing/pairs/[pairId]` | DELETE | Native | JunoCodeKit | Remove a paired device on the Mac. |
 | `/api/code/v2/link/[deviceId]/agents` | POST | Planned |  | A person's Steer, Stop, Pause, Resume and bounded Top-up of one agent of a Mac-hosted Code run (REA backlog 10), from the web Agents tree. Rate-limited, idempotent and audited; the generic link route refuses these commands. The iPhone's remote can adopt it with its native bearer. |
 | `/api/code/v2/link/[deviceId]/stream` | POST | Native | CodeLinkClient.swift opens /api/code/v2/link/<device>/stream, the iPhone's server-sent event stream, and falls back to the long poll. |  |
-| `/api/code/v2/link/[deviceId]/host` | POST | Native |  |  |
-| `/api/provider-keys` | GET, POST | Native |  |  |
-| `/api/provider-keys/[provider]` | DELETE | Native |  |  |
+| `/api/code/v2/link/[deviceId]/host` | POST | Native | JunoCodeLocal |  |
+| `/api/provider-keys` | GET, POST | Native | JunoCodeLocal |  |
+| `/api/provider-keys/[provider]` | DELETE | Native | JunoCodeLocal |  |
 | `/api/provider-keys/[provider]/test` | POST | Web only |  | The web tests a key before storing it; the Mac stores keys through POST /api/provider-keys, which tests them server side. |
 | `/api/provider-keys/[provider]/models` | GET | Web only |  | OpenRouter model list for a stored key, used by the web model picker. |
 | `/api/workspace/patch-sessions` | GET, POST | Planned |  | List and create reversible workspace patch sessions for unified Chat+Code editing; web workspace pane first. |
@@ -642,21 +642,21 @@ Owned by the Code rework (`docs/native/code-rework/`), which audits Code's parit
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/announcements` | GET | Native |  |  |
-| `/api/announcements/[id]/dismiss` | POST | Native |  |  |
+| `/api/announcements` | GET | Native | JunoChatKit |  |
+| `/api/announcements/[id]/dismiss` | POST | Native | JunoChatKit |  |
 | `/api/i18n/translations` | GET | Web only |  | The web's automatic interface translation; the Mac has no interface language yet (register #124). |
-| `/api/import` | POST | Native |  |  |
-| `/api/notifications` | GET, POST | Native |  |  |
-| `/api/notifications/[id]` | PATCH | Native |  |  |
-| `/api/notifications/count` | GET | Native |  |  |
-| `/api/profile/avatar` | POST, DELETE | Native |  |  |
+| `/api/import` | POST | Native | JunoChatKit |  |
+| `/api/notifications` | GET, POST | Native | JunoSync |  |
+| `/api/notifications/[id]` | PATCH | Native | JunoSync |  |
+| `/api/notifications/count` | GET | Native | JunoSync |  |
+| `/api/profile/avatar` | POST, DELETE | Native | JunoChatKit |  |
 | `/api/profile/stats` | GET | Planned |  | The activity heatmap and lifetime totals in Settings › Account; the Mac shows usage from /api/profile/usage (owner question: the Mac-only usage cards). |
-| `/api/profile/usage` | GET | Native |  |  |
-| `/api/profile/usage/breakdown` | GET | Native |  |  |
+| `/api/profile/usage` | GET | Native | JunoChatKit, JunoDesktop |  |
+| `/api/profile/usage/breakdown` | GET | Native | JunoChatKit, JunoDesktop |  |
 | `/api/push/subscriptions` | GET, POST, PATCH, DELETE | Web only |  | Browser push; the apps register through /api/v1/devices/apns. |
-| `/api/settings` | GET, PATCH | Native |  |  |
-| `/api/v1/devices/apns` | POST, DELETE | Native |  |  |
-| `/api/profile/activity` | GET | Native |  | The profile page's activity read, with the reader's zone as ?tz=; NativeProfileClient in JunoChatKit/NativeProfileActivity.swift, drawn by NativeProfileView on both apps. |
+| `/api/settings` | GET, PATCH | Native | JunoChatKit |  |
+| `/api/v1/devices/apns` | POST, DELETE | Native | JunoSync |  |
+| `/api/profile/activity` | GET | Native | JunoChatKit | The profile page's activity read, with the reader's zone as ?tz=; NativeProfileClient in JunoChatKit/NativeProfileActivity.swift, drawn by NativeProfileView on both apps. |
 | `/api/secrets` | GET, POST | Planned |  | The credential vault the agent computer fills sign-ins from, managed in the web's Settings. The apps do not manage it yet. |
 | `/api/secrets/[id]` | PATCH, DELETE | Planned |  | Editing or deleting one stored credential; web first, like the list. |
 | `/api/secrets/grants` | POST | Planned |  | Which sites and tasks may use a stored credential; web first. |
@@ -674,13 +674,13 @@ Owned by the Code rework (`docs/native/code-rework/`), which audits Code's parit
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
 | `/api/billing/app-store` | GET, POST | Internal |  | The unversioned alias of /api/v1/billing/app-store; the apps call the v1 path. |
-| `/api/stripe/checkout` | POST | Native |  |  |
-| `/api/stripe/portal` | POST | Native |  |  |
-| `/api/v1/billing/app-store` | GET, POST | Native |  |  |
-| `/api/billing/credits` | GET | Native |  | Mac only: the Top-ups block of Settings › Plan & usage (DesktopBillingExtras). The iPhone buys through the App Store and does not show top-ups. |
-| `/api/stripe/topup` | POST | Native |  | Mac only: Add opens the Stripe Checkout page in the browser, like the Mac's plan checkout. App Store rules keep this purchase off the iPhone. |
-| `/api/stripe/cancel` | GET, POST | Native |  | Mac only: Cancel subscription with the recap and the web's consent text (DesktopCancelSubscriptionSheet), and Keep my subscription. An App Store subscription is cancelled in the App Store; the iPhone does not show it. |
-| `/api/referrals` | GET | Native |  | Mac only: Invite a friend in Settings › Plan & usage (link, Copy, rewards). The iPhone does not show it yet. |
+| `/api/stripe/checkout` | POST | Native | JunoChatKit |  |
+| `/api/stripe/portal` | POST | Native | JunoChatKit |  |
+| `/api/v1/billing/app-store` | GET, POST | Native | JunoAPI, JunoMobile |  |
+| `/api/billing/credits` | GET | Native | JunoChatKit | Mac only: the Top-ups block of Settings › Plan & usage (DesktopBillingExtras). The iPhone buys through the App Store and does not show top-ups. |
+| `/api/stripe/topup` | POST | Native | JunoChatKit | Mac only: Add opens the Stripe Checkout page in the browser, like the Mac's plan checkout. App Store rules keep this purchase off the iPhone. |
+| `/api/stripe/cancel` | GET, POST | Native | JunoChatKit | Mac only: Cancel subscription with the recap and the web's consent text (DesktopCancelSubscriptionSheet), and Keep my subscription. An App Store subscription is cancelled in the App Store; the iPhone does not show it. |
+| `/api/referrals` | GET | Native | JunoChatKit | Mac only: Invite a friend in Settings › Plan & usage (link, Copy, rewards). The iPhone does not show it yet. |
 
 <a id="community"></a>
 
@@ -747,7 +747,7 @@ Health, reports, webhooks and runner endpoints no client screen calls, and the d
 | `/api/channels/sendblue/webhook` | POST | Internal |  | Sendblue's receive webhook for iMessage, authenticated by the sb-signing-secret header (docs/design/agents-v2/ENABLE_IMESSAGE.md). |
 | `/api/csp-report` | POST | Internal |  | Where the browser's CSP sends violation reports. |
 | `/api/devices/mac-app` | GET | Web only |  | Whether the account has a Mac seen in the last 30 days, so the website's Open in Mac app tries the app's URL scheme instead of the download page. The apps never need to ask whether they are installed. |
-| `/api/downloads` | GET | Native |  |  |
+| `/api/downloads` | GET | Native | JunoCore |  |
 | `/api/github/webhook` | POST | Internal |  | The GitHub App's webhook. |
 | `/api/health` | GET | Internal |  | Liveness for the uptime monitor. |
 | `/api/payments/stripe-issuing/webhook` | POST | Internal |  | Stripe Issuing's signed real-time authorization requests for agent payment cards. |
@@ -765,9 +765,9 @@ An agent in one Chat or Code conversation lists, reads and messages the user's o
 
 | Route | Methods | Status | Called from | Note |
 |---|---|---|---|---|
-| `/api/cross-messages` | POST | Native |  |  |
-| `/api/cross-messages/conversations` | GET | Native |  |  |
-| `/api/cross-messages/read` | GET | Native |  |  |
-| `/api/cross-messages/pending` | GET | Native |  |  |
-| `/api/cross-messages/[id]/state` | POST | Native |  |  |
-| `/api/conversations/[id]/cross-messages` | GET, POST, PATCH | Native |  | Rows and mark-read on the Mac; the conversation's own toggle (PATCH) is web-only for Chat, and Code sessions keep theirs on the Mac. |
+| `/api/cross-messages` | POST | Native | JunoCodeBridge |  |
+| `/api/cross-messages/conversations` | GET | Native | JunoCodeBridge |  |
+| `/api/cross-messages/read` | GET | Native | JunoCodeBridge |  |
+| `/api/cross-messages/pending` | GET | Native | JunoChatKit |  |
+| `/api/cross-messages/[id]/state` | POST | Native | JunoCodeBridge |  |
+| `/api/conversations/[id]/cross-messages` | GET, POST, PATCH | Native | JunoChatKit | Rows and mark-read on the Mac; the conversation's own toggle (PATCH) is web-only for Chat, and Code sessions keep theirs on the Mac. |

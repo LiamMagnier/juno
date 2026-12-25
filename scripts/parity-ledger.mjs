@@ -74,7 +74,7 @@ walk(join(root, "src/app/api"), (file) => {
   }
   const order = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
   routes.set(urlOf(file, ""), {
-    file: relative(root, file),
+    file: relative(root, file).replace(/\\/g, "/"),
     methods: [...methods].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
   });
 });
@@ -83,7 +83,7 @@ const pages = new Map();
 walk(join(root, "src/app/(app)"), (file) => {
   if (!file.endsWith(`${sep}page.tsx`)) return;
   const url = urlOf(file, "") || "/";
-  pages.set(url, { file: relative(root, file) });
+  pages.set(url, { file: relative(root, file).replace(/\\/g, "/") });
 });
 
 // ---------------------------------------------------------------------------
@@ -173,7 +173,7 @@ function swiftPaths() {
       const at = raw.indexOf("/api/");
       if (at === -1) continue;
       const path = interpolationsToPlaceholders(raw.slice(at)).split(/[?#]/)[0];
-      found.push({ path, file: relative(root, file) });
+      found.push({ path, file: relative(root, file).replace(/\\/g, "/") });
     }
   }
   return found;

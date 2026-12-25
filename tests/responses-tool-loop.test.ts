@@ -340,11 +340,14 @@ test("include carries encrypted reasoning only for reasoning models, and hosted 
 });
 
 test("hosted search at minimal is left off where the model rejects it (the original gpt-5)", async () => {
-  const minimal = await run(request(model("openai:gpt-5"), { webSearch: true, reasoningEffort: "minimal" }), [
+  // gpt-5 retired 2026-12-11 and a stored id now lands on GPT-6.2 Sol, so the
+  // row is rebuilt here: what is pinned is its minimal-effort hosted-search guard.
+  const gpt5 = { ...model("openai:gpt-6.2-sol"), id: "openai:gpt-5", providerModel: "gpt-5", name: "GPT-5" };
+  const minimal = await run(request(gpt5, { webSearch: true, reasoningEffort: "minimal" }), [
     [...message("m", "hi"), completed(1, 1)],
   ]);
   assert.equal("tools" in minimal.bodies[0], false);
-  const low = await run(request(model("openai:gpt-5"), { webSearch: true, reasoningEffort: "low" }), [
+  const low = await run(request(gpt5, { webSearch: true, reasoningEffort: "low" }), [
     [...message("m", "hi"), completed(1, 1)],
   ]);
   assert.deepEqual(low.bodies[0].tools, [{ type: "web_search", search_context_size: "medium" }]);
