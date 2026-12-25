@@ -52,6 +52,7 @@ export function composeVolatileHarnessContext(input: {
   workspaceName?: string | null;
   hasLocalFolder?: boolean;
   hasActiveSandbox?: boolean;
+  workspaceToolsOn?: boolean;
   taskToolOn?: boolean;
   routineToolOn?: boolean;
 }): string {
@@ -59,6 +60,7 @@ export function composeVolatileHarnessContext(input: {
     workspaceName: input.workspaceName,
     hasLocalFolder: input.hasLocalFolder,
     hasActiveSandbox: input.hasActiveSandbox,
+    workspaceToolsOn: input.workspaceToolsOn,
     taskToolOn: input.taskToolOn,
     routineToolOn: input.routineToolOn,
   });
@@ -250,6 +252,7 @@ export function composeTurnSystem({
   });
   const volatileHarnessContext = buildVolatileHarnessGuidance(unifiedIntent, {
     hasLocalFolder: !!localFolder,
+    workspaceToolsOn: unifiedIntent.mode === "code" && !localFolder && !artifactEditTarget,
     taskToolOn,
     routineToolOn,
   });

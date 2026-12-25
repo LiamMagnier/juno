@@ -28,8 +28,10 @@ import type { PatchHunkDecision, PatchSession } from "@/lib/workspace/patch-sess
 import type { ConsoleEntry } from "@/components/canvas/sandbox-frame";
 import type { TerminalSession } from "@/components/code/v2/types";
 import type { FoldedStreamTechnicalState, OrbitPaneAdapter } from "@/lib/workspace/stream-events";
+import { canPreviewPatchSession } from "@/lib/workspace/project-preview";
 import { PatchFilesPane } from "./patch-files-pane";
 import { PatchDiffPane } from "./patch-diff-pane";
+import { WorkspaceProjectPreview } from "./workspace-project-preview";
 import { WorkspaceTerminalPane } from "./workspace-terminal-pane";
 import { StreamingTechnicalTray } from "./plan-stream-card";
 import "./workspace-pane.css";
@@ -114,6 +116,21 @@ export function WorkspaceRightPane({
   headerActions,
 }: WorkspaceRightPaneProps) {
   const rootRef = React.useRef<HTMLElement>(null);
+  const [previewConsoleEntries, setPreviewConsoleEntries] = React.useState<ConsoleEntry[]>([]);
+  const handlePreviewConsoleEntry = React.useCallback((entry: ConsoleEntry) => {
+    setPreviewConsoleEntries((prev) => [...prev.slice(-199), entry]);
+  }, []);
+  const handleClearMergedConsole = React.useCallback(() => {
+    setPreviewConsoleEntries([]);
+    onClearConsole?.();
+  }, [onClearConsole]);
+  const mergedConsoleEntries = React.useMemo(
+    () =>
+      consoleEntries && consoleEntries.length > 0
+        ? [...consoleEntries, ...previewConsoleEntries]
+        : previewConsoleEntries,
+    [consoleEntries, previewConsoleEntries],
+  );
 
   // Coordinate Focus/Canvas sidebar collapse non-destructively (Phase 1 contract).
   const focusEnteredRef = React.useRef(false);
@@ -169,13 +186,18 @@ export function WorkspaceRightPane({
     });
   }, [fullscreen, onToggleFullscreen]);
 
+  const hasBuiltInProjectPreview = React.useMemo(
+    () => Boolean(!previewNode && !orbit?.previewUrl && patchSession && canPreviewPatchSession(patchSession.workingFiles)),
+    [previewNode, orbit?.previewUrl, patchSession],
+  );
+
   const capabilities: WorkspacePaneCapabilities = React.useMemo(() => {
     const hasFiles = Boolean(patchSession && Object.keys(patchSession.workingFiles).length > 0);
     const hasDiff = Boolean(patchSession);
-    const hasPreview = Boolean(previewNode || orbit?.previewUrl);
+    const hasPreview = Boolean(previewNode || orbit?.previewUrl || hasBuiltInProjectPreview);
     const hasTerminal = Boolean(
       (terminals && terminals.length > 0) ||
-        (consoleEntries && consoleEntries.length > 0) ||
+        mergedConsoleEntries.length > 0 ||
         orbit ||
         patchSession
     );
@@ -190,10 +212,10 @@ export function WorkspaceRightPane({
       changedFilesCount: patchSession?.dirty
         ? Object.keys(patchSession.workingFiles).length
         : headRev?.stats.filesChanged,
-      terminalErrorCount: consoleEntries?.filter((e) => e.level === "error").length,
+      terminalErrorCount: mergedConsoleEntries.filter((e) => e.level === "error").length,
       activityCount: technicalState?.plans[0]?.totalCount,
     };
-  }, [patchSession, previewNode, orbit, terminals, consoleEntries, activityNode, technicalState]);
+  }, [patchSession, previewNode, orbit, hasBuiltInProjectPreview, terminals, mergedConsoleEntries, activityNode, technicalState]);
 
   const tabs = React.useMemo(() => visibleWorkspaceTabs(capabilities), [capabilities]);
   const currentTab = resolveActiveWorkspaceTab(activeTab, tabs);
@@ -350,16 +372,24 @@ export function WorkspaceRightPane({
 
         {capabilities.hasPreview && (
           <TabsContent value="preview" className="m-0 min-h-0 flex-1 overflow-hidden">
-            {previewNode ?? (
-              orbit?.previewUrl ? (
+            {previewNode ??
+              (orbit?.previewUrl ? (
                 <iframe
                   title="Sandbox live preview"
                   src={orbit.previewUrl}
                   sandbox="allow-scripts allow-forms"
                   className="size-full border-0 bg-background"
                 />
-              ) : null
-            )}
+              ) : patchSession && hasBuiltInProjectPreview ? (
+                <WorkspaceProjectPreview
+                  session={patchSession}
+                  onConsoleEntry={handlePreviewConsoleEntry}
+                  onOpenEntryFile={(path) => {
+                    onSelectFilePath(path);
+                    onTabChange("files");
+                  }}
+                />
+              ) : null)}
           </TabsContent>
         )}
 
@@ -367,8 +397,8 @@ export function WorkspaceRightPane({
           <TabsContent value="terminal" className="m-0 min-h-0 flex-1 overflow-hidden">
             <WorkspaceTerminalPane
               terminals={terminals}
-              consoleEntries={consoleEntries}
-              onClearConsole={onClearConsole}
+              consoleEntries={mergedConsoleEntries}
+              onClearConsole={handleClearMergedConsole}
               orbit={orbit}
             />
           </TabsContent>

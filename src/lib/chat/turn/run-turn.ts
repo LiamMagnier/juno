@@ -100,6 +100,9 @@ import { recordTurnSpend } from "./spend";
 import { buildNativeTools, type TurnTools } from "./tools";
 import type { CrossTurn } from "./cross";
 import { LOCAL_FOLDER_MAX_TOOL_ROUNDS } from "@/lib/chat/local-folder";
+import { WORKSPACE_CODE_MAX_TOOL_ROUNDS } from "@/lib/tools/workspace-code-tools";
+import { ownedArtifactWhere } from "@/lib/artifact-access";
+import { PATCH_SESSION_IDENTIFIER_PREFIX } from "@/lib/workspace/patch-session";
 import { emptyTurnOutcome, type TurnOutcome } from "./finalize";
 import type { TurnTraceFinish, TurnTraceRecorder } from "./trace";
 import { traceUsage } from "./trace";
@@ -647,6 +650,18 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       codeWorkspacePath?: string | null;
       codeWorkspaceKey?: string | null;
     };
+    const existingPatchRow = !localFolder && !artifactEditTarget
+      ? await prisma.artifact
+          .findFirst({
+            where: ownedArtifactWhere(user.id, {
+              conversationId,
+              identifier: { startsWith: PATCH_SESSION_IDENTIFIER_PREFIX },
+            }),
+            select: { id: true },
+          })
+          .catch(() => null)
+      : null;
+    const canAttachWorkspaceCodeTools = !localFolder && !artifactEditTarget && Boolean(userMessageId);
     const unifiedHarness = createUnifiedHarnessTurn({
       runId: generationId,
       sessionId: conversationId,
@@ -659,9 +674,11 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       attachments: allAttachments,
       hasWorkspaceTarget: Boolean(convoWorkspace.codeWorkspacePath || convoWorkspace.codeWorkspaceKey),
       hasLocalFolder: !!localFolder,
+      hasActivePatchSession: Boolean(existingPatchRow),
       activeConnectorCount: activeConnectors.length,
       conversationKind: convoWorkspace.kind === "code" ? "code" : "chat",
       workspaceName: convoWorkspace.codeWorkspaceName ?? null,
+      workspaceToolsOn: canAttachWorkspaceCodeTools,
       taskToolOn,
       routineToolOn,
       precomputedIntent: turn.unifiedIntent,
@@ -670,6 +687,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       traceSink: emitHarnessTraceToServer,
       onActivity: (event) => sendActivity(toAdditiveActivityEvent(event)),
     });
+    const workspaceCodeToolsOn = canAttachWorkspaceCodeTools && unifiedHarness.decision.mode === "code";
     await unifiedHarness.prepare(generationController.signal).catch((err) => {
       console.warn("[chat] unified harness prepare skipped", err instanceof Error ? err.message : String(err));
     });
@@ -707,6 +725,8 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       preflightVisibleContent,
       crossConversation: turn.crossConversation ?? null,
       localFolder,
+      workspaceCodeToolsOn,
+      workspaceTitle: convoWorkspace.codeWorkspaceName ?? (convoTitle && convoTitle !== "New chat" ? convoTitle : null),
       plan,
       generatedAttachmentIds,
       // Auto's receipt says which image model made the picture (G04). The
@@ -985,9 +1005,13 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         // `start_task` and `hand_off_to_teammate`, when this turn may carry
         // them (`taskToolOn` and the agent context's `handoff` above).
         nativeTools: nativeTools.length > 0 ? nativeTools : undefined,
-        // A folder job is many small steps (list, read, write, check), so a
-        // turn working in the Mac's folder may take more of them.
-        ...(localFolder ? { maxToolRounds: LOCAL_FOLDER_MAX_TOOL_ROUNDS } : {}),
+        // A folder or multi-file Code project job takes many small steps (list,
+        // read, write, edit, verify), so give those turns a generous round budget.
+        ...(localFolder
+          ? { maxToolRounds: LOCAL_FOLDER_MAX_TOOL_ROUNDS }
+          : workspaceCodeToolsOn
+            ? { maxToolRounds: WORKSPACE_CODE_MAX_TOOL_ROUNDS }
+            : {}),
         // The execution and skill tools this turn was granted
         // (`executionEntitlements` above), run behind the runtime broker.
         toolSpecs:

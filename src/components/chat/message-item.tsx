@@ -99,7 +99,7 @@ const ImageEditOverlay = nextDynamic(
   () => import("@/components/chat/image-edit-overlay").then((m) => m.ImageEditOverlay),
   { ssr: false },
 );
-import { LiveLine, useLiveSeconds } from "@/components/chat/live-line";
+import { formatLiveSeconds, useHeldPhase, useLiveSeconds } from "@/components/chat/live-line";
 import { ConnectionStatus } from "@/components/chat/connection-status";
 import { TIMING } from "@/lib/interaction";
 import { AgentFace } from "@/components/agents/agent-face";
@@ -180,23 +180,61 @@ function StreamStatus({
   const reasoning = !recovering && !label && !writing && !checking && !submitting;
   const showClock = !recovering && !writing && !checking && !submitting;
   // In an agent's thread the agent is the one thinking: its face leads, not
-  // the mark, and the sentence names it.
+  // the dot, and the sentence names it.
   const agentThread = useAgentThread();
   if (agentThread && !recovering && !label && statusCopy === "Thinking") statusCopy = `${agentThread.name} is thinking`;
   if (agentThread && !recovering && !label && writing) statusCopy = `${agentThread.name} is writing`;
 
+  const heldCopy = useHeldPhase(statusCopy);
+  const showElapsed = showClock && elapsedSec * 1000 >= TIMING.elapsedAfter;
+
   return (
-    <div className="flex min-h-10 items-center py-1.5">
-      <LiveLine
-        text={statusCopy}
-        phase={reasoning ? "thinking" : "working"}
-        seconds={showClock ? elapsedSec : null}
-        lead={
-          agentThread ? (
-            <AgentFace avatar={agentThread.avatar} state={recovering ? "blocked" : writing || label || checking ? "working" : "thinking"} size={20} />
-          ) : undefined
-        }
-      />
+    <div className="mb-2 flex min-h-8 items-center">
+      <div
+        className="thinking-pill-live inline-flex min-h-8 max-w-full items-center gap-2 rounded-full px-3 text-nav"
+        data-phase={reasoning ? "thinking" : "working"}
+      >
+        {agentThread ? (
+          <span className="inline-flex shrink-0" aria-hidden="true">
+            <AgentFace
+              avatar={agentThread.avatar}
+              state={recovering ? "blocked" : writing || label || checking ? "working" : "thinking"}
+              size={18}
+            />
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="thinking-dot"
+            data-live={recovering ? undefined : "true"}
+            data-tone={recovering ? "warning" : "live"}
+          >
+            <span className="thinking-dot__halo" />
+            <span className="thinking-dot__core" />
+          </span>
+        )}
+        <span className="min-w-0 truncate" role="status" aria-live="polite">
+          <span
+            key={heldCopy}
+            data-live={recovering ? undefined : "true"}
+            className={cn(
+              "thinking-live-label font-medium tracking-[-0.005em] duration-fast motion-safe:animate-fade-in",
+              recovering && "text-warning",
+            )}
+          >
+            {heldCopy}
+          </span>
+        </span>
+        {showElapsed ? (
+          <span
+            aria-hidden="true"
+            className="inline-flex shrink-0 items-center gap-1.5 font-mono text-label tabular-nums text-muted-foreground"
+          >
+            <span className="text-ink-tertiary">·</span>
+            <span>{formatLiveSeconds(elapsedSec)}</span>
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

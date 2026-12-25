@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, BookmarkPlus } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons";
 import { ComposerIcons } from "@/lib/app-icons";
 import { MemoryFactRow } from "@/components/chat/memory-fact-row";
 import { answerMemory, answerMemoryLabel } from "@/lib/chat/memory-receipts";
 import { cn } from "@/lib/utils";
 import type { ClientActivityEvent } from "@/types/chat";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { receiptChip } from "@/components/chat/turn-receipt";
 import { useReducedMotion } from "@/lib/motion-preference";
 
 /*
@@ -97,12 +96,21 @@ export function AnswerMemory({
 
   if (compact) {
     const label = memory.saved.length || updated ? "Memory updated" : kind === "forgotten" ? "Forgotten" : "Memory";
+    const hasUpdate = memory.saved.length > 0 || updated;
     return (
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" data-answer-memory="" className={cn(receiptChip, "max-w-full shrink-0 hover:bg-accent data-[state=open]:bg-accent motion-safe:transition-colors motion-safe:duration-fast coarse:min-h-11", className)}>
-            <BookmarkPlus aria-hidden="true" className="size-3.5 shrink-0" />
+          <button
+            type="button"
+            data-answer-memory=""
+            className={cn(
+              "thinking-memory-trigger inline-flex min-h-7 max-w-full shrink-0 items-center gap-1.5 rounded-full px-2 text-caption font-medium coarse:min-h-11",
+              className,
+            )}
+          >
+            <ComposerIcons.memory aria-hidden="true" className="size-3 shrink-0 opacity-75" />
             <span>{label}</span>
+            {hasUpdate && <span aria-hidden="true" className="size-1.5 rounded-full bg-presence" />}
           </button>
         </PopoverTrigger>
         <PopoverContent aria-label={label} align="start" sideOffset={8} animate={!reduceMotion} className="w-80 rounded-panel">

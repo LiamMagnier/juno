@@ -74,6 +74,10 @@ export interface UnifiedIntentDecision {
   suggestedPaneTab: UnifiedSuggestedPaneTab | null;
   /** Whether `WorkspaceRightPane` should auto-open when patch/sandbox events arrive. */
   autoOpenPane: boolean;
+  /** True when the turn asks to build/edit a real multi-file Code project workspace (not a quick 1-file Live-UI widget). */
+  wantsProjectWorkspace: boolean;
+  /** True when the user explicitly asked for Code mode / a real project instead of a single-file chat artifact. */
+  explicitCodeRequest: boolean;
   /** True when the turn is a strong Intelligent Live UI / interactive widget prompt. */
   liveUiSignal: boolean;
   /** True when the turn asks for a recurring schedule/routine. */
@@ -104,6 +108,8 @@ export interface UnifiedHarnessActivityMeta {
   overridden: boolean;
   suggestedPaneTab: UnifiedSuggestedPaneTab | null;
   autoOpenPane: boolean;
+  wantsProjectWorkspace?: boolean;
+  explicitCodeRequest?: boolean;
   capabilities: readonly UnifiedCapability[];
   reasons: readonly string[];
 }
@@ -143,6 +149,8 @@ export function readUnifiedHarnessActivityMeta(
           ? h.suggestedPaneTab
           : null,
       autoOpenPane: h.autoOpenPane === true,
+      ...(typeof h.wantsProjectWorkspace === "boolean" ? { wantsProjectWorkspace: h.wantsProjectWorkspace } : {}),
+      ...(typeof h.explicitCodeRequest === "boolean" ? { explicitCodeRequest: h.explicitCodeRequest } : {}),
       capabilities: Array.isArray(h.capabilities) ? h.capabilities : [],
       reasons: Array.isArray(h.reasons) ? h.reasons : [],
     };
@@ -178,6 +186,28 @@ const STACK_TRACE_RE =
 
 const CODE_ACTION_RE =
   /\b(?:refactor|debug|fix\s+(?:the\s+|this\s+|a\s+)?(?:bug|error|crash|regression|type\s*error|failing|broken|build|lint|test|issue)|implement|patch|cherry-?pick|merge\s+conflict|code\s+review|review\s+(?:this\s+|the\s+)?(?:pr|pull\s+request|diff|patch|commit)|git\s+(?:diff|commit|rebase|bisect|stash|checkout|branch|blame)|stack\s*trace|unit\s+tests?|integration\s+tests?|typecheck|type-?check|eslint|prettier|vitest|jest|pytest|cargo\s+(?:test|build|clippy|check)|tsc\b|npm\s+(?:test|run)|pnpm\s+(?:test|run)|next\s+build|migration|schema\.prisma|dockerfile|ci\/cd|regex|sql\s+query|api\s+route|endpoint|component|hook|reducer)\b/i;
+
+/**
+ * Explicit user request to engage Code mode or build a real multi-file project
+ * (e.g., "no use code like i want a real project", "use code mode", "switch to code",
+ * "build a real multi-file project", "not a single-file artifact").
+ */
+const EXPLICIT_CODE_REQUEST_RE =
+  /\b(?:(?:no,?\s*)?use\s+code(?:\s+mode|\s+workspace)?|switch\s+to\s+code(?:\s+mode)?|in\s+code\s+mode|open\s+(?:in\s+)?code(?:\s+mode|\s+workspace)?|code\s+workspace|(?:want|need|give\s+me|build|create|make|start|scaffold|set\s+up)\s+(?:me\s+)?(?:a\s+|an\s+)?real\s+(?:multi-?file\s+)?(?:code\s+)?(?:project|web\s*app|webapp|app|application|website|web\s*site|site|repo|codebase|workspace)|real\s+(?:code\s+)?project|multi-?file\s+(?:project|web\s*app|webapp|app|website|site|codebase|workspace)|not\s+(?:a\s+|an\s+)?(?:single[- ]file|html\s+artifact|artifact))\b/i;
+
+/**
+ * Real software/website/app project creation requests that deserve a structured
+ * multi-file Code workspace rather than a single-file HTML blob:
+ *   - "Code me the best looking website"
+ *   - "Build me a real web app"
+ *   - "Create a React/Next.js/Vite project"
+ *   - "Scaffold a TypeScript Express API"
+ * Deliberately does NOT match single-file interactive Live-UI widgets
+ * ("interactive mortgage calculator with sliders", "flashcards", "quiz") or
+ * Work/Orbit prose deliverables ("report and spreadsheet").
+ */
+const CODE_BUILD_PROJECT_RE =
+  /\b(?:code\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?(?:[\w-]+\s+){0,5}(?:website|web\s*site|web\s*app|webapp|app|application|site|landing\s+page|portfolio|dashboard|storefront|e-?commerce|game|project|saas|blog|clone|frontend|backend|server|cli|api|extension)|(?:build|create|make|develop|scaffold|bootstrap|generate|architect|init(?:ialize)?|set\s+up|start)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+|new\s+)?(?:[\w./-]+\s+){0,5}(?:(?:react|next\.?js|vite|vue|svelte|astro|angular|express|fastapi|flask|django|node\.?js|typescript|tailwind|full[- ]?stack|multi[- ]?file)\s+(?:[\w./-]+\s+){0,3})?(?:website|web\s*site|web\s*app|webapp|application|landing\s+page|portfolio\s+(?:site|website|app)|e-?commerce\s+(?:site|store|app|website)|saas\s+(?:app|website|landing|dashboard|project)|full[- ]?stack\s+(?:app|project|site)|code\s+project|web\s+project|starter\s+project|frontend\s+(?:app|project)|backend\s+(?:api|server|service|project)|rest\s+api|graphql\s+api|cli\s+tool|chrome\s+extension|vscode\s+extension)|(?:build|create|scaffold|init(?:ialize)?|set\s+up|start)\s+(?:me\s+)?(?:a\s+|an\s+|new\s+)?(?:react|next\.?js|vite|vue|svelte|astro|angular|node\.?js|typescript|python|rust|go)(?:\/(?:react|next\.?js|vite|vue|svelte|typescript|tailwind))*\s+(?:project|app|repo|workspace|template|site|website))\b/i;
 
 const CODE_DIFF_RE =
   /\b(?:diff|pull\s+request|\bpr\b|patch|hunk|rollback|revert|code\s+review|git\s+diff|changes?\s+between)\b/i;
@@ -310,6 +340,8 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
   const connectorCount = input.activeConnectorCount ?? 0;
 
   const liveUiSignal = LIVE_UI_SIGNAL_RE.test(text);
+  const explicitCodeRequest = EXPLICIT_CODE_REQUEST_RE.test(text);
+  const codeBuildProject = CODE_BUILD_PROJECT_RE.test(text);
   const browserSignal = WORK_BROWSER_RE.test(text);
   const orbitSignal = WORK_ORBIT_RE.test(text);
   const bgVerdict = detectBackgroundWork(text);
@@ -336,6 +368,8 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
         browserSignal,
       }),
       autoOpenPane: mode !== "chat",
+      wantsProjectWorkspace: mode === "code",
+      explicitCodeRequest: mode === "code" ? true : explicitCodeRequest,
       liveUiSignal,
       recurringSignal,
       reasons: [`explicit_override:${mode}`],
@@ -365,12 +399,22 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
     !hasCodePath &&
     !hasStackTrace &&
     !hasCodeAction &&
+    !explicitCodeRequest &&
+    !codeBuildProject &&
     !codeFences &&
     !codeAttachment &&
     !browserSignal &&
     !orbitSignal &&
     bgVerdict.kind === "chat";
 
+  if (explicitCodeRequest) {
+    codeScore += 5.0;
+    codeReasons.push("explicit_code_request");
+  }
+  if (codeBuildProject) {
+    codeScore += 3.4;
+    codeReasons.push("code_project_build");
+  }
   if (hasStackTrace) {
     codeScore += 4.2;
     codeReasons.push("stack_trace");
@@ -453,7 +497,16 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
   }
 
   // ── Chat & Intelligent Live UI signals ────────────────────────────────────
-  if (liveUiSignal && !hasCodePath && !hasStackTrace && !hasWorkspace && !hasPatch && !codeAttachment) {
+  if (
+    liveUiSignal &&
+    !explicitCodeRequest &&
+    !codeBuildProject &&
+    !hasCodePath &&
+    !hasStackTrace &&
+    !hasWorkspace &&
+    !hasPatch &&
+    !codeAttachment
+  ) {
     chatScore += 3.6;
     chatReasons.push("intelligent_live_ui");
   }
@@ -498,6 +551,10 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
     browserSignal,
   });
 
+  const wantsProjectWorkspace =
+    mode === "code" &&
+    (explicitCodeRequest || codeBuildProject || hasWorkspace || hasPatch || hasCodePath || previousMode === "code");
+
   return {
     mode,
     harnessMode: mode === "work" ? "orbit" : mode,
@@ -507,6 +564,8 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
     capabilities: capabilitiesFor(mode, { liveUiSignal, recurringSignal, browserSignal, multiConnectorSignal }),
     suggestedPaneTab,
     autoOpenPane: mode === "code" || (mode === "work" && (hasSandbox || browserSignal || orbitSignal)),
+    wantsProjectWorkspace,
+    explicitCodeRequest,
     liveUiSignal,
     recurringSignal,
     reasons,
@@ -561,8 +620,11 @@ export function formatUnifiedModePill(decision: UnifiedIntentDecision): UnifiedM
     return {
       mode: "code",
       label: "Code",
-      detail:
-        decision.escalatedFrom === "chat"
+      detail: decision.wantsProjectWorkspace
+        ? decision.escalatedFrom === "chat"
+          ? "Escalated to Code · multi-file project workspace ready"
+          : "Code project workspace, diff & live preview active"
+        : decision.escalatedFrom === "chat"
           ? "Code tools, patch diff & verifier engaged"
           : "Code workspace & reversible patches active",
       escalated: decision.escalatedFrom !== null,

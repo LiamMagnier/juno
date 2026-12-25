@@ -6,7 +6,7 @@ import { AppIcons, CodeIcons, ComposerIcons } from "@/lib/app-icons";
 import { ReceiptGlyph } from "@/components/chat/tool-receipt";
 import { SourceFavicon, isRenderableSourceUrl } from "@/components/chat/source-chip";
 import { compactTrace, traceTail, type CompactRow } from "@/lib/chat/compact-trace";
-import { formatSpan, isCutShortNotice, type RunModel } from "@/components/chat/thought-process-model";
+import { STEP_LABEL, formatSpan, isCutShortNotice, type RunModel } from "@/components/chat/thought-process-model";
 import { cn } from "@/lib/utils";
 
 /*
@@ -21,25 +21,41 @@ export const THOUGHT_INLINE_LABEL = {
   memories: "Memories used",
   more: "more in the full trace",
   reasoningScroller: "Reasoning",
+  liveQuiet: "Reasoning privately — steps and sources will appear here as they arrive.",
 } as const;
 
 /** How many source titles and memories are named before the rest are counted. */
 const NAMED_SOURCES = 3;
 const NAMED_MEMORIES = 3;
 
+const REDUNDANT_LIVE_LABELS = new Set<string>([
+  STEP_LABEL.thinking,
+  STEP_LABEL.waiting,
+  STEP_LABEL.researching,
+]);
+
 /**
- * THE RUN, READ IN PLACE — the disclosure under the live line.
+ * A bare placeholder running think step (`• Thinking` with no detail or prose)
+ * duplicates the active streaming pill directly above it. Suppress it in the
+ * inline drawer so expanding a live thinking pill never shows a lonely dot.
+ */
+export function isRedundantLiveStub(row: CompactRow): boolean {
+  return (
+    row.kind === "step" &&
+    row.stepKind === "think" &&
+    row.running &&
+    !row.detail &&
+    REDUNDANT_LIVE_LABELS.has(row.label)
+  );
+}
+
+/**
+ * THE RUN, READ IN PLACE — the disclosure under the thinking pill.
  *
- * Pressing the run strip unfolds this beneath it (Collapse: grid rows 0fr →
- * 1fr with a fade, snapped under reduced motion), so the reasoning, searches,
- * tool and skill receipts and the memories the turn drew on can be read
- * without the conversation giving way to a panel. It stays open after the
- * answer lands, in the past tense, for as long as the reader wants it.
- *
- * It is a reading view of the same RunModel the dock draws — built once, by
- * the strip's one clock — folded into fewer rows (compact-trace.ts). The full
- * trace, with filters, find and every tool's arguments, is one press further:
- * the dock on a wide screen, a bottom sheet on a phone.
+ * Pressing the pill unfolds this beneath it (Collapse: grid rows 0fr → 1fr
+ * with a fade, snapped under reduced motion) along a calm left hairline rail.
+ * Reasoning prose sits in a bounded scroller with a soft bottom fade mask,
+ * zero CLS, and never renders a redundant empty `• Thinking` stub.
  */
 export function ThoughtInline({
   id,
@@ -62,10 +78,13 @@ export function ThoughtInline({
   fullButtonRef?: React.Ref<HTMLButtonElement>;
 }) {
   const rows = React.useMemo(() => inlineRows(run), [run]);
+  const displayRows = React.useMemo(() => rows.filter((row) => !isRedundantLiveStub(row)), [rows]);
   const lastReasoning = React.useMemo(() => {
-    for (let i = rows.length - 1; i >= 0; i--) if (rows[i].kind === "reasoning") return rows[i].id;
+    for (let i = displayRows.length - 1; i >= 0; i--) {
+      if (displayRows[i].kind === "reasoning") return displayRows[i].id;
+    }
     return null;
-  }, [rows]);
+  }, [displayRows]);
 
   return (
     <div
@@ -74,34 +93,42 @@ export function ThoughtInline({
       aria-label={THOUGHT_INLINE_LABEL.region}
       // Model text and run receipts: AutoTranslate leaves them as written.
       data-no-auto-translate
-      className="mb-3 ml-1 border-l border-border/70 pl-4"
+      className="mb-3 ml-2.5 mt-1 border-l border-[hsl(var(--border-subtle))] pl-3.5 py-1"
     >
-      {rows.length > 0 && (
-        <ol className="space-y-3 pt-1">
-          {rows.map((row) => (
+      {displayRows.length > 0 ? (
+        <ol className="space-y-2.5">
+          {displayRows.map((row) => (
             <li key={row.id} className="min-w-0">
               <InlineRow row={row} live={!!streaming && row.id === lastReasoning} />
             </li>
           ))}
         </ol>
-      )}
-      <button
-        ref={fullButtonRef}
-        type="button"
-        onClick={onOpenFull}
-        aria-expanded={fullOpen}
-        aria-controls={fullOpen ? fullControls : undefined}
+      ) : streaming ? (
+        <p className="text-caption leading-relaxed text-muted-foreground">{THOUGHT_INLINE_LABEL.liveQuiet}</p>
+      ) : null}
+
+      <div
         className={cn(
-          "-ml-2 mt-2 inline-flex h-7 items-center gap-1 rounded-control px-2 text-caption text-muted-foreground",
-          "transition-colors duration-fast ease-out-soft hover:bg-accent hover:text-foreground coarse:h-11",
-          fullOpen && "bg-accent text-foreground",
+          "flex items-center justify-between gap-2",
+          displayRows.length > 0 || streaming ? "mt-2.5 border-t border-[hsl(var(--border-hairline))] pt-2" : "pt-0.5",
         )}
       >
-        {THOUGHT_INLINE_LABEL.openFull}
-        {/* A side panel in the app, not a page elsewhere: the panel glyph,
-            not the external-link arrow. */}
-        <PanelRight className="size-3.5" aria-hidden="true" />
-      </button>
+        <button
+          ref={fullButtonRef}
+          type="button"
+          onClick={onOpenFull}
+          aria-expanded={fullOpen}
+          aria-controls={fullOpen ? fullControls : undefined}
+          className={cn(
+            "-ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-caption font-medium text-muted-foreground",
+            "transition-colors duration-fast ease-out-soft hover:bg-[hsl(var(--surface-2))] hover:text-foreground coarse:h-11",
+            fullOpen && "bg-[hsl(var(--surface-2))] text-foreground",
+          )}
+        >
+          <PanelRight className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{THOUGHT_INLINE_LABEL.openFull}</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -147,18 +174,23 @@ function InlineRow({ row, live }: { row: CompactRow; live: boolean }) {
           // The panel's ink for a step that ended badly (thought-process-panel
           // StepRow): amber, a caution, not the red of a destructive act.
           row.failed && "text-warning",
-          // Work happening now wears the one live colour and breathes, as the
-          // panel's running marker does; a still dot read as a list bullet.
-          row.running && "text-presence motion-safe:animate-icon-breathe",
+          row.running && "text-presence",
         )}
       >
-        <StepGlyph row={row} />
+        {row.running ? (
+          <span className="thinking-dot" data-live="true">
+            <span className="thinking-dot__halo" />
+            <span className="thinking-dot__core" />
+          </span>
+        ) : (
+          <StepGlyph row={row} />
+        )}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
           {/* Wraps, never cut: on a phone a CSS ellipsis ended a long search
               or notice mid-word. */}
-          <span className={cn("min-w-0 break-words text-pretty", "text-foreground", row.failed && "text-warning")}>
+          <span className={cn("min-w-0 break-words text-pretty text-foreground", row.failed && "text-warning")}>
             {row.label}
           </span>
           {row.ms !== null && !row.running && (
@@ -171,9 +203,9 @@ function InlineRow({ row, live }: { row: CompactRow; live: boolean }) {
   );
 }
 
-/** The reasoning mark: a small dot in the row's ink, inline and as a section's lead. */
+/** The reasoning mark: a subtle dot in the row's ink, inline and as a section's lead. */
 function ThinkDot() {
-  return <span className="size-1.5 rounded-full bg-current" />;
+  return <span className="size-1.5 rounded-full bg-current opacity-70" />;
 }
 
 function StepGlyph({ row }: { row: Extract<CompactRow, { kind: "step" }> }) {
@@ -196,9 +228,9 @@ function StepGlyph({ row }: { row: Extract<CompactRow, { kind: "step" }> }) {
 
 /**
  * The model's own reasoning, in its own paragraphs. A part's bold heading, when
- * it wrote one, leads. Bounded with its own scroller so a long trace never
- * pushes the answer a screen down; while it streams, only the tail is shown,
- * so the section reads what the model is on now.
+ * it wrote one, leads. Bounded with its own scroller and a soft bottom fade mask
+ * so a long trace never pushes the answer a screen down; while it streams, only
+ * the tail is shown, so the section reads what the model is on now.
  */
 function ReasoningSection({ heading, text, live }: { heading: string | null; text: string; live: boolean }) {
   const shown = live ? traceTail(text) : { text, clipped: false };
@@ -206,22 +238,23 @@ function ReasoningSection({ heading, text, live }: { heading: string | null; tex
     .split(/\n\s*\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
+  const longProse = shown.text.length > 260 || paragraphs.length > 2;
   return (
     <div className="min-w-0">
-      {/* Led like every other row, the mark on the glyph column and the
-          model's heading (or "Reasoning") on the label column, so the prose
-          under it reads as this row's body, not a stray grey paragraph. */}
       <div className="flex min-w-0 items-start gap-2.5 text-ui">
         <span aria-hidden="true" className="mt-[3px] flex size-4 shrink-0 items-center justify-center text-muted-foreground">
           <ThinkDot />
         </span>
-        <p className="min-w-0 text-foreground">{heading ?? THOUGHT_INLINE_LABEL.reasoningScroller}</p>
+        <p className="min-w-0 font-medium text-foreground">{heading ?? THOUGHT_INLINE_LABEL.reasoningScroller}</p>
       </div>
       <div
         // Focusable so a keyboard can scroll it; named so a screen reader says what it is.
         tabIndex={0}
         aria-label={heading ?? THOUGHT_INLINE_LABEL.reasoningScroller}
-        className="mt-1 max-h-72 space-y-2 overflow-y-auto overscroll-contain rounded-sm pl-[26px] pr-1 text-ui leading-relaxed text-muted-foreground"
+        className={cn(
+          "mt-1 max-h-56 space-y-2 overflow-y-auto overscroll-contain rounded-sm pl-[26px] pr-1 text-ui leading-[1.6] text-muted-foreground",
+          longProse && "thinking-inline-prose pb-5",
+        )}
       >
         {paragraphs.map((p, i) => (
           <p key={i} className="whitespace-pre-wrap break-words">
@@ -244,7 +277,7 @@ function SourcesRow({ sources }: { sources: { url: string; domain: string; title
             <SourceFavicon key={s.url} url={s.url} variant="cluster" className="ring-2 ring-background" />
           ))}
         </span>
-        <span className="text-foreground">{THOUGHT_INLINE_LABEL.sources}</span>
+        <span className="font-medium text-foreground">{THOUGHT_INLINE_LABEL.sources}</span>
         <span className="font-mono text-caption tabular-nums text-muted-foreground">{sources.length}</span>
       </div>
       {/* On the label column, as the memory list is. */}
@@ -288,7 +321,7 @@ function MemoryRow({ items }: { items: string[] }) {
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
           <ComposerIcons.memory className="size-3.5" />
         </span>
-        <span className="text-foreground">{THOUGHT_INLINE_LABEL.memories}</span>
+        <span className="font-medium text-foreground">{THOUGHT_INLINE_LABEL.memories}</span>
         <span className="font-mono text-caption tabular-nums text-muted-foreground">{items.length}</span>
       </div>
       <ul className="mt-1.5 space-y-1 pl-[26px]">

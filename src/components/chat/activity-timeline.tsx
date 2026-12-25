@@ -3,7 +3,7 @@
 import * as React from "react";
 import nextDynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { ChevronRight } from "@/components/ui/icons";
+import { ChevronRight, PanelRight } from "@/components/ui/icons";
 import { WebSearchBlock } from "@/components/aicss/web-search";
 import {
   buildRun,
@@ -34,7 +34,9 @@ import { ThoughtPanelProvider, useThoughtPanel, type ThoughtPanelContextValue } 
 import { ThoughtInline } from "@/components/chat/thought-inline";
 import { Collapse } from "@/components/ui/collapse";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
-import { LiveLine, useHeldPhase } from "@/components/chat/live-line";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatLiveSeconds, useHeldPhase } from "@/components/chat/live-line";
+import { TIMING } from "@/lib/interaction";
 import { cn, truncate } from "@/lib/utils";
 import { receiptLabelForCall } from "@/lib/chat/tool-receipt";
 import { activeRunId, runReceiptParts } from "@/lib/chat/tool-run";
@@ -390,17 +392,11 @@ export function ActivityTimeline({
   // does this. Live runs always render: the live line IS the feedback while
   // the first token is on its way.
   if (!streaming && !hasTrace && !hasMemory) return null;
-  // A phase change asks the mark for one pass. Reasoning-token growth never
-  // changes this key, so the collapsed UI stays calm during long streams.
-  const copyKey = streaming ? `${active?.key ?? "think"}-${latest?.kind ?? "reasoning"}-${live.message}` : "complete";
-  // Only the model reasoning is "thinking"; a search, a read or a tool call is
-  // work with a name (MOTION_AND_THINKING.md).
-  const livePhase = !latest || latest.kind === "reasoning" || live.message === "Thinking" || live.message === headline ? "thinking" : "working";
 
   // THE ACCESSIBLE NAME IS THE WHOLE CONTROL. The elapsed number alone rewrites
   // once a second, so the visual content is hidden from the tree and the label
   // carries the state instead. It changes once per run, on settle; the live
-  // phase itself is announced by the live line's own region, once per phase.
+  // phase itself is announced by the PhaseAnnouncer beside it, once per phase.
   const label = streaming
     ? "Thought process, in progress"
     : [hasReasoning ? "Thought process, complete" : "Run details, complete", restingLine, run.note]
@@ -413,52 +409,64 @@ export function ActivityTimeline({
   // The open disclosure already lists the search; one query drawn twice is noise.
   const showSearch = !!streaming && !!run.query && !inlineOpen;
   const hasLiveBlocks = showSearch;
+  const fullOpen = open || sheetOpen;
+  const fullControls = open ? panelDomId : sheetOpen ? sheetDomId : undefined;
+  const elapsedSeconds = run.elapsedMs === null ? null : Math.floor(run.elapsedMs / 1000);
 
   return (
     <>
       {streaming && <PhaseAnnouncer text={live.message} />}
       {streaming ? (
         /*
-         * LIVE: the live line (live-line.tsx), the same drawing as the reply's
-         * own status, so the strip and the line never describe one wait in two
-         * voices. It stays a button: the full trace opens in the dock from
-         * here at any moment of the run. Plain text, no sweep: the mark is the
-         * one thing that moves, and only when a real step arrives.
+         * LIVE: whisper-light editorial capsule with a luminous breathing dot,
+         * calm directional text sheen, tabular elapsed duration, inline chevron
+         * and a compact one-click side panel trigger directly on the header row.
          */
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setInlineOpen((v) => !v)}
-          aria-expanded={inlineOpen}
-          aria-controls={inlineOpen ? inlineDomId : undefined}
-          aria-label={label}
-          className={cn(
-            "conversation-receipt group/thought flex min-h-8 max-w-full items-center gap-1.5 px-2.5 text-start",
-            "transition-colors duration-fast ease-out-soft hover:bg-accent coarse:min-h-11",
-            (inlineOpen || open) && "bg-accent",
-            hasLiveBlocks || inlineOpen ? "mb-0.5" : "mb-1.5"
-          )}
-        >
-          <LiveLine
-            text={live.message}
-            phase={live.warning ? "error" : livePhase}
-            eventKey={copyKey}
-            detail={!live.warning ? liveSources : null}
-            seconds={run.elapsedMs === null ? null : Math.floor(run.elapsedMs / 1000)}
-            // A region inside a button is read as its name, not announced:
-            // the phase is spoken by the announcer beside it instead.
-            announce={false}
-          />
-          {/* The same caret as the resting line, so the strip says it opens
-              while it is live too; it turns a quarter when open. */}
-          <ChevronRight
-            aria-hidden="true"
+        <div className={cn("inline-flex max-w-full items-center gap-1", hasLiveBlocks || inlineOpen ? "mb-1" : "mb-2")}>
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => setInlineOpen((v) => !v)}
+            aria-expanded={inlineOpen}
+            aria-controls={inlineOpen ? inlineDomId : undefined}
+            aria-label={label}
+            data-open={fullOpen ? "true" : undefined}
             className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-in-out motion-reduce:transition-none",
-              inlineOpen && "rotate-90"
+              "thinking-pill-live group/thought inline-flex min-h-8 max-w-full items-center gap-2 rounded-full pl-3 pr-2.5 text-start",
+              "coarse:min-h-11",
             )}
-          />
-        </button>
+          >
+            <LivePillContent
+              text={live.message}
+              warning={live.warning}
+              detail={!live.warning ? liveSources : null}
+              seconds={elapsedSeconds}
+            />
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-in-out motion-reduce:transition-none",
+                inlineOpen && "rotate-90",
+              )}
+            />
+          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={openFull}
+                aria-label="Open thought process"
+                aria-expanded={fullOpen}
+                aria-controls={fullOpen ? fullControls : undefined}
+                data-open={fullOpen ? "true" : undefined}
+                className="thinking-panel-btn inline-flex size-8 shrink-0 items-center justify-center rounded-full coarse:size-11"
+              >
+                <PanelRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Thought process</TooltipContent>
+          </Tooltip>
+        </div>
       ) : showMemory ? (
         <TurnReceipt
           calls={settledTools}
@@ -469,39 +477,59 @@ export function ActivityTimeline({
           controls={inlineDomId}
           onToggle={() => setInlineOpen((value) => !value)}
           triggerRef={triggerRef}
+          onOpenFull={hasTrace ? openFull : undefined}
+          fullOpen={fullOpen}
+          fullControls={fullControls}
         />
       ) : (
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setInlineOpen((v) => !v)}
-          aria-expanded={inlineOpen}
-          aria-controls={inlineOpen ? inlineDomId : undefined}
-          aria-label={label}
-          className={cn(
-            "conversation-receipt group/thought inline-flex min-h-7 max-w-full items-center gap-1.5 px-2.5 text-start text-nav text-muted-foreground",
-            "transition-colors duration-fast ease-out-soft hover:bg-accent hover:text-foreground coarse:h-11",
-            inlineOpen ? "mb-0.5" : "mb-1.5",
-            (inlineOpen || open) && "bg-accent text-foreground"
-          )}
-        >
-          <RestingLine
-            did={did}
-            sourcesClause={sourcesClause}
-            sourceCount={run.sourceCount}
-            sources={run.sources}
-            span={span}
-            note={run.note}
-            fallback={restingLine}
-          />
-          <ChevronRight
-            aria-hidden="true"
+        <div className={cn("inline-flex max-w-full items-center gap-0.5", inlineOpen ? "mb-1" : "mb-2")}>
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => setInlineOpen((v) => !v)}
+            aria-expanded={inlineOpen}
+            aria-controls={inlineOpen ? inlineDomId : undefined}
+            aria-label={label}
+            data-open={fullOpen ? "true" : undefined}
             className={cn(
-              "size-4 shrink-0 transition-transform duration-base ease-in-out motion-reduce:transition-none",
-              inlineOpen && "rotate-90"
+              "thinking-pill-rest group/thought -ml-2.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-start text-nav tabular-nums",
+              "coarse:min-h-11",
             )}
-          />
-        </button>
+          >
+            <RestingLine
+              did={did}
+              sourcesClause={sourcesClause}
+              sourceCount={run.sourceCount}
+              sources={run.sources}
+              span={span}
+              note={run.note}
+              fallback={restingLine}
+            />
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-in-out motion-reduce:transition-none",
+                inlineOpen && "rotate-90",
+              )}
+            />
+          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={openFull}
+                aria-label="Open thought process"
+                aria-expanded={fullOpen}
+                aria-controls={fullOpen ? fullControls : undefined}
+                data-open={fullOpen ? "true" : undefined}
+                className="thinking-panel-btn inline-flex size-7 shrink-0 items-center justify-center rounded-full coarse:size-11"
+              >
+                <PanelRight className="size-3.5" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">Thought process</TooltipContent>
+          </Tooltip>
+        </div>
       )}
 
       {/* The run, unfolded in place: grid rows 0fr → 1fr with a fade (Collapse),
@@ -701,6 +729,48 @@ function RestingLine({
         <span className="truncate">{fallback}</span>
       )}
       {note ? <span className="shrink-0 text-warning">{`· ${note}`}</span> : null}
+    </span>
+  );
+}
+
+function LivePillContent({
+  text,
+  warning,
+  detail,
+  seconds,
+}: {
+  text: string;
+  warning: boolean;
+  detail: string | null;
+  seconds: number | null;
+}) {
+  const held = useHeldPhase(text);
+  const showClock = seconds != null && seconds * 1000 >= TIMING.elapsedAfter;
+  return (
+    <span aria-hidden="true" className="flex min-w-0 items-center gap-2 text-nav">
+      <span className="thinking-dot" data-live={warning ? undefined : "true"} data-tone={warning ? "warning" : "live"}>
+        <span className="thinking-dot__halo" />
+        <span className="thinking-dot__core" />
+      </span>
+      <span className="min-w-0 truncate">
+        <span
+          key={held}
+          data-live={warning ? undefined : "true"}
+          className={cn(
+            "thinking-live-label font-medium tracking-[-0.005em] duration-fast motion-safe:animate-fade-in",
+            warning && "text-warning",
+          )}
+        >
+          {held}
+        </span>
+        {detail ? <span className="ml-1.5 text-caption tabular-nums text-muted-foreground">· {detail}</span> : null}
+      </span>
+      {showClock ? (
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-caption tabular-nums text-muted-foreground">
+          <span className="text-ink-tertiary">·</span>
+          <span>{formatLiveSeconds(seconds)}</span>
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -1060,4 +1060,236 @@ section[data-sidebar-section]:not(:first-child) {
   }
 }
 
+/* ── 15. Thinking pill & inline trace (activity-timeline, turn-receipt, thought-inline) ──
+   Editorial, whisper-light controls on the Phase 1 surface elevation ladder:
+   surface-2 capsule with a hairline contour and subtle elev-1 contact lift
+   while active; borderless typography at rest that surfaces softly on hover
+   or open. Strictly GPU-composited motion on --loop-breathe / --ease-breathe,
+   zero backdrop-filter, zero universal sibling selectors. */
+
+.thinking-pill-live {
+  background-color: hsl(var(--surface-2));
+  border: 1px solid hsl(var(--border-hairline));
+  box-shadow: var(--elev-1);
+  color: hsl(var(--foreground));
+  transition:
+    background-color var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft),
+    color var(--dur-fast) var(--ease-out-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .thinking-pill-live:hover {
+    background-color: hsl(var(--surface-3));
+    border-color: hsl(var(--border-subtle));
+  }
+}
+.thinking-pill-live[aria-expanded="true"],
+.thinking-pill-live[data-open="true"] {
+  background-color: hsl(var(--surface-3));
+  border-color: hsl(var(--border-subtle));
+}
+
+.thinking-pill-rest {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background-color var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft),
+    color var(--dur-fast) var(--ease-out-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .thinking-pill-rest:hover {
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-hairline));
+    box-shadow: var(--elev-1);
+    color: hsl(var(--foreground));
+  }
+}
+.thinking-pill-rest[aria-expanded="true"],
+.thinking-pill-rest[data-open="true"] {
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-hairline));
+  box-shadow: var(--elev-1);
+  color: hsl(var(--foreground));
+}
+
+.thinking-memory-trigger {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background-color var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft),
+    color var(--dur-fast) var(--ease-out-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .thinking-memory-trigger:hover {
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-hairline));
+    box-shadow: var(--elev-1);
+    color: hsl(var(--foreground));
+  }
+}
+.thinking-memory-trigger[data-state="open"] {
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
+  color: hsl(var(--foreground));
+}
+
+.thinking-panel-btn {
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background-color var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft),
+    color var(--dur-fast) var(--ease-out-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  .thinking-panel-btn:hover {
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-hairline));
+    box-shadow: var(--elev-1);
+    color: hsl(var(--foreground));
+  }
+}
+.thinking-panel-btn[aria-expanded="true"],
+.thinking-panel-btn[data-open="true"] {
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
+  color: hsl(var(--foreground));
+}
+
+/* Luminous breathing status dot — strictly GPU transform + opacity on
+   --loop-breathe / --ease-breathe (never ease-in-out). */
+.thinking-dot {
+  --_dot-color: hsl(var(--presence));
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.thinking-dot[data-tone="warning"] {
+  --_dot-color: hsl(var(--warning));
+}
+.thinking-dot__core {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: var(--_dot-color);
+}
+.thinking-dot__halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: var(--_dot-color);
+  opacity: 0.22;
+  transform: scale(0.72);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .thinking-dot[data-live="true"] .thinking-dot__halo {
+    animation: thinking-dot-halo var(--loop-breathe) var(--ease-breathe) infinite;
+  }
+  .thinking-dot[data-live="true"] .thinking-dot__core {
+    animation: thinking-dot-core var(--loop-breathe) var(--ease-breathe) infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-dot__halo {
+    opacity: 0.18;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes thinking-dot-halo {
+  0%, 100% {
+    opacity: 0.14;
+    transform: scale(0.68);
+  }
+  50% {
+    opacity: 0.34;
+    transform: scale(1.06);
+  }
+}
+@keyframes thinking-dot-core {
+  0%, 100% {
+    opacity: 0.84;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Calm directional editorial light sweep across the active phase label. */
+.thinking-live-label {
+  color: hsl(var(--foreground));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thinking-live-label[data-live="true"] {
+    background-image: linear-gradient(
+      105deg,
+      hsl(var(--muted-foreground)) 0%,
+      hsl(var(--muted-foreground)) 35%,
+      hsl(var(--foreground)) 50%,
+      hsl(var(--muted-foreground)) 65%,
+      hsl(var(--muted-foreground)) 100%
+    );
+    background-size: 240% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: thinking-label-sweep var(--loop-galaxy) var(--ease-breathe) infinite;
+  }
+}
+@keyframes thinking-label-sweep {
+  0% {
+    background-position: 115% 0;
+  }
+  100% {
+    background-position: -15% 0;
+  }
+}
+@media (forced-colors: active) {
+  .thinking-live-label[data-live="true"] {
+    background: none;
+    color: CanvasText;
+    animation: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .thinking-live-label[data-live="true"] {
+    background: none;
+    color: hsl(var(--foreground));
+    animation: none;
+  }
+  .thinking-pill-live,
+  .thinking-pill-rest[aria-expanded="true"],
+  .thinking-memory-trigger[data-state="open"],
+  .thinking-panel-btn[aria-expanded="true"] {
+    border-color: hsl(var(--border));
+  }
+}
+
+/* Inline trace bottom fade mask — bounded scroller with clean fadeout. */
+.thinking-inline-prose {
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 calc(100% - 20px), transparent 100%);
+}
+
+
 

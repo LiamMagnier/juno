@@ -16,8 +16,10 @@
  */
 
 import type { ClientArtifact, ClientArtifactVersion } from "@/types/chat";
+import type { PatchStreamView } from "./stream-events";
 import {
   applyHunkDecisionsToFile,
+  applyUnifiedPatchToText,
   buildMultiFileDiff,
   computeContentChecksum,
   extractFencedCodeBlocks,
@@ -329,6 +331,146 @@ export function createPatchSessionFromArtifact(
     conflictVersion: null,
     createdAt: artifact.createdAt,
     updatedAt: artifact.updatedAt,
+  };
+}
+
+/**
+ * Apply a live streamed `PatchStreamView` (emitted by `workspace_write_file`,
+ * `workspace_edit_file`, `workspace_delete_file`, or harness file events) into
+ * the active `PatchSession`, creating or advancing an immutable `ai_patch`
+ * revision without losing prior revisions or user working edits.
+ */
+export function applyStreamedPatchToSession(
+  current: PatchSession | null,
+  patch: PatchStreamView,
+  opts: {
+    conversationId: string | null;
+    messageId?: string | null;
+    defaultTitle?: string | null;
+    now?: string;
+  },
+): PatchSession {
+  const now = opts.now ?? new Date().toISOString();
+  const baseFiles = current ? cloneFileMap(current.workingFiles) : {};
+  const nextFiles = cloneFileMap(baseFiles);
+
+  for (const file of patch.files) {
+    const safePath = sanitizeWorkspacePath(file.path);
+    if (!safePath) continue;
+    if (file.change === "delete") {
+      delete nextFiles[safePath];
+      continue;
+    }
+    if (typeof file.content === "string") {
+      nextFiles[safePath] = makeFileSnapshot(
+        safePath,
+        file.content,
+        file.language ?? baseFiles[safePath]?.language ?? null,
+      );
+      continue;
+    }
+    if (file.diff && baseFiles[safePath]) {
+      const patched = applyUnifiedPatchToText(baseFiles[safePath].content, file.diff);
+      if (patched.ok) {
+        nextFiles[safePath] = makeFileSnapshot(
+          safePath,
+          patched.content,
+          file.language ?? baseFiles[safePath].language ?? null,
+        );
+        continue;
+      }
+    }
+    if (!nextFiles[safePath] && file.diff) {
+      nextFiles[safePath] = makeFileSnapshot(safePath, file.diff, file.language ?? null);
+    }
+  }
+
+  const diff = buildMultiFileDiff(baseFiles, nextFiles);
+  const paths = Object.keys(nextFiles).sort();
+  const firstChanged = patch.files[0]?.path;
+  const resolvedTitle =
+    patch.title?.trim() ||
+    current?.title ||
+    opts.defaultTitle?.trim() ||
+    firstChanged ||
+    (paths.length > 0 ? paths[0] : "Code Project");
+
+  const resolvedSessionId = patch.sessionId ?? current?.artifactId ?? null;
+  const resolvedIdentifier =
+    current?.artifactIdentifier ??
+    (resolvedSessionId ? `${PATCH_SESSION_IDENTIFIER_PREFIX}${resolvedSessionId}` : null);
+
+  if (!current) {
+    const id = resolvedSessionId ?? createId("ps");
+    const version = patch.version && patch.version > 0 ? patch.version : 1;
+    const v1: PatchRevision = {
+      id: `${id}:v${version}`,
+      version,
+      parentVersion: null,
+      origin: "ai_patch",
+      summary: firstChanged ? `Created ${firstChanged}` : `Created ${paths.length} file(s)`,
+      sourceMessageId: opts.messageId ?? null,
+      files: cloneFileMap(nextFiles),
+      unifiedDiff: diff.unifiedDiff,
+      stats: diff.stats,
+      createdAt: now,
+    };
+    return {
+      id,
+      conversationId: opts.conversationId,
+      title: resolvedTitle,
+      targetKind: "virtual_workspace",
+      artifactId: resolvedSessionId,
+      artifactIdentifier: resolvedIdentifier,
+      baseVersion: version,
+      currentVersion: version,
+      revisions: [v1],
+      workingFiles: cloneFileMap(nextFiles),
+      hunkDecisions: {},
+      dirty: false,
+      status: "idle",
+      conflictVersion: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  const nextVersion =
+    patch.version && patch.version > current.currentVersion
+      ? patch.version
+      : current.currentVersion + 1;
+  const verb =
+    patch.files[0]?.change === "add"
+      ? "Created"
+      : patch.files[0]?.change === "delete"
+        ? "Deleted"
+        : "Updated";
+  const rev: PatchRevision = {
+    id: `${current.id}:v${nextVersion}`,
+    version: nextVersion,
+    parentVersion: current.currentVersion,
+    origin: "ai_patch",
+    summary: firstChanged ? `${verb} ${firstChanged}` : `Updated ${diff.stats.filesChanged} file(s)`,
+    sourceMessageId: opts.messageId ?? null,
+    files: cloneFileMap(nextFiles),
+    unifiedDiff: diff.unifiedDiff,
+    stats: diff.stats,
+    createdAt: now,
+  };
+
+  return {
+    ...current,
+    title: resolvedTitle,
+    artifactId: resolvedSessionId ?? current.artifactId,
+    artifactIdentifier: resolvedIdentifier ?? current.artifactIdentifier,
+    currentVersion: nextVersion,
+    revisions: [...current.revisions, rev],
+    workingFiles: cloneFileMap(nextFiles),
+    hunkDecisions: {},
+    dirty: false,
+    status: "idle",
+    conflictVersion: null,
+    updatedAt: now,
   };
 }
 

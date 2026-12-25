@@ -26,6 +26,9 @@ import type { CrossTurn } from "./cross";
 import { computerAccessFor } from "@/lib/computer/access";
 import { createLocalFolderTools } from "@/lib/chat/local-folder-tools";
 import type { LocalFolderGrant } from "@/lib/chat/local-folder";
+import { createWorkspaceCodeTools } from "@/lib/tools/workspace-code-tools";
+import { createDbWorkspaceCodeStore } from "@/lib/tools/workspace-code-store";
+import { toAdditiveActivityEvent } from "@/lib/harness";
 import { agentApprovalMode } from "@/lib/agents/domain";
 import { agentHiringGate } from "@/lib/agents/plan-gate";
 import { parseChatTaskMode } from "@/lib/chat/task-approval-mode";
@@ -192,6 +195,8 @@ export async function buildNativeTools({
   preflightVisibleContent,
   crossConversation,
   localFolder = null,
+  workspaceCodeToolsOn = false,
+  workspaceTitle = null,
   plan,
   generatedAttachmentIds,
   onImageModel,
@@ -222,6 +227,10 @@ export async function buildNativeTools({
   crossConversation?: CrossTurn | null;
   /** The Mac folder this turn works in (`resolveApprovals`), or null. */
   localFolder?: LocalFolderGrant | null;
+  /** Attach real multi-file Code project workspace tools (`workspace_*`) for unified Chat->Code turns. */
+  workspaceCodeToolsOn?: boolean;
+  /** Initial title hint for a newly created multi-file Code workspace. */
+  workspaceTitle?: string | null;
   /** The account's plan, for the image tool's model choice. */
   plan?: Plan;
   /** Filled with every attachment `generate_image` made, for linking to the answer. */
@@ -432,6 +441,23 @@ export async function buildNativeTools({
   const folderTools = localFolder
     ? createLocalFolderTools({ folder: localFolder, userId: user.id, generationId, send })
     : [];
+  // Real multi-file Code project workspace tools for unified Chat->Code turns
+  // when no Mac folder is mounted. Every write/edit/delete persists an owned
+  // reversible PatchSession revision and emits structured `patch` SSE events.
+  const workspaceCodeTools =
+    workspaceCodeToolsOn && !localFolder && userMessageId
+      ? createWorkspaceCodeTools({
+          conversationId,
+          title: workspaceTitle,
+          store: createDbWorkspaceCodeStore({
+            userId: user.id,
+            conversationId,
+            projectId: conversation.projectId,
+            sourceMessageId: userMessageId,
+          }),
+          onPatchActivity: (event) => sendActivity(toAdditiveActivityEvent(event)),
+        })
+      : [];
   // A recurring routine drafted for the person to confirm
   // (src/lib/chat/routine-tool.ts). It creates nothing: the card it puts
   // under the reply has the only Schedule button.
@@ -501,5 +527,6 @@ export async function buildNativeTools({
   );
   // The payment tools follow the rest (each is already gated above).
   const withPayments = paymentTools.length > 0 ? [...nativeTools, ...paymentTools] : nativeTools;
-  return folderTools.length > 0 ? [...folderTools, ...withPayments] : withPayments;
+  const withWorkspace = workspaceCodeTools.length > 0 ? [...workspaceCodeTools, ...withPayments] : withPayments;
+  return folderTools.length > 0 ? [...folderTools, ...withWorkspace] : withWorkspace;
 }

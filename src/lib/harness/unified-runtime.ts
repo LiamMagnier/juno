@@ -26,6 +26,7 @@ import {
   selectFallbackModel,
 } from "@/lib/model-registry/harness-contract";
 import { extractFencedCodeBlocks } from "@/lib/workspace/patch-apply";
+import type { AdditivePatchPayload } from "@/lib/workspace/stream-events";
 import type { ClientActivityEvent } from "@/types/chat";
 import type { MessageForModel } from "@/types/llm";
 import { createBudgetGuard, type BudgetGuard } from "./budget";
@@ -72,7 +73,7 @@ export { readUnifiedHarnessActivityMeta, type UnifiedHarnessActivityMeta };
 
 export type UnifiedAdditiveActivityEvent = Omit<ClientActivityEvent, "id" | "createdAt" | "patch"> & {
   plan?: WorkspacePlanActivity;
-  patch?: string | WorkspacePatchActivity;
+  patch?: string | WorkspacePatchActivity | AdditivePatchPayload;
   verification?: WorkspaceVerificationActivity;
   harness?: UnifiedHarnessActivityMeta;
 };
@@ -95,6 +96,7 @@ export interface VolatileGuidanceOptions {
   workspaceName?: string | null;
   hasLocalFolder?: boolean;
   hasActiveSandbox?: boolean;
+  workspaceToolsOn?: boolean;
   taskToolOn?: boolean;
   routineToolOn?: boolean;
 }
@@ -116,7 +118,19 @@ export function buildVolatileHarnessGuidance(
       ? `Active workspace: ${opts.workspaceName}.`
       : opts.hasLocalFolder
         ? "A synced local folder is mounted for this turn."
-        : "Include explicit file paths on fenced code blocks or unified diffs so reversible PatchSession review opens cleanly.";
+        : opts.workspaceToolsOn
+          ? "A real multi-file Code project workspace is attached for this turn with tools: `workspace_list_files`, `workspace_read_file`, `workspace_write_file`, `workspace_edit_file`, and `workspace_delete_file`."
+          : "Include explicit file paths on fenced code blocks or unified diffs so reversible PatchSession review opens cleanly.";
+    const projectWorkspaceRules =
+      opts.workspaceToolsOn && (decision.wantsProjectWorkspace || decision.explicitCodeRequest)
+        ? [
+            "Build a REAL structured multi-file project using `workspace_write_file` and `workspace_edit_file` (separate entry HTML/app files, modular stylesheets, modular JS/TS/React components, and `package.json`/`README.md` as appropriate) so the Code Workspace opens live with Files, Diff, 1-click Rollback, and Live Preview.",
+            "CRITICAL: Do NOT emit a single-file `<juno:artifact type=\"HTML\">` or `<juno:artifact type=\"REACT\">` tag for this request — write the project's actual files via `workspace_write_file` instead, then summarize the architecture and files created in chat.",
+            "For web projects, ensure the built-in multi-file preview renders cleanly out of the box (either `index.html` linking relative CSS/JS files in the workspace, or a React/TypeScript project with `src/App.tsx` + modular `src/components/*` + stylesheets).",
+          ].join("\n")
+        : opts.workspaceToolsOn
+          ? "Prefer `workspace_list_files` / `workspace_read_file` to inspect existing workspace files and `workspace_write_file` / `workspace_edit_file` to persist reversible multi-file changes directly to the Code Workspace."
+          : "";
     const transitionLine =
       decision.escalatedFrom === "chat"
         ? "This thread escalated smoothly from Chat into Code; keep prior conversation context intact."
@@ -125,6 +139,7 @@ export function buildVolatileHarnessGuidance(
       "# Unified Harness · Code Execution",
       "Work methodically: inspect relevant code/context first, apply minimal targeted edits while preserving invariants, and verify with tests, typecheck, or lint before claiming completion.",
       scopeLine,
+      projectWorkspaceRules,
       transitionLine,
     ]
       .filter(Boolean)
@@ -183,6 +198,7 @@ export interface UnifiedHarnessTurnOptions {
   activeConnectorCount?: number;
   conversationKind?: "chat" | "code";
   workspaceName?: string | null;
+  workspaceToolsOn?: boolean;
   taskToolOn?: boolean;
   routineToolOn?: boolean;
   explicitOverride?: UnifiedMode | null;
@@ -278,6 +294,10 @@ function isFileEditTool(toolName: string): boolean {
   );
 }
 
+function isWorkspaceProjectWriteTool(toolName: string): boolean {
+  return /^(?:workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(toolName);
+}
+
 function historyToHarnessMessages(
   history: readonly Pick<MessageForModel, "role" | "content">[] | undefined,
 ): HarnessMessage[] {
@@ -365,6 +385,7 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
     workspaceName: options.workspaceName,
     hasLocalFolder: options.hasLocalFolder,
     hasActiveSandbox: options.hasActiveSandbox,
+    workspaceToolsOn: options.workspaceToolsOn,
     taskToolOn: options.taskToolOn,
     routineToolOn: options.routineToolOn,
   });
@@ -506,6 +527,8 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
             overridden: decision.overridden,
             suggestedPaneTab: decision.suggestedPaneTab,
             autoOpenPane: decision.autoOpenPane,
+            wantsProjectWorkspace: decision.wantsProjectWorkspace,
+            explicitCodeRequest: decision.explicitCodeRequest,
             capabilities: [...decision.capabilities],
             reasons: [...decision.reasons],
           },
@@ -674,7 +697,13 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
           );
         }
 
-        if (effect.ok && (isFileEditTool(effect.name) || (effect.run?.files && effect.run.files.length > 0))) {
+        if (effect.ok && isWorkspaceProjectWriteTool(effect.name)) {
+          // Workspace project tools emit their own rich structured `patch`
+          // activity rows carrying exact file path, diff, content, language,
+          // and PatchSession id — count them here so `complete()` does not
+          // emit a duplicate fenced-block patch.
+          emittedPatchCount += 1;
+        } else if (effect.ok && (isFileEditTool(effect.name) || (effect.run?.files && effect.run.files.length > 0))) {
           const files: SandboxModifiedFile[] =
             effect.run?.files && effect.run.files.length > 0
               ? effect.run.files.map((f) => ({

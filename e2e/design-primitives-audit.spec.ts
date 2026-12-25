@@ -56,17 +56,17 @@ for (const profile of profiles) {
         contrast: matchMedia("(prefers-contrast: more)").matches,
         forced: matchMedia("(forced-colors: active)").matches,
       }))).toEqual({ dark: profile.theme === "dark", reduced: profile.reducedMotion === "reduce", contrast: false, forced: false });
-      const name = page.getByRole("textbox", { name: /What .* calls you/ });
       const instructions = page.getByRole("textbox", { name: "Custom instructions", exact: true });
-      await expect(name).toBeVisible({ timeout: 30_000 });
-      await name.focus();
+      const personality = page.getByRole("button", { name: /^Personality / });
+      await expect(instructions).toBeVisible({ timeout: 30_000 });
+      await instructions.focus();
       await page.keyboard.press("Tab");
-      await expect(instructions).toBeFocused();
+      await expect(personality).toBeFocused();
       await settleAnimations(page);
       await expectWithinViewport(instructions, page);
       await expect(page.locator("html")).toHaveClass(new RegExp(`\\b${profile.theme}\\b`));
       if (profile.mobile) {
-        const bounds = await name.boundingBox();
+        const bounds = await personality.boundingBox();
         expect(bounds!.height).toBeGreaterThanOrEqual(44);
         // Touch typography must not shrink this page's intentionally larger
         // writing area below its desktop minimum.
@@ -82,11 +82,11 @@ for (const profile of profiles) {
         expect(await page.evaluate(() => matchMedia("(prefers-contrast: more)").matches)).toBe(true);
         await page.emulateMedia(variantUse({ theme: "forced-colors", motion: "full" }).contextOptions);
         expect(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
-        await instructions.press("Shift+Tab");
-        await expect(name).toBeFocused();
-        await expect(name).toHaveCSS("outline-style", "solid");
-        await expect(name).toHaveCSS("outline-width", "2px");
-        await expect(name).toHaveCSS("outline-offset", "2px");
+        await personality.press("Shift+Tab");
+        await expect(instructions).toBeFocused();
+        await expect(instructions).toHaveCSS("outline-style", "solid");
+        await expect(instructions).toHaveCSS("outline-width", "2px");
+        await expect(instructions).toHaveCSS("outline-offset", "2px");
         await page.emulateMedia(variant.contextOptions);
       }
 

@@ -230,4 +230,27 @@ test("production turn pipeline, unified /chat/[id] route, and ChatView satisfy w
     assert.doesNotMatch(src, /spec\.execute\(/);
     assert.doesNotMatch(src, /\btool\.execute\(/);
   }
+
+  // 6. Real multi-file Code workspace tools are wired into run-turn.ts & tools.ts
+  assert.match(runTurnSrc, /workspaceCodeToolsOn/);
+  assert.match(runTurnSrc, /WORKSPACE_CODE_MAX_TOOL_ROUNDS/);
+  const toolsSrc = readSource("src/lib/chat/turn/tools.ts");
+  assert.match(toolsSrc, /createWorkspaceCodeTools/);
+  assert.match(toolsSrc, /createDbWorkspaceCodeStore/);
+});
+
+test("project workspace volatile guidance directs the model to multi-file workspace tools instead of single-file HTML artifacts", () => {
+  const decision = classifyUnifiedIntent({
+    text: "no use code like i want a real project",
+    recentModes: ["chat"],
+  });
+  assert.equal(decision.mode, "code");
+  assert.equal(decision.wantsProjectWorkspace, true);
+  assert.equal(decision.explicitCodeRequest, true);
+
+  const guidance = buildVolatileHarnessGuidance(decision, { workspaceToolsOn: true });
+  assert.match(guidance, /workspace_write_file/);
+  assert.match(guidance, /workspace_edit_file/);
+  assert.match(guidance, /Do NOT emit a single-file/);
+  assert.match(guidance, /escalated smoothly from Chat into Code/);
 });

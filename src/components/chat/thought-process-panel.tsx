@@ -20,7 +20,6 @@ import { Collapse } from "@/components/ui/collapse";
 import { IconSwap } from "@/components/ui/icon-swap";
 import { SourceFavicon, isRenderableSourceUrl } from "@/components/chat/source-chip";
 import { useThoughtPanel } from "@/components/chat/thought-panel-context";
-import { GalaxyMark } from "@/components/brand/galaxy-mark";
 import { DotRings } from "@/components/home/dot-construction";
 import { Button } from "@/components/ui/button";
 import "@/components/chat/thought-process.css";
@@ -240,9 +239,7 @@ function StepMarker({ step }: { step: Step }) {
     return <SourceFavicon url={step.source.url} variant="cluster" />;
   }
   if (step.kind === "think") {
-    // A patch of the construction's lattice, in the row's ink: reasoning is
-    // drawn in the same dots the live marker uses, at rest.
-    return <span className="tpp-lattice tpp-cell [--_ink:currentColor]" aria-hidden="true" />;
+    return <span className="size-1.5 rounded-full bg-current opacity-70" aria-hidden="true" />;
   }
   if ((step.kind === "tool" || step.kind === "remember") && step.icon) {
     return <ReceiptGlyph kind={step.icon} className="size-3" />;
@@ -818,7 +815,9 @@ export function ThoughtProcessPanel({
       // second grey (in a dark sheet, card and popover differ).
       className={cn(
         "tpp flex size-full flex-col focus:outline-none",
-        sheet ? "bg-transparent [--tpp-ground:var(--popover)]" : "tpp-enter bg-card [--tpp-ground:var(--card)]",
+        sheet
+          ? "bg-transparent [--tpp-ground:var(--popover)]"
+          : "tpp-enter bg-[hsl(var(--surface-1))] [--tpp-ground:var(--surface-1)]",
       )}
     >
       {/* ── HEADER — one row, 48px ───────────────────────────────────────── */}
@@ -831,10 +830,10 @@ export function ThoughtProcessPanel({
         // down (a finger can pull from anywhere; sheet-gesture.ts).
         data-sheet-handle={sheet ? "" : undefined}
         className={cn(
-          "flex min-h-12 shrink-0 items-center gap-2 border-b pl-4 pr-2 transition-colors duration-base",
+          "flex min-h-12 shrink-0 items-center gap-2 border-b bg-[hsl(var(--tpp-ground))] pl-4 pr-2 transition-colors duration-base",
           // A sheet starts well below the notch; only the dock can be the top surface.
           !sheet && "pt-safe",
-          heroVisible ? "border-transparent" : "border-[var(--tpp-line)]",
+          heroVisible ? "border-transparent" : "border-[hsl(var(--border-hairline))]",
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -853,32 +852,31 @@ export function ThoughtProcessPanel({
             <TooltipContent side="bottom">Back to chat</TooltipContent>
           </Tooltip>
 
-          {/* Two labels in one place, crossfading: the panel's name while the
-              hero is in view, and the hero's own words (state and clock) once
-              it has scrolled away. Both are aria-hidden: the hero's heading is
-              the panel's accessible name. */}
+          {/* Two labels in one place, crossfading: the editorial panel title
+              while the hero card is in view, and the live/settled status word
+              plus tabular clock once the hero scrolls past. Both are
+              aria-hidden: the hero's heading is the panel's accessible name. */}
           <div className="relative min-w-0 flex-1 self-stretch">
             <span
               aria-hidden="true"
               data-hidden={heroVisible ? undefined : ""}
-              className="tpp-compact tpp-annot absolute inset-y-0 left-0 flex items-center"
+              className="tpp-compact absolute inset-y-0 left-0 flex items-center gap-2"
             >
-              Thought process
+              <span className="text-ui font-medium tracking-[-0.01em] text-foreground">Thought process</span>
+              {run.elapsedMs !== null && (
+                <span className="tpp-annot shrink-0">{formatSpan(run.elapsedMs, { live: streaming })}</span>
+              )}
             </span>
             <span
               aria-hidden="true"
               data-hidden={heroVisible ? "" : undefined}
               className="tpp-compact absolute inset-0 flex min-w-0 items-center gap-2"
             >
-              {/* The galaxy mark while the run works, in the title's ink; its
-                  presence-blue stars are the panel's one accent here. */}
               {streaming ? (
-                <GalaxyMark
-                  phase={!live || live.message === "Thinking" ? "thinking" : "working"}
-                  size={14}
-                  eventKey={live?.message}
-                  className="shrink-0 text-foreground"
-                />
+                <span className="thinking-dot" data-live="true">
+                  <span className="thinking-dot__halo" />
+                  <span className="thinking-dot__core" />
+                </span>
               ) : null}
               <span className="min-w-0 truncate font-serif text-body-lg leading-none tracking-[-0.01em] text-foreground">
                 {statusWord}
@@ -1079,28 +1077,45 @@ export function ThoughtProcessPanel({
           aria-live="off"
           className="size-full overflow-y-auto overscroll-contain px-4 pb-10 pt-0"
         >
-          {/* ── HERO — what it is doing, how long, and what it cost ────────── */}
-          {/* The first thing the eye lands on answers the one question a
-              person watching a run has: the state word in the greeting's
-              serif, the sentence under it, the figures that mean something,
-              then the lattice, which carries the trajectory while the run
-              works and rests as the hero's hairline once it has finished. */}
-          <div className="relative -mx-4 overflow-hidden px-4 pb-5 pt-5 @container/hero">
-            {/* The orbits are the LIVE mark, so they draw only while the run
-                works, and only where the hero is wide enough that they sit
-                clear of the sentence. At rest they said nothing and lay under
-                the recap; in a phone sheet or the 26rem dock they crossed it. */}
+          {/* ── HERO CARD — editorial run summary on surface-2 ─────────────── */}
+          <div className="tpp-hero-card relative mt-2 mb-3 overflow-hidden rounded-card p-4 @container/hero">
             {streaming && (
               <DotRings
                 rings={HERO_RINGS}
                 arcs={HERO_ARCS}
                 stagger={0.08}
                 draw={1.6}
-                className="tpp-orbits !left-auto hidden !w-[60%] @[36rem]/hero:block"
+                className="tpp-orbits !left-auto hidden !w-[58%] @[36rem]/hero:block"
               />
             )}
             <div className="relative">
-              <h2 ref={heroRef} id={`${id}-title`} className="tpp-display tpp-rise text-foreground" style={{ ["--i" as string]: 0 }}>
+              <div className="tpp-rise flex items-center justify-between gap-2" style={{ ["--i" as string]: 0 }}>
+                <span className="tpp-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption font-medium text-foreground">
+                  {streaming ? (
+                    <span className="thinking-dot" data-live="true">
+                      <span className="thinking-dot__halo" />
+                      <span className="thinking-dot__core" />
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        run.stopped ? "bg-warning" : "bg-muted-foreground/70",
+                      )}
+                    />
+                  )}
+                  <span>{streaming ? "Live" : run.stopped ? "Stopped" : "Completed"}</span>
+                </span>
+                {allSteps.length > 0 && (
+                  <span className="tpp-annot">
+                    {plural(allSteps.length, "step")}
+                    {run.sourceCount > 0 ? ` · ${plural(run.sourceCount, "source")}` : ""}
+                  </span>
+                )}
+              </div>
+
+              <h2 ref={heroRef} id={`${id}-title`} className="tpp-display tpp-rise mt-2.5 text-foreground" style={{ ["--i" as string]: 1 }}>
                 <span className="sr-only">Thought process: </span>
                 {/* Keyed on the word so a phase change crossfades rather than
                     rewriting in place. */}
@@ -1108,16 +1123,10 @@ export function ThoughtProcessPanel({
                   {statusWord}
                 </span>
               </h2>
-              {/* `min-h` holds two lines so the box keeps its height while the
-                  sentence changes. With no sentence to say (a live phase whose
-                  only words are the state word above) there is no slot at
-                  all: an empty two-line hole read as something failing to
-                  load. Keyed on `streaming` so the settle is a crossfade
-                  rather than a rewrite. */}
               {recapSentence && (
                 <p
-                  className="tpp-rise mt-2.5 min-h-[2.75rem] max-w-[34ch] text-pretty text-ui leading-[1.55] text-muted-foreground"
-                  style={{ ["--i" as string]: 1 }}
+                  className="tpp-rise mt-1.5 max-w-[38ch] text-pretty text-ui leading-[1.55] text-muted-foreground"
+                  style={{ ["--i" as string]: 2 }}
                 >
                   <span key={streaming ? "live" : "done"} className="tpp-swap block">
                     {recapSentence}
@@ -1126,11 +1135,14 @@ export function ThoughtProcessPanel({
               )}
 
               {figures.length > 0 && (
-                <dl className="tpp-rise mt-4 flex flex-wrap gap-y-3" style={{ ["--i" as string]: 2 }}>
+                <dl
+                  className="tpp-rise mt-3.5 flex flex-wrap gap-y-2.5 border-t border-[hsl(var(--border-hairline))] pt-3"
+                  style={{ ["--i" as string]: 3 }}
+                >
                   {figures.map((f) => (
                     <div
                       key={f.key}
-                      className="flex min-w-0 flex-col-reverse gap-1.5 border-l border-[var(--tpp-line)] px-4 first:border-l-0 first:pl-0"
+                      className="flex min-w-0 flex-col-reverse gap-1 border-l border-[hsl(var(--border-hairline))] px-3.5 first:border-l-0 first:pl-0"
                     >
                       <dt className="tpp-annot">{f.caption}</dt>
                       <dd className="tpp-figure truncate text-foreground">{f.value}</dd>
@@ -1140,21 +1152,20 @@ export function ThoughtProcessPanel({
               )}
             </div>
 
-            <div
-              aria-hidden="true"
-              data-live={streaming ? "" : undefined}
-              data-rest={streaming ? undefined : ""}
-              className="tpp-lattice tpp-rise relative mt-5 h-[10.4px]"
-              style={{ ["--i" as string]: 3 }}
-            />
+            {streaming && (
+              <div
+                aria-hidden="true"
+                data-live=""
+                className="tpp-lattice tpp-rise relative mt-3.5 h-[10.4px]"
+                style={{ ["--i" as string]: 3 }}
+              />
+            )}
 
-            {/* NOTICE — absent when the run was clean. There is no "no
-                warnings" state: its absence is the signal. Warning is the one
-                hue besides presence, because it is state. */}
+            {/* NOTICE — absent when the run was clean. */}
             {(warnings.length > 0 || !!finishNote) && (
               <section
                 aria-labelledby={`${id}-notice`}
-                className="tpp-rise relative mt-4 border-l border-warning/50 pl-3"
+                className="tpp-rise relative mt-3.5 rounded-control border border-warning/30 bg-warning/[0.06] px-3 py-2.5"
                 style={{ ["--i" as string]: 4 }}
               >
                 <h3 id={`${id}-notice`} className="tpp-annot flex items-center gap-1.5 !text-warning">
@@ -1197,24 +1208,18 @@ export function ThoughtProcessPanel({
           ) : (
             sections.map((section) => (
               <section key={section.key} aria-labelledby={`${id}-phase-${section.key}`}>
-                {/* `sticky` gives the reader orientation in a sixty-row list
-                    without a second navigation. `text-label` because this IS
-                    the section voice: chrome has two, row and section, and
-                    a third one for "waypoints" is how this panel came to
-                    speak in six. */}
                 <h3
                   id={`${id}-phase-${section.key}`}
-                  className="sticky top-0 z-10 -mx-4 flex items-baseline justify-between gap-2 bg-[hsl(var(--tpp-ground))] px-4 pb-2 pt-5"
+                  className="sticky top-0 z-10 -mx-4 flex items-center justify-between gap-2 border-b border-[hsl(var(--border-hairline))] bg-[hsl(var(--tpp-ground))] px-4 pb-2 pt-4"
                 >
-                  <span className="tpp-h3 text-foreground">{PHASE_LABEL[section.key]}</span>
+                  <span className="tpp-h3 text-muted-foreground">{PHASE_LABEL[section.key]}</span>
                   <span className="tpp-annot">{plural(section.steps.length, "step")}</span>
                 </h3>
                 {section.key === "think" && toolsMissingDetail && (
-                  <p className="mb-1 text-caption text-muted-foreground">{TOOLS_NO_DETAIL_NOTE}</p>
+                  <p className="mt-2 mb-1 text-caption text-muted-foreground">{TOOLS_NO_DETAIL_NOTE}</p>
                 )}
-                {/* The hairline spine. 10px is the centre of the 20px marker
-                    column, which sits flush with the scroller's px-3. */}
-                <ol className="relative before:absolute before:inset-y-2 before:left-[0.625rem] before:w-px before:bg-[var(--tpp-line)] before:content-['']">
+                {/* The hairline vertical timeline rail. 10px is the centre of the 20px marker column. */}
+                <ol className="relative mt-2 space-y-0.5 before:absolute before:inset-y-2.5 before:left-[0.625rem] before:w-px before:bg-[hsl(var(--border-subtle))] before:content-['']">
                   {section.steps.map((step, i) => (
                     <StepRow
                       key={step.id}
@@ -1240,7 +1245,7 @@ export function ThoughtProcessPanel({
 
           {/* ── DETAILS — one disclosure, closed ──────────────────────────── */}
           {(detailRows.length > 0 || memorySteps.length > 0) && (
-            <div className="mt-8 border-t border-[var(--tpp-line)] pt-2">
+            <div className="tpp-body-card mt-6 rounded-card px-3.5 py-1.5">
               <button
                 type="button"
                 onClick={() => setDetailsOpen((v) => !v)}
@@ -1249,9 +1254,9 @@ export function ThoughtProcessPanel({
                 // `.pressable` alone times the hover fill and the dip; a
                 // `transition-colors` beside it replaced that list, so the
                 // press snapped instead of dipping.
-                className="pressable group/details -mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-2 rounded-control px-2 py-2 text-left hover:bg-accent motion-reduce:transition-[color,background-color,border-color,opacity,box-shadow,filter] motion-reduce:active:scale-100"
+                className="pressable group/details -mx-1.5 flex w-[calc(100%+0.75rem)] items-center justify-between gap-2 rounded-control px-1.5 py-2 text-left hover:bg-[hsl(var(--surface-3))] motion-reduce:transition-[color,background-color,border-color,opacity,box-shadow,filter] motion-reduce:active:scale-100"
               >
-                <span className="tpp-h3 !text-body-lg text-foreground">Details</span>
+                <span className="text-ui font-medium text-foreground">Details</span>
                 <span className="flex items-center gap-2">
                   {/* What is inside, before it is opened: the model's name is
                       the one fact most people open Details for. */}
@@ -1267,16 +1272,10 @@ export function ThoughtProcessPanel({
                   />
                 </span>
               </button>
-              {/* Collapse, not `{detailsOpen && …}` inside a hand-rolled grid:
-                  the conditional unmounted the content the moment the button
-                  was pressed, so the rows folded an empty box and the section
-                  snapped shut. Collapse keeps it mounted until the fold has
-                  finished and mounts nothing while closed, so `aria-controls`
-                  above still only ever names something in the document. */}
               <Collapse open={detailsOpen}>
-                <div id={`${id}-details`}>
+                <div id={`${id}-details`} className="border-t border-[hsl(var(--border-hairline))] pb-1.5 pt-2.5">
                   {detailRows.length > 0 && (
-                    <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 pb-1 pt-3">
+                    <dl className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 pb-1">
                       {detailRows.map((f) => (
                         <React.Fragment key={f.label}>
                           <dt className="tpp-annot pt-px">{f.label}</dt>
@@ -1287,7 +1286,7 @@ export function ThoughtProcessPanel({
                   )}
                   {memorySteps.length > 0 && (
                     <>
-                      <h4 className="tpp-annot mt-5">Memory used</h4>
+                      <h4 className="tpp-annot mt-4">Memory used</h4>
                       <ol className="relative mt-1">
                         {memorySteps.map((step, i) => (
                           <StepRow
@@ -1415,30 +1414,35 @@ function StepRow({
     // One line in a 44px touch row sits on the row's middle, not pinned to
     // its top over a band of dead fill.
     !showDetail && "coarse:items-center",
-    "hover:bg-accent motion-reduce:transition-none",
+    "hover:bg-[hsl(var(--surface-2))] motion-reduce:transition-none",
     // A pressable row takes its timing from `.pressable` (hover fill on
     // --dur-fast, dip on --dur-press). `transition-colors` sat beside it and,
     // being a utility, replaced that list — so every press snapped.
     openable || linkable || inApp
       ? "pressable motion-reduce:active:scale-100"
       : "transition-colors duration-fast ease-out-soft",
-    expanded && "bg-secondary hover:bg-secondary",
+    expanded && "bg-[hsl(var(--surface-2))] hover:bg-[hsl(var(--surface-2))]",
   );
 
-  /* The running step wears the lattice with the trajectory crossing it: the
-   * one live object in the spine, drawn in the construction's language rather
-   * than as a ring or a dot. Every settled kind keeps its own glyph, on the
-   * sheet's colour so the spine hairline passes behind it. */
+  /* Anchored circular timeline node on the vertical rail. Live steps pulse
+   * gently with the presence dot; settled kinds carry calm monochrome glyphs. */
   const marker = (
     <span
       className={cn(
-        "col-start-1 row-start-1 flex size-5 items-center justify-center rounded-full bg-[hsl(var(--tpp-ground))]",
-        step.running ? "text-presence" : step.failed ? "text-warning" : "text-muted-foreground",
-        expanded && "bg-secondary",
+        "col-start-1 row-start-1 flex size-5 items-center justify-center rounded-full bg-[hsl(var(--tpp-ground))] ring-1 ring-[hsl(var(--border-hairline))]",
+        step.running
+          ? "text-presence ring-presence/35"
+          : step.failed
+            ? "text-warning ring-warning/35"
+            : "text-muted-foreground",
+        expanded && "bg-[hsl(var(--surface-2))]",
       )}
     >
       {step.running ? (
-        <span aria-hidden="true" data-live="" className="tpp-lattice tpp-cell" />
+        <span aria-hidden="true" className="thinking-dot" data-live="true">
+          <span className="thinking-dot__halo" />
+          <span className="thinking-dot__core" />
+        </span>
       ) : (
         <StepMarker step={step} />
       )}
@@ -1714,17 +1718,29 @@ function StepRow({
             keep its controls in the tab order while it shrinks to nothing. */}
         <div className="min-h-0 overflow-hidden" inert={!expanded}>
           {mounted && step.body && (
-            <div id={bodyId} className="pb-2 pl-[1.875rem] pr-1">
-              {step.body.type === "prose" && <Prose text={step.body.text} className="pt-1" />}
-
-              {step.body.type === "tool" && (
-                <ToolBody tool={step.body.tool} rerunnable={rerunnable} onRerun={onRerun} onCopy={onCopy} />
+            <div id={bodyId} className="pb-2.5 pl-[1.875rem] pr-1 pt-1">
+              {step.body.type === "prose" && (
+                <div className="tpp-body-card rounded-control px-3.5 py-3">
+                  <Prose text={step.body.text} />
+                </div>
               )}
 
-              {step.body.type === "run" && <RunBody run={step.body.run} />}
+              {step.body.type === "tool" && (
+                <div className="tpp-body-card rounded-control p-3">
+                  <ToolBody tool={step.body.tool} rerunnable={rerunnable} onRerun={onRerun} onCopy={onCopy} />
+                </div>
+              )}
+
+              {step.body.type === "run" && (
+                <div className="tpp-body-card rounded-control p-3">
+                  <RunBody run={step.body.run} />
+                </div>
+              )}
 
               {step.body.type === "memory" && memory && (
-                <MemoryBody memory={step.body.memory} state={memory} />
+                <div className="tpp-body-card rounded-control px-3.5 py-2.5">
+                  <MemoryBody memory={step.body.memory} state={memory} />
+                </div>
               )}
             </div>
           )}
@@ -1770,16 +1786,10 @@ function ToolBody({
           label={toolArgsLabel(tool)}
           code={tool.args}
           maxBodyHeight={220}
-          // A deliberate override of `.aicss-cb`'s own fill: the class paints
-          // --card, this panel is --card, so the block was the same colour as
-          // the sheet it lies on and only its 1px ring said otherwise.
-          className="mt-1.5 bg-secondary"
+          className="tpp-code-surface mt-0.5"
         />
       ) : (
-        // NEVER an empty code block. An empty box implies the model sent
-        // nothing; the four reasons it might be missing are four different
-        // facts and each gets its own sentence.
-        <p className="mt-1.5 text-ui text-muted-foreground">{toolArgsNoteText(tool)}</p>
+        <p className="mt-0.5 text-ui text-muted-foreground">{toolArgsNoteText(tool)}</p>
       )}
 
       {tool.result ? (
@@ -1787,7 +1797,7 @@ function ToolBody({
           label={toolResultLabel(tool)}
           code={tool.result}
           maxBodyHeight={320}
-          className="mt-2.5 bg-secondary"
+          className="tpp-code-surface mt-2.5"
         />
       ) : (
         <p className="mt-2.5 text-ui text-muted-foreground">{toolResultNoteText(tool)}</p>

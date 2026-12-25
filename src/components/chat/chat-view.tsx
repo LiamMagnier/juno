@@ -68,11 +68,13 @@ import "@/components/workspace/workspace-pane.css";
 import { PromoteCodeProvider, type PromoteCodeBlockRequest } from "@/components/chat/markdown";
 import {
   addWorkingFile,
+  applyStreamedPatchToSession,
   commitWorkingEdits,
   createPatchSessionFromArtifact,
   createPatchSessionFromCodeBlock,
   createPatchSessionFromMessage,
   discardWorkingEdits,
+  isPatchSessionIdentifier,
   rollbackPatchSession,
   toggleHunkDecision,
   updateWorkingFile,
@@ -1324,7 +1326,10 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
    * artifact is trashed while it is open, the same self-heal the transcript
    * gets from `openArtifact` being derived at all.
    */
-  const openableArtifacts = React.useMemo(() => liveArtifacts(chat.artifacts), [chat.artifacts]);
+  const openableArtifacts = React.useMemo(
+    () => liveArtifacts(chat.artifacts).filter((a) => !isPatchSessionIdentifier(a.identifier)),
+    [chat.artifacts]
+  );
 
   const openArtifact = React.useMemo(
     () => openableArtifacts.find((a) => a.id === openArtifactId) ?? null,
@@ -1441,15 +1446,83 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
   /** A panel holds the right column: the canvas, a file, or the unified workspace pane. */
   const sidePanelOpen = !!openArtifact || !!openDocument || (workspacePane.open && hasWorkspacePaneContent);
 
-  // Reset patch workspace and auto-open gate when navigating across conversations.
+  // Reset patch workspace and auto-open gate when navigating across conversations,
+  // then hydrate any persisted multi-file PatchSession for this conversation.
   const autoOpenedWorkspaceKeyRef = React.useRef<string | null>(null);
+  const appliedStreamPatchIdsRef = React.useRef<Set<string>>(new Set());
   React.useEffect(() => {
     setPatchSession(null);
     autoOpenedWorkspaceKeyRef.current = null;
+    appliedStreamPatchIdsRef.current = new Set();
     dispatchWorkspacePane({ type: "conversation_changed", conversationId });
-  }, [conversationId]);
 
-  // Auto-open WorkspaceRightPane cleanly on the right tab (`diff` / `files` / `terminal`)
+    if (!conversationId || privateMode) return;
+    let cancelled = false;
+    void fetch(`/api/workspace/patch-sessions?conversationId=${encodeURIComponent(conversationId)}`, {
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { sessions?: PatchSession[] };
+        const latest = data.sessions?.[0];
+        if (!latest || cancelled) return;
+        setPatchSession((cur) => cur ?? latest);
+      })
+      .catch(() => {
+        /* Persisted patch-session hydration is best-effort. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, privateMode]);
+
+  // Fold live streamed multi-file patch events (workspace_write_file / edit / delete)
+  // directly into PatchSession in real time and auto-open WorkspaceRightPane cleanly.
+  React.useEffect(() => {
+    if (!lastMessage || lastMessage.role !== "ASSISTANT") return;
+    if (foldedTechnical.patches.length === 0) return;
+
+    const unseen = foldedTechnical.patches.filter((p) => !appliedStreamPatchIdsRef.current.has(p.callId));
+    if (unseen.length > 0) {
+      for (const p of unseen) appliedStreamPatchIdsRef.current.add(p.callId);
+      const hasRichFilePayload = unseen.some((p) =>
+        p.files.some((f) => typeof f.content === "string" || f.change === "delete" || f.diff.trim().length > 0)
+      );
+      if (hasRichFilePayload) {
+        setPatchSession((cur) => {
+          let next = cur;
+          for (const patch of unseen) {
+            next = applyStreamedPatchToSession(next, patch, {
+              conversationId: currentConversationIdRef.current,
+              messageId: lastMessage.id,
+              defaultTitle: codeWorkspaceName || "Code Project",
+            });
+          }
+          return next;
+        });
+      } else if (!patchSession) {
+        const latestPatch = unseen[unseen.length - 1];
+        const firstFile = latestPatch.files[0];
+        const hydrated = lastMessage.content.includes("```")
+          ? createPatchSessionFromMessage({
+              conversationId: currentConversationIdRef.current,
+              messageId: lastMessage.id,
+              content: lastMessage.content,
+              title: codeWorkspaceName || firstFile?.path || "Workspace",
+            })
+          : createPatchSessionFromCodeBlock({
+              conversationId: currentConversationIdRef.current,
+              messageId: lastMessage.id,
+              code: firstFile?.diff || "",
+              filename: firstFile?.path ?? "patch.diff",
+              title: codeWorkspaceName || firstFile?.path || "Workspace",
+            });
+        setPatchSession(hydrated);
+      }
+    }
+  }, [codeWorkspaceName, foldedTechnical.patches, lastMessage, patchSession]);
+
+  // Auto-open WorkspaceRightPane cleanly on the right tab (`files` / `diff` / `terminal` / `preview`)
   // when a Code patch or Orbit sandbox/verification event streams in during a unified turn.
   React.useEffect(() => {
     if (privateMode || openArtifact || openDocument || thoughtOpenId || voiceOpen) return;
@@ -1468,35 +1541,16 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
     if (hasStreamedPatch) {
       const latestPatch = foldedTechnical.patches[foldedTechnical.patches.length - 1];
       const firstFile = latestPatch.files[0];
-      const hasDiffContent = latestPatch.files.some((f) => f.diff.trim().length > 0);
-      let nextFilePath: string | null = firstFile?.path ?? null;
+      const isModifyDiff =
+        firstFile?.change === "modify" && latestPatch.files.some((f) => f.diff.trim().length > 0);
+      const nextFilePath: string | null = firstFile?.path ?? null;
 
-      if (!patchSession) {
-        const hydrated = lastMessage.content.includes("```")
-          ? createPatchSessionFromMessage({
-              conversationId: currentConversationIdRef.current,
-              messageId: lastMessage.id,
-              content: lastMessage.content,
-              title: codeWorkspaceName || firstFile?.path || "Workspace",
-            })
-          : createPatchSessionFromCodeBlock({
-              conversationId: currentConversationIdRef.current,
-              messageId: lastMessage.id,
-              code: firstFile?.diff || "",
-              filename: firstFile?.path ?? "patch.diff",
-              title: codeWorkspaceName || firstFile?.path || "Workspace",
-            });
-        nextFilePath = nextFilePath && hydrated.workingFiles[nextFilePath]
-          ? nextFilePath
-          : Object.keys(hydrated.workingFiles)[0] ?? null;
-        setPatchSession(hydrated);
-      }
-
-      const targetTab: WorkspacePaneTab = hasDiffContent
-        ? "diff"
-        : streamedHarnessMeta?.suggestedPaneTab === "terminal"
-          ? "terminal"
-          : "files";
+      const targetTab: WorkspacePaneTab =
+        isModifyDiff && !streamedHarnessMeta?.wantsProjectWorkspace
+          ? "diff"
+          : streamedHarnessMeta?.suggestedPaneTab === "terminal"
+            ? "terminal"
+            : "files";
       dispatchWorkspacePane({
         type: "open_workspace",
         tab: targetTab,
@@ -1524,7 +1578,6 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
     liveTaskCount,
     openArtifact,
     openDocument,
-    patchSession,
     privateMode,
     streamedHarnessMeta,
     thoughtOpenId,

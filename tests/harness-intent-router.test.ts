@@ -30,6 +30,7 @@ test("keeps Intelligent Live UI widget prompts in chat mode with liveUiSignal en
   });
   assert.equal(calc.mode, "chat");
   assert.equal(calc.liveUiSignal, true);
+  assert.equal(calc.wantsProjectWorkspace, false);
   assert.equal(calc.autoOpenPane, false);
   assert.ok(calc.capabilities.includes("live_ui"));
 
@@ -38,6 +39,43 @@ test("keeps Intelligent Live UI widget prompts in chat mode with liveUiSignal en
   });
   assert.equal(quiz.mode, "chat");
   assert.equal(quiz.liveUiSignal, true);
+  assert.equal(quiz.wantsProjectWorkspace, false);
+});
+
+test("escalates website, web app, framework project, and explicit code-mode requests into code mode with wantsProjectWorkspace", () => {
+  // Real live bug report turn 1
+  const site = classifyUnifiedIntent({
+    text: "Code me the best looking website",
+  });
+  assert.equal(site.mode, "code");
+  assert.equal(site.harnessMode, "code");
+  assert.equal(site.wantsProjectWorkspace, true);
+  assert.equal(site.autoOpenPane, true);
+  assert.equal(site.suggestedPaneTab, "files");
+  assert.ok(site.reasons.includes("code_project_build"));
+
+  // Real live bug report turn 2 (explicit escalation from chat)
+  const explicit = classifyUnifiedIntent({
+    text: "no use code like i want a real project",
+    recentModes: ["chat"],
+  });
+  assert.equal(explicit.mode, "code");
+  assert.equal(explicit.escalatedFrom, "chat");
+  assert.equal(explicit.wantsProjectWorkspace, true);
+  assert.equal(explicit.explicitCodeRequest, true);
+  assert.equal(explicit.autoOpenPane, true);
+  assert.ok(explicit.reasons.includes("explicit_code_request"));
+
+  for (const prompt of [
+    "build me a real web app",
+    "create a React/Next.js/Vite project",
+    "use code mode to scaffold a landing page",
+    "Build a portfolio website with dark mode and pricing tiers",
+  ]) {
+    const decision = classifyUnifiedIntent({ text: prompt });
+    assert.equal(decision.mode, "code", `expected code mode for: ${prompt}`);
+    assert.equal(decision.wantsProjectWorkspace, true, `expected wantsProjectWorkspace for: ${prompt}`);
+  }
 });
 
 test("routes debugging, stack traces, file edits, PR diffs, and test/lint/build commands to code mode", () => {

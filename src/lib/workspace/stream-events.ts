@@ -53,11 +53,17 @@ export interface PatchStreamFile {
   diff: string;
   additions: number;
   deletions: number;
+  /** Optional full file content for live multi-file PatchSession hydration & preview. */
+  content?: string;
+  /** Optional language tag for syntax highlighting in PatchFilesPane. */
+  language?: string | null;
 }
 
 export interface PatchStreamView {
   callId: string;
   sessionId?: string;
+  title?: string;
+  version?: number;
   files: PatchStreamFile[];
   totalAdditions: number;
   totalDeletions: number;
@@ -73,12 +79,16 @@ export interface FoldedStreamTechnicalState {
 export interface AdditivePatchPayload {
   callId?: string;
   sessionId?: string;
+  title?: string;
+  version?: number;
   files?: Array<{
     path: string;
-    change?: "add" | "modify" | "delete" | "rename";
+    change?: "add" | "modify" | "delete" | "rename" | "created" | "modified" | "deleted" | "moved";
     diff?: string;
     additions?: number;
     deletions?: number;
+    content?: string;
+    language?: string | null;
   }>;
 }
 
@@ -122,6 +132,15 @@ function normalizeStepStatus(raw: string): PlanStepState {
 function normalizeVerificationKind(raw: string | undefined): VerificationKind {
   if (raw === "test" || raw === "lint" || raw === "typecheck" || raw === "build") return raw;
   return "check";
+}
+
+function normalizePatchChange(
+  raw: string | undefined,
+): PatchStreamFile["change"] {
+  if (raw === "add" || raw === "created") return "add";
+  if (raw === "delete" || raw === "deleted") return "delete";
+  if (raw === "rename" || raw === "moved") return "rename";
+  return "modify";
 }
 
 function normalizeVerificationStatus(raw: string | undefined): VerificationStatus {
@@ -207,14 +226,18 @@ export function foldActivityStreamEvents(
       const callId = rawPatch.callId || evt.id;
       const files: PatchStreamFile[] = rawPatch.files.map((f) => ({
         path: f.path,
-        change: f.change ?? "modify",
+        change: normalizePatchChange(f.change),
         diff: f.diff ?? "",
         additions: f.additions ?? 0,
         deletions: f.deletions ?? 0,
+        ...(typeof f.content === "string" ? { content: f.content } : {}),
+        ...(f.language !== undefined ? { language: f.language } : {}),
       }));
       patchesById.set(callId, {
         callId,
         sessionId: rawPatch.sessionId,
+        ...(rawPatch.title ? { title: rawPatch.title } : {}),
+        ...(typeof rawPatch.version === "number" ? { version: rawPatch.version } : {}),
         files,
         totalAdditions: files.reduce((sum, f) => sum + f.additions, 0),
         totalDeletions: files.reduce((sum, f) => sum + f.deletions, 0),
