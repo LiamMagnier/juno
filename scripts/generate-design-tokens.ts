@@ -651,14 +651,15 @@ function spacingSteps() {
 // The spring twins, written into globals.css
 // ---------------------------------------------------------------------------
 
-const SPRING_BLOCK = /(\/\* @generated-springs:begin[^*]*\*\/\n)([\s\S]*?)([ \t]*\/\* @generated-springs:end \*\/)/;
+const SPRING_BLOCK = /(\/\* @generated-springs:begin[^*]*\*\/\r?\n)([\s\S]*?)([ \t]*\/\* @generated-springs:end \*\/)/;
 
 /** globals.css with the block between the spring markers rewritten from the params. */
 export function withSpringTwins(css: string, springs: Projection["springs"]): string {
   const m = SPRING_BLOCK.exec(css);
   if (!m) throw new Error("globals.css has no `@generated-springs:begin` / `:end` markers in :root");
+  const eol = m[1].endsWith("\r\n") ? "\r\n" : "\n";
   const indent = /^([ \t]*)/.exec(m[3])![1];
-  const body = springs.map((s) => `${indent}--spring-${s.id}: ${s.linear};\n${indent}--spring-${s.id}-dur: ${s.settleMs}ms;\n`).join("");
+  const body = springs.map((s) => `${indent}--spring-${s.id}: ${s.linear};${eol}${indent}--spring-${s.id}-dur: ${s.settleMs}ms;${eol}`).join("");
   return css.replace(SPRING_BLOCK, `$1${body}$3`);
 }
 
@@ -1034,9 +1035,10 @@ export type SpringToken = keyof typeof SPRING;
 
 /** The `case` names of `enum JunoAccent`, in declaration order. */
 function junoAccentEnumCases(source: string): string[] {
-  const start = source.search(/\benum JunoAccent\b[^{]*\{/);
+  const normalized = source.replace(/\r\n/g, "\n");
+  const start = normalized.search(/\benum JunoAccent\b[^{]*\{/);
   if (start === -1) throw new Error("JunoAccent.swift declares no `enum JunoAccent`");
-  const body = source.slice(source.indexOf("{", start) + 1);
+  const body = normalized.slice(normalized.indexOf("{", start) + 1);
   // The cases sit before the first member; stop at the first `var`/`init`/`func`.
   const head = body.slice(0, body.search(/\n\s*(?:public\s+)?(?:var|init|func|static)\b/));
   return [...head.matchAll(/^\s*case\s+([a-z][A-Za-z0-9]*)\s*$/gm)].map((m) => m[1]);
@@ -1103,13 +1105,13 @@ function main() {
     for (const [path, expected] of outputs) {
       let actual: string | null = null;
       try {
-        actual = readFileSync(path, "utf8");
+        actual = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
       } catch {
         console.error(`[design-tokens] MISSING ${path}`);
         drifted = true;
         continue;
       }
-      if (withoutDigest(actual) !== withoutDigest(expected)) {
+      if (withoutDigest(actual) !== withoutDigest(expected.replace(/\r\n/g, "\n"))) {
         console.error(`[design-tokens] DRIFT   ${path}`);
         drifted = true;
       }

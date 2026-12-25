@@ -19,7 +19,7 @@ import { join } from "node:path";
  */
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 const SHELL = read("src/components/ui/composer-shell.tsx");
 
 const REM = 16;

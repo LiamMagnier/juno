@@ -21,9 +21,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronLeft, FileText, Folder, Hand, Maximize2, Monitor, MoreHorizontal, Upload, X } from "@/components/ui/icons";
+import { ChevronLeft, FileText, Folder, Hand, Maximize2, Monitor, MoreHorizontal, Sparkles, Upload, X } from "@/components/ui/icons";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ComputerTerminal } from "@/components/agents/computer-terminal";
+import { SandboxTelemetryBar } from "@/components/agents/sandbox-telemetry-bar";
+import { SandboxControlsBar } from "@/components/agents/sandbox-controls-bar";
+import { SandboxActivityStream } from "@/components/agents/sandbox-activity-stream";
+import { SandboxAuditDrawer } from "@/components/agents/sandbox-audit-drawer";
+import { dispatchOrbitFocusMode } from "@/lib/sandbox/runtime/stream-types";
+import type { SandboxEgressPolicy, SandboxTelemetry } from "@/lib/sandbox/runtime/types";
 import { TEACH_UI_COPY, TeachRecordingLine, TeachReviewCard, useComputerTeach } from "@/components/agents/computer-teach";
 import { useConversationWork } from "@/components/chat/use-conversation-work";
 import { AgentFace } from "@/components/agents/agent-face";
@@ -36,6 +42,8 @@ import {
   computerFileDownloadUrl,
   computerHeartbeat,
   fetchComputerFiles,
+  fetchSandboxTelemetry,
+  promoteComputerFile,
   readComputerTakeover,
   uploadComputerFile,
   type ClientAgentComputerFolder,
@@ -136,12 +144,64 @@ export function AgentComputerOverlay({
   const [freeze, setFreeze] = React.useState<"ok" | "failed" | "unavailable" | null>(null);
 
   const [filesOpen, setFilesOpen] = React.useState(false);
+  const [auditOpen, setAuditOpen] = React.useState(false);
+  const [telemetry, setTelemetry] = React.useState<SandboxTelemetry | null>(null);
+  const [egressPolicy, setEgressPolicy] = React.useState<SandboxEgressPolicy | null>(null);
   const [folder, setFolder] = React.useState<ClientAgentComputerFolder | null>(null);
   const [filesError, setFilesError] = React.useState<string | null>(null);
   const [filesLoading, setFilesLoading] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
-  // Narrow screens show the screen or the terminal, one at a time.
-  const [pane, setPane] = React.useState<"screen" | "terminal">("screen");
+  const [promotingPath, setPromotingPath] = React.useState<string | null>(null);
+  // Side inspector tab on desktop & narrow screens: Terminal or Steps & Modified Files.
+  const [sideTab, setSideTab] = React.useState<"terminal" | "activity">("terminal");
+  // Narrow screens show the screen, terminal, or activity one at a time.
+  const [pane, setPane] = React.useState<"screen" | "terminal" | "activity">("screen");
+
+  const refreshTelemetry = React.useCallback(async () => {
+    const res = await fetchSandboxTelemetry(agent.id);
+    if (res.kind === "ok") {
+      setTelemetry(res.value.telemetry);
+      setEgressPolicy(res.value.egressPolicy);
+    }
+  }, [agent.id]);
+
+  // Enter Phase 1 Focus/Canvas mode when Orbit's sandbox overlay opens and restore on close.
+  React.useEffect(() => {
+    if (!open) return;
+    dispatchOrbitFocusMode(true);
+    return () => {
+      dispatchOrbitFocusMode(false);
+    };
+  }, [open]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const poll = async () => {
+      if (cancelled) return;
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        await refreshTelemetry();
+      }
+      if (!cancelled) timer = setTimeout(() => void poll(), 4_000);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [open, refreshTelemetry]);
+
+  const promoteFile = async (filePath: string) => {
+    setPromotingPath(filePath);
+    const outcome = await promoteComputerFile(agent.id, filePath);
+    setPromotingPath(null);
+    if (outcome.kind === "ok") {
+      toast.success(`Promoted "${outcome.value.title}" to Artifacts.`);
+    } else if (outcome.kind === "failed") {
+      toast.error(outcome.message);
+    }
+  };
   const addFile = async (file: File) => {
     setUploading(true);
     const outcome = await uploadComputerFile(agent.id, file);
@@ -377,12 +437,23 @@ export function AgentComputerOverlay({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <div className="orbit-computer-header flex shrink-0 items-center gap-3 px-5 py-4">
+      <div className="orbit-computer-header flex shrink-0 flex-wrap items-center gap-3 px-5 py-3.5">
         <AgentPresence avatar={agent.avatar} state={agent.state} size={28} haloScale={1.8} />
         <div className="min-w-0 flex-1">
           <DialogTitle className="truncate text-ui font-medium text-foreground">{agent.name}’s computer</DialogTitle>
-          <p className="mt-0.5 text-caption text-muted-foreground">Private Linux workspace</p>
+          <p className="mt-0.5 text-caption text-muted-foreground">Isolated Linux sandbox workspace</p>
         </div>
+        <SandboxControlsBar
+          agentId={agent.id}
+          agentName={agent.name}
+          telemetry={telemetry}
+          egressPolicy={egressPolicy}
+          onChanged={() => {
+            void session.refresh();
+            void refreshTelemetry();
+          }}
+          onOpenAudit={() => setAuditOpen(true)}
+        />
         <Button type="button" variant="outline" size="sm" aria-label="Files on computer" disabled={status !== "awake" && status !== "resting"} onClick={openFiles}><Folder className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Files</span></Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -393,6 +464,7 @@ export function AgentComputerOverlay({
           <DropdownMenuContent align="end">
             {status === "awake" ? <DropdownMenuItem onSelect={openInWindow}>Open in a new window</DropdownMenuItem> : null}
             <DropdownMenuItem onSelect={openFiles}>Files</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAuditOpen(true)}>Audit log &amp; export</DropdownMenuItem>
             {status === "awake" && !inControl ? <DropdownMenuItem disabled={busy !== null} onSelect={() => void run("sleep")}>Put computer to sleep</DropdownMenuItem> : null}
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmReset(true)}>
               Reset computer
@@ -400,6 +472,9 @@ export function AgentComputerOverlay({
           </DropdownMenuContent>
         </DropdownMenu>
         <DialogCloseButton size="md" className="static" />
+      </div>
+      <div className="shrink-0 px-5 pb-2.5">
+        <SandboxTelemetryBar telemetry={telemetry} />
       </div>
       {session.error ? <div role="alert" className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-field border border-destructive/20 bg-destructive/5 px-4 py-3 text-ui"><span>{session.error}</span><Button type="button" size="sm" variant="outline" onClick={() => void session.refresh()}>Check again</Button></div> : null}
 
@@ -414,28 +489,27 @@ export function AgentComputerOverlay({
               : "max-w-[min(100%,calc((100dvh-11rem)*1.6))]"
           )}
         >
-          {terminalRunId ? (
-            <SegmentedControl
-              value={pane}
-              onChange={setPane}
-              options={[
-                { value: "screen", label: "Screen" },
-                { value: "terminal", label: "Terminal" },
-              ]}
-              ariaLabel={`Show ${agent.name}’s screen or terminal`}
-              size="sm"
-              className="mb-3 w-full max-w-[16rem] lg:hidden"
-            />
-          ) : null}
+          <SegmentedControl
+            value={pane}
+            onChange={setPane}
+            options={[
+              { value: "screen", label: "Screen" },
+              { value: "terminal", label: "Terminal" },
+              { value: "activity", label: "Steps & Files" },
+            ]}
+            ariaLabel={`Show ${agent.name}’s screen, terminal, or steps`}
+            size="sm"
+            className="mb-3 w-full max-w-[22rem] lg:hidden"
+          />
           <div className="flex gap-4">
             <div
               className={cn(
                 // Cut from --shadow-ink, never --foreground: a foreground-tinted
                 // shadow is a light glow on the dark theme.
                 "min-w-0 flex-1 overflow-hidden rounded-panel bg-muted shadow-[0_30px_80px_-20px_hsl(var(--shadow-ink)/0.35)]",
-                // On a narrow screen the terminal tab hides the screen without
+                // On a narrow screen the terminal/activity tab hides the screen without
                 // unmounting it, so the live view stays connected.
-                terminalRunId && pane === "terminal" && "max-lg:hidden",
+                pane !== "screen" && "max-lg:hidden",
                 // The ring is the one sign of who drives: it eases between
                 // watching and control on the motion tokens, and snaps when
                 // motion is reduced.
@@ -485,20 +559,31 @@ export function AgentComputerOverlay({
                 <Poster agent={agent} computer={computer} status={status} />
               )}
             </div>
-            {terminalRunId ? (
-              // The pane fills a box the layout sizes (the screen's row on a wide
-              // window, a fixed height in the narrow tab), and never grows it: a
-              // long output scrolls inside the pane instead of stretching the screen.
-              <div
-                className={cn(
-                  "relative min-w-0 lg:w-[22rem] lg:shrink-0",
-                  // Taller than the screen's 16:10 in the narrow tab: output is read in lines.
-                  pane === "terminal" ? "max-lg:h-[min(60dvh,34rem)] max-lg:flex-1" : "max-lg:hidden"
+            <div
+              className={cn(
+                "relative flex min-w-0 flex-col gap-2 lg:w-[23rem] lg:shrink-0",
+                pane !== "screen" ? "max-lg:h-[min(60dvh,34rem)] max-lg:flex-1" : "max-lg:hidden"
+              )}
+            >
+              <SegmentedControl
+                value={sideTab}
+                onChange={setSideTab}
+                options={[
+                  { value: "terminal", label: "Terminal" },
+                  { value: "activity", label: "Steps & Files" },
+                ]}
+                ariaLabel={`Inspect ${agent.name}’s terminal or steps`}
+                size="sm"
+                className="hidden shrink-0 lg:grid"
+              />
+              <div className="relative min-h-0 flex-1">
+                {(pane === "terminal" || (pane === "screen" && sideTab === "terminal")) ? (
+                  <ComputerTerminal agentId={agent.id} agentName={agent.name} runId={terminalRunId} className="absolute inset-0" />
+                ) : (
+                  <SandboxActivityStream agentId={agent.id} agentName={agent.name} runId={terminalRunId} className="absolute inset-0" />
                 )}
-              >
-                <ComputerTerminal agentId={agent.id} agentName={agent.name} runId={terminalRunId} className="absolute inset-0" />
               </div>
-            ) : null}
+            </div>
           </div>
 
           <div className="mt-4 flex min-h-10 flex-wrap items-center justify-between gap-3">
@@ -594,6 +679,8 @@ export function AgentComputerOverlay({
             folder={folder}
             loading={filesLoading}
             error={filesError}
+            promotingPath={promotingPath}
+            onPromote={(p) => void promoteFile(p)}
             onOpenFolder={(path) => void loadFolder(path)}
           />
           <DialogFooter className="items-center sm:justify-between">
@@ -602,6 +689,7 @@ export function AgentComputerOverlay({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <SandboxAuditDrawer agentId={agent.id} agentName={agent.name} open={auditOpen} onOpenChange={setAuditOpen} />
       <ConfirmDialog
         open={confirmClose}
         onOpenChange={setConfirmClose}
@@ -683,12 +771,16 @@ function FilesBrowser({
   folder,
   loading,
   error,
+  promotingPath,
+  onPromote,
   onOpenFolder,
 }: {
   agentId: string;
   folder: ClientAgentComputerFolder | null;
   loading: boolean;
   error: string | null;
+  promotingPath: string | null;
+  onPromote: (path: string) => void;
   onOpenFolder: (path: string) => void;
 }) {
   const parent = folder ? parentFolder(folder.path) : null;
@@ -735,17 +827,30 @@ function FilesBrowser({
                   </span>
                 </button>
               ) : (
-                <a
-                  href={computerFileDownloadUrl(agentId, entry.path)}
-                  download={entry.name}
-                  className="flex items-center gap-3 rounded-control px-2 py-2 text-body text-foreground hover:bg-accent coarse:min-h-11"
-                >
-                  <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate" translate="no">
-                    {entry.name}
-                  </span>
-                  <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{formatSize(entry.sizeBytes)}</span>
-                </a>
+                <div className="flex items-center gap-2 rounded-control px-2 py-1.5 hover:bg-accent">
+                  <a
+                    href={computerFileDownloadUrl(agentId, entry.path)}
+                    download={entry.name}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-body text-foreground coarse:min-h-11"
+                  >
+                    <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate" translate="no">
+                      {entry.name}
+                    </span>
+                    <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{formatSize(entry.sizeBytes)}</span>
+                  </a>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 shrink-0 px-2 text-micro"
+                    loading={promotingPath === entry.path}
+                    onClick={() => onPromote(entry.path)}
+                  >
+                    <Sparkles className="size-3" aria-hidden="true" />
+                    Promote
+                  </Button>
+                </div>
               )}
             </li>
           ))}

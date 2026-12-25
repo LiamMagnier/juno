@@ -29,7 +29,7 @@ if (!outputArg) {
 }
 const outputPath = resolve(outputArg.slice("--output=".length));
 
-const source = await readFile(contractPath, "utf8");
+const source = (await readFile(contractPath, "utf8")).replace(/\r\n/g, "\n");
 const contract = JSON.parse(source);
 
 if (typeof contract.version !== "number") {

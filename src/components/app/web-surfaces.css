@@ -1,13 +1,13 @@
 /* Shared spacing and edges for the web workspace and public pages. */
 :root {
   --workspace-gap: 1rem;
-  --web-composer-radius: 30px;
+  --web-composer-radius: 28px;
 }
 
 :root[data-composer-shape="compact"] { --web-composer-radius: 24px; }
-:root[data-composer-shape="soft"] { --web-composer-radius: 36px; }
+:root[data-composer-shape="soft"] { --web-composer-radius: 34px; }
 
-.composer-surface { border-radius: var(--web-composer-radius, 30px); }
+.composer-surface { border-radius: var(--web-composer-radius, 28px); }
 
 /* Web menus respond on the fast rung. The native editor shares the menu
    recipe and keeps its own transition settings. */
@@ -25,7 +25,10 @@
     margin-block: var(--frame-inset);
     margin-inline-end: var(--frame-inset);
     border-radius: theme("borderRadius.panel");
-    box-shadow: 0 0 0 1px hsl(var(--border) / .65);
+    box-shadow: 0 0 0 1px hsl(var(--border-hairline));
+  }
+  .juno-content-panel[data-focus-mode] {
+    margin-inline-start: var(--frame-inset);
   }
 }
 

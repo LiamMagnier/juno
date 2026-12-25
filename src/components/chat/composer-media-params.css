@@ -95,14 +95,16 @@
   height: 28px;
   padding: 0 8px 0 9px;
   border-radius: 14px;
+  border: 1px solid transparent;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 450;
   line-height: 1;
   color: hsl(var(--cmp-ink-2, var(--foreground)));
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
     color var(--dur-fast) var(--ease-out-soft),
     transform var(--dur-press) var(--ease-out-soft);
 }
@@ -120,13 +122,15 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .cparams__chip:hover {
-    background-color: hsl(var(--foreground) / 0.055);
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-hairline));
     color: var(--cp-ink);
   }
 }
 .cparams__chip[data-state="open"],
 .cparams__chip:active {
-  background-color: hsl(var(--foreground) / 0.085);
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-strong));
   color: var(--cp-ink);
 }
 .cparams__chip:active {
@@ -134,8 +138,8 @@
 }
 .cparams__chip:focus-visible,
 .cparams__seg-item:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: -2px;
+  outline: var(--ring-width, 2px) solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 /* The shape glyph: a ratio drawn as a hairline frame, centred in a square. */

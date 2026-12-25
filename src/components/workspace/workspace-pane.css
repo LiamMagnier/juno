@@ -1,0 +1,205 @@
+/*
+ * Phase 2 — Unified Workspace Split/Canvas Pane & Zero-CLS Streaming Technical UX.
+ *
+ * Uses Phase 1 (`design-lead`) CSS custom properties with safe fallbacks so light,
+ * dark, and high-contrast themes render cohesively before and after Phase 1 lands.
+ * Zero viewport media queries for split transitions: container queries (`@[50rem]/split:`)
+ * govern side-by-side vs sheet layout.
+ */
+
+.ws-pane {
+  --ws-bg: hsl(var(--surface-1, var(--background)));
+  --ws-surface: hsl(var(--surface-2, var(--card)));
+  --ws-surface-subtle: hsl(var(--surface-3, var(--muted)));
+  --ws-border: hsl(var(--border-hairline, var(--border) / 0.7));
+  --ws-border-strong: hsl(var(--border-subtle, var(--border)));
+  --ws-add-bg: hsl(var(--diff-add, 142 52% 42% / 0.1));
+  --ws-add-mark: hsl(var(--diff-add-strong, 142 52% 42% / 0.24));
+  --ws-add-edge: hsl(var(--diff-add-edge, 142 52% 42% / 0.72));
+  --ws-del-bg: hsl(var(--diff-del, 4 72% 52% / 0.09));
+  --ws-del-mark: hsl(var(--diff-del-strong, 4 72% 52% / 0.22));
+  --ws-del-edge: hsl(var(--diff-del-edge, 4 72% 52% / 0.68));
+  background: var(--ws-bg);
+  color: hsl(var(--foreground));
+  contain: layout style;
+}
+
+.ws-pane-header {
+  min-height: 48px;
+  background: var(--ws-surface);
+  border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-pane-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* ── Diff viewer (shared across Chat Patch Sessions & Code v2) ──────────── */
+
+.ws-diff-file {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+  border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-diff-hunk {
+  position: relative;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 20px;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+}
+
+.ws-diff-hunk[data-decision="reverted"] {
+  opacity: 0.55;
+}
+
+.ws-diff-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 20px;
+  border-left: 2px solid transparent;
+}
+
+.ws-diff-row[data-kind="add"] {
+  background: var(--ws-add-bg);
+  border-left-color: var(--ws-add-edge);
+}
+
+.ws-diff-row[data-kind="del"] {
+  background: var(--ws-del-bg);
+  border-left-color: var(--ws-del-edge);
+}
+
+.ws-diff-gutter {
+  width: 42px;
+  flex: none;
+  padding-right: 8px;
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+}
+
+.ws-diff-sign {
+  width: 16px;
+  flex: none;
+  text-align: center;
+  user-select: none;
+  color: hsl(var(--muted-foreground));
+}
+
+.ws-diff-code {
+  flex: 1;
+  min-width: 0;
+  padding-right: 16px;
+  white-space: pre;
+}
+
+.ws-diff-wrap .ws-diff-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ws-diff-code mark {
+  background: var(--ws-add-mark);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+.ws-diff-row[data-kind="del"] .ws-diff-code mark {
+  background: var(--ws-del-mark);
+}
+
+.ws-diff-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.ws-diff-split > div + div {
+  border-left: 1px solid var(--ws-border);
+}
+
+/* ── Zero-CLS Streaming Technical Cards (Plan, Test Output, Diff Summary) ── */
+
+.ws-stream-card {
+  border: 1px solid hsl(var(--border-hairline, var(--border) / 0.7));
+  background: hsl(var(--surface-2, var(--card)));
+  border-radius: 12px;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.ws-stream-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 12px;
+  width: 100%;
+  text-align: left;
+}
+
+.ws-stream-card__collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-exit, 160ms) var(--ease-in-out, ease-in-out);
+}
+
+.ws-stream-card__collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.ws-stream-card__collapse > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-stream-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 0;
+}
+
+.ws-log-scroller {
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
+
+.ws-orbit-terminal-body {
+  height: 100%;
+  min-height: 220px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 19px;
+}
+
+/* Reserved skeleton dimensions prevent CLS while lazy chunks hydrate */
+.ws-lazy-skeleton {
+  min-height: 220px;
+  contain: strict;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-stream-card__collapse {
+    transition: none;
+  }
+}

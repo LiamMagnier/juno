@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma, prismaUnguarded } from "@/lib/prisma";
+import { redactRecord, scanAndRedact } from "@/lib/security/dlp";
 import type { ToolAccess } from "@/lib/tool-access";
 
 /**
@@ -40,17 +41,19 @@ export interface ToolInvocationStart {
   status: "pending" | "executed";
 }
 
-/** Serialize arguments for storage, bounding the size. */
+/** Serialize arguments for storage, redacting credentials and bounding the size. */
 function boundArgs(args: Record<string, unknown>): { args: Prisma.InputJsonValue; truncated: boolean } {
+  let sanitized: Record<string, unknown>;
   let serialized: string;
   try {
-    serialized = JSON.stringify(args ?? {});
+    sanitized = redactRecord(args ?? {}, { maxDepth: 6, maxStringChars: MAX_ARGS_CHARS });
+    serialized = JSON.stringify(sanitized);
   } catch {
     // Circular or otherwise unserializable — record that a call happened rather
     // than dropping the row entirely.
     return { args: { _unserializable: true } as Prisma.InputJsonValue, truncated: true };
   }
-  if (serialized.length <= MAX_ARGS_CHARS) return { args: (args ?? {}) as Prisma.InputJsonValue, truncated: false };
+  if (serialized.length <= MAX_ARGS_CHARS) return { args: sanitized as Prisma.InputJsonValue, truncated: false };
   return { args: { _truncated: serialized.slice(0, MAX_ARGS_CHARS) } as Prisma.InputJsonValue, truncated: true };
 }
 
@@ -103,9 +106,9 @@ export async function settleToolInvocation(
       where: { id },
       data: {
         status: outcome.status,
-        // Provider and connector error text can be long; the column is TEXT but
-        // there is no value in storing a stack trace's worth of it.
-        error: outcome.error ? outcome.error.slice(0, 2_000) : null,
+        // Provider and connector error text can be long or echo secrets;
+        // scrub credentials before bounding so no secret lands in ToolInvocation.
+        error: outcome.error ? scanAndRedact(outcome.error).sanitizedText.slice(0, 2_000) : null,
         durationMs: outcome.durationMs,
         completedAt: new Date(),
       },

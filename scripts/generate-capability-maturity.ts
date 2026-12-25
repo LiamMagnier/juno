@@ -56,7 +56,7 @@ ${entries.map((entry) => `        JunoProductCapability(
 }
 `;
   if (process.argv.includes("--check")) {
-    if (!existsSync(output) || readFileSync(output, "utf8") !== swift) {
+    if (!existsSync(output) || readFileSync(output, "utf8").replace(/\r\n/g, "\n") !== swift) {
       throw new Error("Product capability maturity projection is stale. Run: npx tsx scripts/generate-capability-maturity.ts");
     }
     console.log(`Product capability maturity projection matches ${entries.length} canonical capabilities.`);

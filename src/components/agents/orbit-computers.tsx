@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, Cloud, Laptop, Plus } from "@/components/ui/icons";
+import { Check, ChevronDown, ChevronRight, Cloud, Laptop, Plus, ShieldCheck, Zap } from "@/components/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,7 +19,7 @@ import { PRODUCT_NAME } from "@/lib/brand/names";
 import { cn } from "@/lib/utils";
 import { composerChevronClass, composerChipClass } from "@/components/ui/composer-shell";
 import { AgentFace } from "./agent-face";
-import { announceAgentsChanged, updateAgent } from "./agents-transport";
+import { announceAgentsChanged, triggerKillSwitch, updateAgent } from "./agents-transport";
 import type { WorkHostsState } from "./use-work-hosts";
 
 /*
@@ -221,7 +221,22 @@ export function OrbitComputers({
   const macs = hosts.kind === "ok" ? hosts.hosts : [];
   const cloudAgents = agents.filter((agent) => agent.executionTarget !== "mac");
   const desktopConfigured = cloudAgents.some((agent) => agent.computer != null);
-  const awake = cloudAgents.filter((agent) => agent.computer?.enabled && agent.computer.status === "awake").length;
+  const awakeAgents = cloudAgents.filter((agent) => agent.computer?.enabled && agent.computer.status === "awake");
+  const awake = awakeAgents.length;
+  const [killingId, setKillingId] = React.useState<string | null>(null);
+
+  const killSandbox = async (agent: ClientAgent) => {
+    setKillingId(agent.id);
+    const res = await triggerKillSwitch(agent.id, { reason: "Quick kill-switch from Orbit Computers" });
+    setKillingId(null);
+    if (res.kind === "ok") {
+      toast.success(`Kill-switch engaged for ${agent.name}’s sandbox.`);
+      announceAgentsChanged();
+      onChanged();
+    } else if (res.kind === "failed") {
+      toast.error(res.message);
+    }
+  };
 
   const move = async (agent: ClientAgent, to: RunsOn, label: string) => {
     const outcome = await updateAgent(agent.id, runsOnInput(to));
@@ -256,8 +271,8 @@ export function OrbitComputers({
           // cloud (tasks, browsing, files); there is just no screen. "Cloud
           // computer · Desktop not available" read as a broken computer.
           name={desktopConfigured ? CLOUD_LABEL : "Cloud"}
-          status={desktopConfigured ? (awake > 0 ? `${awake} awake` : "Starts on demand") : "Tasks run here, without a desktop"}
-          detail={null}
+          status={desktopConfigured ? (awake > 0 ? `${awake} isolated awake` : "Starts on demand") : "Tasks run here, without a desktop"}
+          detail={desktopConfigured ? "Per-agent hardened sandbox" : null}
           presence={awake > 0 ? "online" : "off"}
           agents={cloudAgents}
           move={
@@ -268,6 +283,26 @@ export function OrbitComputers({
             />
           }
         />
+        {awakeAgents.map((agent) => (
+          <li
+            key={`sandbox-${agent.id}`}
+            className="flex items-center gap-2.5 border-t border-border/40 px-3 py-2 text-caption"
+          >
+            <ShieldCheck className="size-3.5 shrink-0 text-success-ink" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-foreground">
+              {agent.name}’s sandbox <span className="font-mono text-micro text-muted-foreground">· isolated</span>
+            </span>
+            <button
+              type="button"
+              disabled={killingId === agent.id}
+              onClick={() => void killSandbox(agent)}
+              className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-micro font-medium text-destructive-ink hover:bg-destructive/15 disabled:opacity-50"
+            >
+              <Zap className="size-3" aria-hidden="true" />
+              {killingId === agent.id ? "Stopping…" : "Kill-switch"}
+            </button>
+          </li>
+        ))}
         {macs.map((host) => {
           const here: RunsOn = { target: "mac", hostId: host.id };
           const presence = presenceOf(host);

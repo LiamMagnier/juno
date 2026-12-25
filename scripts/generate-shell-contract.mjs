@@ -43,7 +43,7 @@ const check = args.includes("--check");
 const outputArg = args.find((value) => value.startsWith("--output="));
 const outputPath = outputArg ? resolve(outputArg.slice("--output=".length)) : defaultOutput;
 
-const source = readFileSync(contractPath, "utf8");
+const source = readFileSync(contractPath, "utf8").replace(/\r\n/g, "\n");
 const contract = JSON.parse(source);
 const digest = createHash("sha256").update(source).digest("hex");
 
@@ -57,7 +57,7 @@ const fail = (message) => problems.push(message);
 
 /** The `JunoIcon` cases, read from the enum's `case` lines. */
 function junoIconCases() {
-  const swift = readFileSync(junoIconSource, "utf8");
+  const swift = readFileSync(junoIconSource, "utf8").replace(/\r\n/g, "\n");
   const start = swift.indexOf("public enum JunoIcon");
   const end = swift.indexOf("public var symbolName", start);
   if (start < 0 || end < 0) throw new Error(`Cannot find the JunoIcon enum in ${relative(root, junoIconSource)}.`);
@@ -691,7 +691,7 @@ if (check) {
   for (const [path, expected] of outputs) {
     let current = null;
     try {
-      current = readFileSync(path, "utf8");
+      current = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
     } catch {
       // Reported below.
     }

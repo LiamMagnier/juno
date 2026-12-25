@@ -12,7 +12,7 @@ import tailwindConfig from "../tailwind.config";
  * blurs (C1: no blur in any entrance).
  */
 
-const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8").replace(/\r\n/g, "\n");
 const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** `name` → body, for every @keyframes in globals.css. */

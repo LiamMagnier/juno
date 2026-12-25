@@ -36,8 +36,17 @@ const LiveUIBlock = nextDynamic(
 );
 const MermaidBlock = nextDynamic(
   () => import("@/components/chat/mermaid-block").then((m) => m.MermaidBlock),
-  { ssr: false },
+  {
+    ssr: false,
+    loading: () => (
+      <div className="my-4 flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-card border border-border/60 bg-muted/40 p-6" aria-hidden>
+        <div className="skeleton h-4 w-36 rounded-control" />
+        <div className="skeleton h-28 w-full max-w-md rounded-control" />
+      </div>
+    ),
+  },
 );
+import { PanelRightOpen } from "@/components/ui/icons";
 import { SourceChip } from "@/components/chat/source-chip";
 import { PhraseWithArgs, usePhrase } from "@/lib/i18n-phrase";
 import { DEMOTED_HEADINGS } from "@/lib/markdown-headings";
@@ -260,6 +269,53 @@ const StreamingContext = React.createContext(false);
  *  that names one of them is the same file a second time. */
 const WrittenFilesContext = React.createContext<ReadonlySet<string> | null>(null);
 
+export interface PromoteCodeBlockRequest {
+  code: string;
+  language: string;
+  filename?: string;
+  isDiff?: boolean;
+}
+
+/**
+ * Stable context (never invalidating react-markdown `components` memo) so
+ * workspace surfaces (ChatView / CodeWorkspace) can offer "Edit in Split" on
+ * settled fenced code & diff blocks without dead buttons on /share pages.
+ */
+const PromoteCodeContext = React.createContext<((req: PromoteCodeBlockRequest) => void) | null>(null);
+
+export function PromoteCodeProvider({
+  onPromote,
+  children,
+}: {
+  onPromote: ((req: PromoteCodeBlockRequest) => void) | null;
+  children: React.ReactNode;
+}) {
+  return <PromoteCodeContext.Provider value={onPromote}>{children}</PromoteCodeContext.Provider>;
+}
+
+function PromoteCodeButton({
+  req,
+  onPromote,
+}: {
+  req: PromoteCodeBlockRequest;
+  onPromote: (req: PromoteCodeBlockRequest) => void;
+}) {
+  const label = req.isDiff ? "Inspect diff in split workspace" : "Open in split patch session";
+  return (
+    <button
+      type="button"
+      onClick={() => onPromote(req)}
+      aria-label={label}
+      title={label}
+      data-promote-code=""
+      className="aicss-cb-copy pressable motion-reduce:active:scale-100"
+    >
+      <PanelRightOpen className="size-3.5" aria-hidden />
+      <span className="hidden sm:inline">{req.isDiff ? "Split" : "Edit"}</span>
+    </button>
+  );
+}
+
 /**
  * A fence that repeats a file a write receipt above already carries: one
  * line, with the file one press away. Never dropped, because the receipt's
@@ -331,6 +387,7 @@ function CodeBlock({ children, node }: { children: React.ReactNode; node?: { chi
   const meta = node?.children?.find((c) => c.tagName === "code")?.data?.meta ?? undefined;
   const filename = fenceFilename(meta);
   const written = React.useContext(WrittenFilesContext);
+  const onPromoteCode = React.useContext(PromoteCodeContext);
   // Run the block where it stands (code-run.tsx); never while it is still arriving.
   const runner = useCodeRun(lang);
   const lowerLang = lang.toLowerCase();
@@ -373,18 +430,30 @@ function CodeBlock({ children, node }: { children: React.ReactNode; node?: { chi
 
   const lower = lang.toLowerCase();
   if ((lower === "diff" || lower === "patch") && raw.trim()) {
+    const file = filename ?? diffFilename(raw) ?? "Changes";
     return (
       <FileDiff
         className="aicss-diff--wrap my-4"
-        file={filename ?? diffFilename(raw) ?? "Changes"}
+        file={file}
         rows={parseUnifiedDiff(raw)}
         code={raw}
-        action={<CodeCopyButton code={raw} label="Copy diff" />}
+        action={
+          <>
+            {!streaming && onPromoteCode && (
+              <PromoteCodeButton
+                req={{ code: raw, language: lower, filename: file, isDiff: true }}
+                onPromote={onPromoteCode}
+              />
+            )}
+            <CodeCopyButton code={raw} label="Copy diff" />
+          </>
+        }
       />
     );
   }
 
   const runnable = !streaming && !isMermaid && runner.target !== null && raw.trim().length > 0;
+  const canPromote = !streaming && !isMermaid && Boolean(onPromoteCode) && raw.trim().length > 0;
   const block = (
     <AicssCodeBlock
       className={runnable && runner.open ? "m-0 rounded-none" : "my-4"}
@@ -405,9 +474,15 @@ function CodeBlock({ children, node }: { children: React.ReactNode; node?: { chi
           <span className="px-2 py-1 text-caption text-muted-foreground">
             Diagram renders when complete
           </span>
-        ) : runnable && runner.target ? (
+        ) : (runnable && runner.target) || canPromote ? (
           <>
-            <CodeRunButton label={runner.target.label} onRun={runner.run} />
+            {runnable && runner.target && <CodeRunButton label={runner.target.label} onRun={runner.run} />}
+            {canPromote && onPromoteCode && (
+              <PromoteCodeButton
+                req={{ code: raw, language: lang || "text", filename }}
+                onPromote={onPromoteCode}
+              />
+            )}
             <CodeCopyButton code={raw} />
           </>
         ) : undefined

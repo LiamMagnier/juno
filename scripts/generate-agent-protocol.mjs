@@ -52,7 +52,7 @@ const OUTPUTS = {
 };
 
 const check = process.argv.includes("--check");
-const source = readFileSync(join(root, CONTRACT), "utf8");
+const source = readFileSync(join(root, CONTRACT), "utf8").replace(/\r\n/g, "\n");
 const contract = JSON.parse(source);
 const digest = createHash("sha256").update(source).digest("hex");
 
@@ -898,7 +898,7 @@ if (check) {
   for (const [path, text] of Object.entries(rendered)) {
     let current = null;
     try {
-      current = readFileSync(join(root, path), "utf8");
+      current = readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n");
     } catch {
       current = null;
     }

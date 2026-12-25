@@ -92,7 +92,12 @@ export function ComposerTray({
   if (params) {
     const projectLabel = projectName ?? "Project";
     return (
-      <div className="composer-tray composer-tray--media" data-disabled={disabled ? "" : undefined}>
+      <div
+        className="composer-tray composer-tray--media"
+        data-disabled={disabled ? "" : undefined}
+        data-action-bar="composer-tray"
+        aria-disabled={disabled || undefined}
+      >
         <div className="composer-tray__line">
           {params}
           <span className="composer-tray__rule" aria-hidden="true" />
@@ -125,7 +130,7 @@ export function ComposerTray({
   // verb lives on in the accessible name. A chosen project's own name may
   // still run long: it ends on the ellipsis and its tooltip has it whole.
   return (
-    <div className="composer-tray composer-tray--dock" data-disabled={disabled ? "" : undefined}>
+    <div className="composer-tray composer-tray--dock" data-disabled={disabled ? "" : undefined} data-action-bar="composer-tray" aria-disabled={disabled || undefined}>
       <div ref={rowRef} className="composer-tray__row">
         {/* One capsule for where the chat goes and what it can reach (owner,
             7 Nov 2026: back, sleeker). The Mac app sits apart at the end:
@@ -182,7 +187,9 @@ export function ComposerTray({
         {macApp.visible ? (
           <Link
             href={DESKTOP_APP_DOWNLOAD_PATH}
-            onClick={openMacApp}
+            onClick={disabled ? (event) => event.preventDefault() : openMacApp}
+            aria-disabled={disabled || undefined}
+            tabIndex={disabled ? -1 : undefined}
             className="composer-tray__item composer-tray__item--end"
           >
             <Monitor aria-hidden="true" className="size-4" motion="none" />

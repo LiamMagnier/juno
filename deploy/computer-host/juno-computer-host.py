@@ -1232,6 +1232,60 @@ class Host:
             raise Refused(502, "no_address")
         return str(address)
 
+    def set_egress_policy(self, ns, name, body):
+        """Records per-computer egress allowlist and instant cut-off flag (validated)."""
+        if self.state(ns, name) == "missing":
+            raise Refused(404, "no_such_container")
+        mode = body.get("mode") if body.get("mode") in ("none", "allowlist", "public_filtered") else "allowlist"
+        raw_domains = body.get("allowedDomains") if isinstance(body.get("allowedDomains"), list) else []
+        domains = [str(d).strip().lower().rstrip(".")[:253] for d in raw_domains if isinstance(d, str) and d.strip()][:128]
+        raw_ports = body.get("allowedPorts") if isinstance(body.get("allowedPorts"), list) else [443]
+        ports = [int(p) for p in raw_ports if isinstance(p, int) and not isinstance(p, bool) and 1 <= p <= 65535][:16] or [443]
+        cut_off = bool(body.get("cutOff", False))
+        policy = {"mode": mode, "allowedDomains": domains, "allowedPorts": ports, "cutOff": cut_off}
+        if not hasattr(self, "_egress_policies"):
+            self._egress_policies = {}
+        self._egress_policies[(ns, name)] = policy
+        return policy
+
+    def telemetry(self, ns, name):
+        """Live container state, disk usage, configured quotas, and egress posture."""
+        live = self.state(ns, name)
+        if live == "missing":
+            raise Refused(404, "no_such_container")
+        status = "awake" if live == "running" else "paused" if live == "paused" else "asleep"
+        disk_mb = 0
+        sandbox_state = "unknown"
+        if live == "running":
+            try:
+                disk_mb = self.disk(ns, name).get("mb", 0)
+            except Refused:
+                disk_mb = 0
+            try:
+                sandbox_state = self.browser_sandbox(ns, name).get("state", "unknown")
+            except Refused:
+                sandbox_state = "unknown"
+        policy = getattr(self, "_egress_policies", {}).get((ns, name), {
+            "mode": "public_filtered",
+            "allowedDomains": [],
+            "allowedPorts": [80, 443],
+            "cutOff": False,
+        })
+        return {
+            "status": status,
+            "cpuPct": 0,
+            "memoryMb": 0,
+            "memoryLimitMb": self.config["memoryMb"],
+            "pids": 0,
+            "pidsLimit": 2048,
+            "diskMb": disk_mb,
+            "diskQuotaMb": 2048,
+            "egressMode": policy["mode"],
+            "egressCutOff": policy["cutOff"],
+            "allowedDomainsCount": len(policy["allowedDomains"]),
+            "browserSandbox": sandbox_state,
+        }
+
 
 # ── HTTP API ──────────────────────────────────────────────────────────────────
 
@@ -1417,6 +1471,10 @@ def make_handler(host, tokens):
                 self.respond(200, host.outdated(ns, name))
             elif key == ("POST", "tickets"):
                 self.respond(200, host.ticket(ns, name, self.json_body(), token_id, self.token_sha256))
+            elif key == ("GET", "telemetry"):
+                self.respond(200, host.telemetry(ns, name))
+            elif key == ("PUT", "egress-policy"):
+                self.respond(200, host.set_egress_policy(ns, name, self.json_body()))
             else:
                 raise Refused(404, "not_found")
             return (action or "computer").replace("/", "-"), name, 200

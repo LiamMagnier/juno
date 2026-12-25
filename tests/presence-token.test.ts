@@ -20,7 +20,8 @@ import { THEME_COLOR } from "@/components/ui/theme-color";
  */
 
 const root = join(__dirname, "..");
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+const toPosix = (p: string) => p.replace(/\\/g, "/");
+const read = (path: string) => readFileSync(join(root, path), "utf8").replace(/\r\n/g, "\n");
 const globals = read("src/app/globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
 
 /** The body of the first unconditional `selector {` block. */
@@ -125,7 +126,7 @@ const ALLOWED: Record<string, string> = {
 
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(join(root, dir))) {
-    const path = join(dir, name);
+    const path = toPosix(join(dir, name));
     if (statSync(join(root, path)).isDirectory()) {
       if (path === "src/app/dev") continue;
       yield* files(path);
@@ -139,7 +140,7 @@ test("presence is never hand-typed outside the registered places", () => {
   const literal = /#2d49c9|#97a6e6|\b45[ ,]+73[ ,]+201\b|\b151[ ,]+166[ ,]+230\b/i;
   const offenders: string[] = [];
   for (const path of files("src")) {
-    const rel = relative(root, join(root, path));
+    const rel = toPosix(relative(root, join(root, path)));
     if (rel in ALLOWED) continue;
     const text = read(path);
     if (literal.test(text)) offenders.push(rel);

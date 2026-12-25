@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 // Production advisories Juno has decided to ship with anyway. Each entry names
 // the package, the exact GHSA ids it covers, why they cannot reach Juno or
@@ -132,10 +133,17 @@ export function imageSizeOverrideFailures(root) {
 }
 
 function main() {
-  const audit = spawnSync("npm", ["audit", "--omit=dev", "--json"], {
-    encoding: "utf8",
-    maxBuffer: 16 * 1024 * 1024,
-  });
+  const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+  const audit =
+    process.platform === "win32"
+      ? spawnSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", npmCmd, "audit", "--omit=dev", "--json"], {
+          encoding: "utf8",
+          maxBuffer: 16 * 1024 * 1024,
+        })
+      : spawnSync(npmCmd, ["audit", "--omit=dev", "--json"], {
+          encoding: "utf8",
+          maxBuffer: 16 * 1024 * 1024,
+        });
 
   if (!audit.stdout.trim()) {
     process.stderr.write(audit.stderr);
@@ -167,5 +175,5 @@ function main() {
   );
 }
 
-const invokedAsScript = process.argv[1] && new URL(`file://${process.argv[1]}`).href === import.meta.url;
+const invokedAsScript = Boolean(process.argv[1]) && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 if (invokedAsScript) main();

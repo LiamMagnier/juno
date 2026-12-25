@@ -75,6 +75,19 @@ import { cn } from "@/lib/utils";
 import { audioRequestCostMicroUsd } from "@/lib/audio-gen-core";
 import { PRODUCT_NAME } from "@/lib/brand/names";
 import { catalogueCloseFocus } from "@/components/chat/catalogue-focus";
+import {
+  ModelCompatibilityBadgeList,
+  ModelRowStatusBadges,
+} from "@/components/chat/model-compatibility-badges";
+import {
+  CAPABILITY_FILTER_OPTIONS,
+  formatEffortRange,
+  formatMaxOutput,
+  matchesCapabilityFilters,
+  resolveClientModelMetadata,
+  type CapabilityFilterKey,
+} from "@/lib/model-registry/badges";
+import type { EnrichedModelInfo, RegistrySummaryMeta } from "@/lib/model-registry/schema";
 
 type Filter = "all" | "favorites" | Provider;
 
@@ -306,14 +319,20 @@ function DetailPanel({
   starred,
   onUse,
   onToggleStar,
+  replacementModel,
+  onSwitchReplacement,
+  registry,
   sheet,
 }: {
-  model: ModelInfo | null;
+  model: EnrichedModelInfo | null;
   selected: boolean;
   locked: boolean;
   starred: boolean;
   onUse: () => void;
   onToggleStar: () => void;
+  replacementModel?: EnrichedModelInfo | null;
+  onSwitchReplacement?: (replacement: EnrichedModelInfo) => void;
+  registry?: RegistrySummaryMeta | null;
   /**
    * The phone's copy: the same facts over the list, opened from a row's ⓘ
    * (the side panel is folded away under `sm`), with a way back. Its back
@@ -340,12 +359,15 @@ function DetailPanel({
 
   const auto = isAutoModelId(model.id);
   const metrics = getModelMetrics(model);
-  const caps = [
-    model.vision ? "Vision" : null,
-    model.reasoning ? "Thinking" : null,
-    model.webSearch ? "Web search" : null,
-    model.agenticTools ? "Tools" : null,
-  ].filter((c): c is string => !!c);
+  const meta = auto ? null : resolveClientModelMetadata(model);
+  const effortRange = meta ? formatEffortRange(meta.capabilities) : null;
+  const latencyLabel = meta
+    ? meta.capabilities.latency.tier === "fast"
+      ? "Fast"
+      : meta.capabilities.latency.tier === "slow"
+        ? "Deep"
+        : "Standard"
+    : null;
 
   const priced = model.modality !== "audio" && metrics.inputUsdPerMTok + metrics.outputUsdPerMTok > 0;
   return (
@@ -386,19 +408,40 @@ function DetailPanel({
         )}
 
         {model.status === "deprecated" && (
-          // Pretty-wrapped: "Use Nano Banana / 2.1" left the version alone on a line.
-          <p className="mt-3 text-pretty text-caption text-warning">
-            {retirementNote(model, (id) => resolveModel(id)?.name ?? null)}
-          </p>
+          <div className="mt-3 rounded-control border border-warning/30 bg-warning/10 px-2.5 py-2">
+            <p className="text-pretty text-caption text-warning">
+              {retirementNote(model, (id) => resolveModel(id)?.name ?? null)}
+            </p>
+            {replacementModel && onSwitchReplacement && !replacementModel.unavailableReason && (
+              <button
+                type="button"
+                onClick={() => onSwitchReplacement(replacementModel)}
+                className="mt-1.5 inline-flex items-center text-label font-medium text-foreground underline decoration-border underline-offset-2 hover:text-primary"
+              >
+                Switch to {replacementModel.name}
+              </button>
+            )}
+          </div>
         )}
 
         {!auto && (
           <>
             <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
               <Stat label="Intelligence" value={String(metrics.intelligence)} unit="/10" />
-              <Stat label="Speed" value={String(metrics.speed)} unit="/10" />
+              <Stat
+                label="Speed"
+                value={String(metrics.speed)}
+                unit="/10"
+                caption={latencyLabel ? `${latencyLabel} tier` : undefined}
+              />
               {model.modality === "chat" && metrics.contextTokens > 0 && (
                 <Stat label="Context" value={formatContext(metrics.contextTokens)} />
+              )}
+              {model.modality === "chat" && meta && (
+                <Stat label="Max output" value={formatMaxOutput(meta.capabilities.maxOutputTokens)} />
+              )}
+              {effortRange && (
+                <Stat label="Reasoning" value={effortRange} />
               )}
               {/* Inverted: the rule reads "how cheap", so a long bar is good news
                       on every row in the panel rather than on some of them. The
@@ -411,14 +454,16 @@ function DetailPanel({
               />
             </div>
 
-            {/* Short items that wrap whole, never a joined string that broke
-                with a dangling "·" at the end of a line. */}
-            {caps.length > 0 && (
-              <ul aria-label="Capabilities" className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
-                {caps.map((cap) => (
-                  <li key={cap}>{cap}</li>
-                ))}
-              </ul>
+            <ModelCompatibilityBadgeList model={model} className="mt-4" />
+
+            {registry && (
+              <p className="mt-3 text-label text-muted-foreground">
+                {registry.fallbackUsed
+                  ? "Registry: curated fallback"
+                  : registry.syncedAt
+                    ? `Registry synced · ${registry.mode}`
+                    : "Registry: curated catalog"}
+              </p>
             )}
           </>
         )}
@@ -601,7 +646,7 @@ export function ModelCatalogue({
   /** The model button retains focus after closing from the keyboard. */
   returnFocusTo?: React.RefObject<HTMLElement | null>;
 }) {
-  const { quota, models, settings } = useApp();
+  const { quota, models, settings, registry } = useApp();
   /** Closed by a press or focus elsewhere: focus stays where the person put it. */
   const interactedOutside = React.useRef(false);
   const escaped = React.useRef(false);
@@ -609,6 +654,16 @@ export function ModelCatalogue({
   const plan = quota.plan;
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
+  const [capFilters, setCapFilters] = React.useState<ReadonlySet<CapabilityFilterKey>>(() => new Set());
+  const toggleCapFilter = (key: CapabilityFilterKey) => {
+    setCapFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+    setCursorKey(null);
+  };
   /** The row under the cursor (pointer or arrow keys), by ROW key. */
   const [cursorKey, setCursorKey] = React.useState<string | null>(null);
   /** The row whose facts are open over the list (phone width, from its ⓘ). */
@@ -675,8 +730,12 @@ export function ModelCatalogue({
    * whose every model it then refused to show.
    */
   const searchable = React.useMemo(
-    () => models.filter((m) => (modelFilter ? modelFilter(m) : true)).filter((m) => matchesQuery(m, q)),
-    [models, modelFilter, q],
+    () =>
+      models
+        .filter((m) => (modelFilter ? modelFilter(m) : true))
+        .filter((m) => matchesQuery(m, q))
+        .filter((m) => matchesCapabilityFilters(m, capFilters)),
+    [models, modelFilter, q, capFilters],
   );
 
   const countsByProvider = React.useMemo(() => {
@@ -981,6 +1040,7 @@ export function ModelCatalogue({
                 is going away. Short ("Retires 3 Dec 2026"), so it is never cut. */}
             {retiring && <span className="text-caption text-warning sm:hidden">{retiring}</span>}
           </span>
+          {!auto && <ModelRowStatusBadges model={m} className="hidden sm:inline-flex" />}
           {starred && (
             <span aria-hidden className="inline-flex shrink-0">
               <Star className="size-3 fill-current text-muted-foreground" />
@@ -1259,6 +1319,40 @@ export function ModelCatalogue({
                   </Tooltip>
                 )}
               </div>
+              <div
+                role="group"
+                aria-label="Filter by capability"
+                className="no-scrollbar mt-1.5 flex items-center gap-1 overflow-x-auto"
+              >
+                {CAPABILITY_FILTER_OPTIONS.map((opt) => {
+                  const active = capFilters.has(opt.key);
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleCapFilter(opt.key)}
+                      className={cn(
+                        "inline-flex h-6 shrink-0 items-center rounded-full border px-2 text-label font-medium transition-colors duration-fast ease-out-soft",
+                        active
+                          ? "border-primary/30 bg-primary/10 text-primary"
+                          : "border-hairline bg-surface-3/60 text-muted-foreground hover:bg-accent hover:text-foreground",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+                {capFilters.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCapFilters(new Set())}
+                    className="ml-auto shrink-0 px-1.5 text-label text-muted-foreground hover:text-foreground"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
               {/* The rail, under `sm`, where it folds away: the same filters
                   as a row of chips that scrolls sideways. Each chip calls what
                   its rail tile calls. The chips are 32px to the eye; the
@@ -1421,6 +1515,11 @@ export function ModelCatalogue({
             starred={!!detailModel && favorites.has(detailModel.id)}
             onUse={() => detailModel && select(detailModel)}
             onToggleStar={() => detailModel && toggleFavorite(detailModel.id)}
+            replacementModel={
+              detailModel?.replacedBy ? (models.find((m) => m.id === detailModel.replacedBy) ?? null) : null
+            }
+            onSwitchReplacement={select}
+            registry={registry}
           />
 
           {/* Under `sm`: the same panel over the list, from a row's ⓘ. */}
@@ -1433,6 +1532,11 @@ export function ModelCatalogue({
                 starred={favorites.has(infoModel.id)}
                 onUse={() => select(infoModel)}
                 onToggleStar={() => toggleFavorite(infoModel.id)}
+                replacementModel={
+                  infoModel.replacedBy ? (models.find((m) => m.id === infoModel.replacedBy) ?? null) : null
+                }
+                onSwitchReplacement={select}
+                registry={registry}
                 sheet={{ onBack: closeInfo, backRef: infoBackRef }}
               />
             </div>

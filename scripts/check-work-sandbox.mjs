@@ -34,7 +34,7 @@ function read(relativePath) {
   if (!fs.existsSync(absolutePath)) {
     throw new Error(`missing required file: ${relativePath}`);
   }
-  return fs.readFileSync(absolutePath, "utf8");
+  return fs.readFileSync(absolutePath, "utf8").replace(/\r\n/g, "\n");
 }
 
 function fail(message) {

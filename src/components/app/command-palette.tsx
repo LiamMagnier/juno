@@ -10,6 +10,7 @@ import {
   Columns2,
   Keyboard,
   Map as MapIcon,
+  Maximize2,
   MessageSquareText,
   Moon,
   PanelLeft,
@@ -1421,6 +1422,7 @@ function CommandMenu() {
       /* The sidebar's own toggle mark — the panel glyph its collapse button
          draws — rather than the two columns Compare uses two rows down. */
       { id: "toggle-sidebar", group: "Actions", label: "Toggle sidebar", hint: `${mod}⇧S`, icon: PanelLeft, keywords: "collapse expand rail panel", run: () => { setOpen(false); window.dispatchEvent(new CustomEvent("juno:toggle-sidebar")); } },
+      { id: "toggle-focus", group: "Actions", label: "Toggle focus mode", hint: `${mod}⇧F`, icon: Maximize2, keywords: "focus canvas zen reading hide sidebar fullscreen", run: () => { setOpen(false); window.dispatchEvent(new CustomEvent("juno:toggle-focus")); } },
       /* The sidebar's Notifications row, from the keyboard. It opens the same
          popover, so there is still one inbox; `afterClose` holds it until the
          palette has gone (see there). */

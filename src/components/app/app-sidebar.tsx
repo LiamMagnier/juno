@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Laptop,
+  Maximize2,
   MessageCircleQuestion,
   Pin,
   PinOff,
@@ -529,11 +530,13 @@ const TRAILING_MARK_YIELDS =
 export function AppSidebar({
   collapsed = false,
   onToggleCollapse,
+  onEnterFocus,
   product,
   drawer = false,
 }: {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
+  onEnterFocus?: () => void;
   /**
    * This mount is the phone drawer (AppShell's Sheet), where the column
    * scrolls as ONE list under its header: see THE DRAWER SCROLLS AS ONE.
@@ -1547,6 +1550,29 @@ export function AppSidebar({
           </NotificationsPopover>
           )}
           {/* Only while expanded: the collapsed rail has its own Show sidebar. */}
+          {onEnterFocus && !collapsed && (
+            <motion.div layout="position" transition={layoutTransition} className="hidden shrink-0 md:flex">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn("jicon-trigger hidden shrink-0 text-muted-foreground hover:text-foreground md:inline-flex", "size-8 coarse:size-11")}
+                    onClick={onEnterFocus}
+                    aria-label="Focus mode"
+                    aria-keyshortcuts={mod === "⌘" ? "Meta+Shift+F" : "Control+Shift+F"}
+                    data-focus-trigger=""
+                  >
+                    <Maximize2 className="size-4" aria-hidden="true" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="flex items-center gap-1.5">
+                  Focus mode
+                  <Kbd>{chordLabel(`${mod}⇧F`, mod)}</Kbd>
+                </TooltipContent>
+              </Tooltip>
+            </motion.div>
+          )}
           {onToggleCollapse && !collapsed && (
             <motion.div layout="position" transition={layoutTransition} className="hidden shrink-0 md:flex">
               <Tooltip>

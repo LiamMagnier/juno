@@ -205,7 +205,13 @@
 /* Every app page's h1, one style: the page-title rung in Newsreader 400. A
    sans 44/600 here overrode the serif the rung names, and with the pages that
    set their own, eight title styles were measured on one product. */
-.app-page-title { font-family: var(--font-serif), Newsreader, serif; font-weight: 400; letter-spacing: -0.01em; }
+.app-page-title {
+  font-family: var(--font-serif), Newsreader, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  font-optical-sizing: auto;
+  font-variation-settings: "opsz" 36;
+}
 /* Leads and running titles are prose, so they keep a normal weight. */
 .ed-lead, .shell-title { font-weight: 400; }
 .customize-title { font-size: 17px; line-height: 1.4; font-weight: 600; }

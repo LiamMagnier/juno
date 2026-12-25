@@ -1,9 +1,29 @@
 "use client";
 
 import * as React from "react";
-import { XCircle, ShieldAlert, Terminal, type IconComponent } from "@/components/ui/icons";
+import {
+  AlertTriangle,
+  Lock,
+  PauseCircle,
+  ShieldAlert,
+  ShieldOff,
+  Terminal,
+  WifiOff,
+  XCircle,
+  type IconComponent,
+} from "@/components/ui/icons";
 import { GalaxyMark } from "@/components/brand/galaxy-mark";
 import { cn } from "@/lib/utils";
+
+export type OrbitSandboxStatus =
+  | "isolated_awake"
+  | "resting"
+  | "paused"
+  | "starting"
+  | "egress_locked"
+  | "quota_warning"
+  | "killed"
+  | "offline";
 
 export type AgentRunStatus =
   | "idle"
@@ -14,7 +34,8 @@ export type AgentRunStatus =
   | "streaming"
   | "completed"
   | "failed"
-  | "cancelled";
+  | "cancelled"
+  | OrbitSandboxStatus;
 
 interface AgentStatusBadgeProps extends React.HTMLAttributes<HTMLDivElement> {
   status: AgentRunStatus;
@@ -26,34 +47,36 @@ interface AgentStatusBadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * A run's status, AS WORDS (premium pass, owner directive 2026-09-26).
+ * A run or Orbit sandbox's status, AS WORDS (12px `text-label` floor, never
+ * noisy capsules).
  *
- * This used to be a tinted, bordered pill with a pinging dot for every state,
- * including the ones that need nothing from anybody (Ready, Running, Done). A
- * pill says "look at me" and a ping says "something is wrong right now"; on a
- * state that is simply normal both are noise, and the owner called them what
- * they read as. Three kinds now:
- *
- *  - ATTENTION (needs input, needs approval, failed): a small icon and the
- *    words in the state's colour. Still no container: colour and the mark say
- *    it, and a filled capsule is what made every state look urgent.
- *  - IN PROGRESS (thinking, running, generating): the galaxy, the one working
- *    mark (GALAXY_SPEC.md), sized to the text line, and muted words.
- *  - NORMAL (ready, done, stopped): muted words, nothing else.
- *
- * Still `role="status"` with the full sentence as its name, so a screen
- * reader hears the change.
+ *  - ATTENTION (needs input, needs approval, failed, quota_warning, killed,
+ *    offline): crisp 1.5px glyph + words in the semantic status/warning ink.
+ *  - IN PROGRESS (thinking, running, streaming, isolated_awake, starting):
+ *    the galaxy mark sized to the text line + words.
+ *  - QUIET / POLICY (idle, completed, cancelled, resting, paused,
+ *    egress_locked): quiet icon where meaningful + muted words.
  */
 const ATTENTION: Partial<Record<AgentRunStatus, { Icon: IconComponent; text: string }>> = {
-  waiting_for_input: { Icon: Terminal, text: "text-warning-foreground" },
-  waiting_approval: { Icon: ShieldAlert, text: "text-warning-foreground" },
+  waiting_for_input: { Icon: Terminal, text: "text-status-needs-you-ink" },
+  waiting_approval: { Icon: ShieldAlert, text: "text-status-needs-you-ink" },
   failed: { Icon: XCircle, text: "text-destructive-ink" },
+  quota_warning: { Icon: AlertTriangle, text: "text-warning-foreground" },
+  killed: { Icon: ShieldOff, text: "text-destructive-ink" },
+  offline: { Icon: WifiOff, text: "text-warning-foreground" },
+};
+
+const QUIET_ICON: Partial<Record<AgentRunStatus, IconComponent>> = {
+  paused: PauseCircle,
+  egress_locked: Lock,
 };
 
 const IN_PROGRESS: Partial<Record<AgentRunStatus, "thinking" | "working">> = {
   thinking: "thinking",
   running: "working",
   streaming: "working",
+  isolated_awake: "working",
+  starting: "thinking",
 };
 
 const LABEL: Record<AgentRunStatus, string> = {
@@ -66,6 +89,14 @@ const LABEL: Record<AgentRunStatus, string> = {
   completed: "Done",
   failed: "Failed",
   cancelled: "Stopped",
+  isolated_awake: "Isolated · Active",
+  resting: "Resting",
+  paused: "Paused",
+  starting: "Starting sandbox",
+  egress_locked: "Egress locked",
+  quota_warning: "Quota limit",
+  killed: "Killed",
+  offline: "Offline",
 };
 
 export function AgentStatusBadge({
@@ -79,17 +110,17 @@ export function AgentStatusBadge({
 }: AgentStatusBadgeProps) {
   const displayLabel = label || LABEL[status] || LABEL.idle;
   const attention = ATTENTION[status];
+  const quietIcon = QUIET_ICON[status];
   const orb = IN_PROGRESS[status];
 
   return (
     <div
       role="status"
+      data-status={status}
       aria-label={`Status: ${displayLabel}${subtext ? `, ${subtext}` : ""}`}
       className={cn(
-        "inline-flex min-w-0 items-center gap-1.5",
-        size === "sm" && "text-micro",
-        size === "md" && "text-caption",
-        size === "lg" && "text-ui",
+        "inline-flex min-w-0 items-center gap-1.5 tabular-nums",
+        size === "lg" ? "text-ui" : "text-label",
         attention ? cn("font-medium", attention.text) : "text-muted-foreground",
         className
       )}
@@ -99,6 +130,8 @@ export function AgentStatusBadge({
         <attention.Icon aria-hidden="true" className="size-3.5 shrink-0" />
       ) : orb ? (
         <GalaxyMark phase={orb} size={size === "lg" ? 16 : 14} />
+      ) : quietIcon ? (
+        React.createElement(quietIcon, { "aria-hidden": true, className: "size-3.5 shrink-0" })
       ) : null}
       <span className="truncate">{displayLabel}</span>
       {subtext && <span className="truncate text-muted-foreground">{subtext}</span>}

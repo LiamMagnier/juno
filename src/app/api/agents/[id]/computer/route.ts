@@ -18,6 +18,19 @@ import {
   resetComputer,
   sleepComputer,
 } from "@/lib/computer/store";
+import { prisma } from "@/lib/db";
+import {
+  appendChainedAudit,
+  buildSandboxHandleForAgent,
+  clearSandboxKillState,
+  getSandboxAuditChainStore,
+  normalizeEgressPolicy,
+  resolveSandboxDriverKind,
+  resolveSandboxRuntime,
+  triggerSandboxKillSwitch,
+  type SandboxDriverKind,
+  type SandboxIsolationMode,
+} from "@/lib/sandbox/runtime";
 
 export const runtime = "nodejs";
 
@@ -26,7 +39,22 @@ type Params = { params: Promise<{ id: string }> };
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
 const computerActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.enum(["enable", "disable", "wake", "sleep", "reset"]) }),
+  z.object({
+    action: z.enum(["enable", "disable", "wake", "sleep", "reset", "pause", "resume", "destroy"]),
+    removeWorkspace: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("kill_switch"),
+    reason: z.string().trim().max(96).optional(),
+    destroyEphemeral: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("egress_policy"),
+    mode: z.enum(["none", "allowlist", "public_filtered"]).optional(),
+    allowedDomains: z.array(z.string().trim().min(1).max(253)).max(128).optional(),
+    allowedPorts: z.array(z.number().int().min(1).max(65535)).max(16).optional(),
+    cutOff: z.boolean().optional(),
+  }),
   z.object({ action: z.literal("policy"), policy: z.enum(["off", "ask", "allowed"]) }),
 ]);
 
@@ -112,10 +140,27 @@ export async function POST(req: Request, { params }: Params) {
     );
 
   try {
-    // Nothing can be done with no computers on this server, gated or not.
-    if (!computerProvider() && body.action !== "policy") {
+    const sandboxRuntime = resolveSandboxRuntime();
+    const hasRuntime = Boolean(computerProvider() || sandboxRuntime);
+    // Nothing can be done with no computers/sandbox on this server, gated or not.
+    if (!hasRuntime && body.action !== "policy" && body.action !== "egress_policy" && body.action !== "kill_switch") {
       throw new ComputerAccessError("server_off", COMPUTER_ACCESS_COPY.serverOff);
     }
+    const loadHandle = async () => {
+      const row = await prisma.agentComputer.findFirst({
+        where: { userId: user.id, agentId: id },
+        select: { driver: true, isolationMode: true, createdAt: true, ttlExpiresAt: true },
+      });
+      const driver = (row?.driver || resolveSandboxDriverKind() || "docker") as SandboxDriverKind;
+      return buildSandboxHandleForAgent({
+        userId: user.id,
+        agentId: id,
+        driver,
+        isolationMode: (row?.isolationMode || "persistent_workspace") as SandboxIsolationMode,
+        createdAt: row?.createdAt,
+        ttlExpiresAt: row?.ttlExpiresAt,
+      });
+    };
     switch (body.action) {
       case "enable": {
         await enableComputer(user.id, id, caller);
@@ -141,6 +186,11 @@ export async function POST(req: Request, { params }: Params) {
         return answer();
       }
       case "wake": {
+        clearSandboxKillState(user.id, id);
+        await prisma.agentComputer.updateMany({
+          where: { userId: user.id, agentId: id },
+          data: { killedAt: null, egressCutOff: false },
+        }).catch(() => undefined);
         await enableComputer(user.id, id, caller);
         // Refused now, in words, rather than "waking up" and nothing.
         await assertComputerMayWake(user.id, id, caller);
@@ -160,7 +210,128 @@ export async function POST(req: Request, { params }: Params) {
         await sleepComputer(user.id, id, { reason: "person", actor });
         return answer();
       }
+      case "pause": {
+        const handle = await loadHandle();
+        if (sandboxRuntime) await sandboxRuntime.pause(handle).catch(() => undefined);
+        await prisma.agentComputer.updateMany({
+          where: { userId: user.id, agentId: id },
+          data: { status: "resting" },
+        });
+        await appendChainedAudit(getSandboxAuditChainStore(), {
+          userId: user.id,
+          agentId: id,
+          kind: "sandbox_paused",
+          actor,
+          detail: { driver: handle.driver },
+        }).catch(() => undefined);
+        return answer();
+      }
+      case "resume": {
+        clearSandboxKillState(user.id, id);
+        const handle = await loadHandle();
+        if (sandboxRuntime) await sandboxRuntime.resume(handle).catch(() => undefined);
+        await prisma.agentComputer.updateMany({
+          where: { userId: user.id, agentId: id },
+          data: { status: "awake", killedAt: null, lastActiveAt: new Date() },
+        });
+        await appendChainedAudit(getSandboxAuditChainStore(), {
+          userId: user.id,
+          agentId: id,
+          kind: "sandbox_resumed",
+          actor,
+          detail: { driver: handle.driver },
+        }).catch(() => undefined);
+        return answer();
+      }
+      case "destroy": {
+        const handle = await loadHandle();
+        if (sandboxRuntime) {
+          await sandboxRuntime.destroy(handle, { removeWorkspace: body.removeWorkspace ?? true }).catch(() => undefined);
+        }
+        await disableComputer(user.id, id, caller).catch(() => undefined);
+        await appendChainedAudit(getSandboxAuditChainStore(), {
+          userId: user.id,
+          agentId: id,
+          kind: "sandbox_destroyed",
+          actor,
+          detail: { driver: handle.driver },
+        }).catch(() => undefined);
+        return answer();
+      }
+      case "kill_switch": {
+        const handle = await loadHandle();
+        const killed = await triggerSandboxKillSwitch({
+          userId: user.id,
+          agentId: id,
+          handle,
+          runtime: sandboxRuntime,
+          actor,
+          reason: body.reason,
+          destroyEphemeral: body.destroyEphemeral,
+        });
+        await recordAgentEvent({
+          userId: user.id,
+          agentId: id,
+          kind: "computer_disabled",
+          title: "Triggered sandbox kill-switch",
+        }).catch(() => undefined);
+        return NextResponse.json(
+          {
+            computer: await loadAgentComputerStatusPayload(user.id, id),
+            policy: await readComputerPolicy(user.id, id),
+            killSwitch: killed,
+          },
+          { status: 200, headers: NO_STORE_HEADERS }
+        );
+      }
+      case "egress_policy": {
+        const existing = await prisma.agentComputer.findFirst({
+          where: { userId: user.id, agentId: id },
+          select: { egressPolicy: true, egressCutOff: true },
+        });
+        const prevPolicy =
+          existing?.egressPolicy && typeof existing.egressPolicy === "object" && !Array.isArray(existing.egressPolicy)
+            ? (existing.egressPolicy as Record<string, unknown>)
+            : {};
+        const nextPolicy = normalizeEgressPolicy({
+          mode: body.mode ?? (prevPolicy.mode as "none" | "allowlist" | "public_filtered" | undefined),
+          allowedDomains: body.allowedDomains ?? (prevPolicy.allowedDomains as string[] | undefined),
+          allowedPorts: body.allowedPorts ?? (prevPolicy.allowedPorts as number[] | undefined),
+          cutOff: body.cutOff ?? existing?.egressCutOff ?? false,
+        });
+        const handle = await loadHandle();
+        if (sandboxRuntime) {
+          await sandboxRuntime.setEgressPolicy(handle, nextPolicy).catch(() => undefined);
+        }
+        await prisma.agentComputer.updateMany({
+          where: { userId: user.id, agentId: id },
+          data: {
+            egressPolicy: nextPolicy as object,
+            egressCutOff: nextPolicy.cutOff,
+          },
+        });
+        await appendChainedAudit(getSandboxAuditChainStore(), {
+          userId: user.id,
+          agentId: id,
+          kind: nextPolicy.cutOff ? "egress_cut_off" : "egress_policy_updated",
+          actor,
+          detail: {
+            egressMode: nextPolicy.mode,
+            cutOff: nextPolicy.cutOff,
+            allowedDomainsCount: nextPolicy.allowedDomains.length,
+          },
+        }).catch(() => undefined);
+        return NextResponse.json(
+          {
+            computer: await loadAgentComputerStatusPayload(user.id, id),
+            policy: await readComputerPolicy(user.id, id),
+            egressPolicy: nextPolicy,
+          },
+          { status: 200, headers: NO_STORE_HEADERS }
+        );
+      }
       case "reset": {
+        clearSandboxKillState(user.id, id);
         await resetComputer(user.id, id, new Date(), caller);
         await recordAgentEvent({
           userId: user.id,

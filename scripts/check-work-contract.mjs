@@ -45,7 +45,7 @@ try {
         + `--output=${checkedInPath}`,
     );
   }
-  if (checkedIn !== generated) {
+  if (checkedIn.replace(/\r\n/g, "\n") !== generated.replace(/\r\n/g, "\n")) {
     throw new Error(
       "The Swift Work contract is stale — the vocabulary changed without it. Run: "
         + "node scripts/generate-work-contract.mjs "

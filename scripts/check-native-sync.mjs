@@ -57,10 +57,17 @@ const GATES = [
   "native:parity:label",
 ];
 
+const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
 const results = [];
 for (const gate of GATES) {
   const code = await new Promise((resolve, reject) => {
-    const child = spawn("npm", ["run", "--silent", gate], { cwd: process.cwd(), stdio: "inherit" });
+    const child =
+      process.platform === "win32"
+        ? spawn(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", npmCmd, "run", "--silent", gate], {
+            cwd: process.cwd(),
+            stdio: "inherit",
+          })
+        : spawn(npmCmd, ["run", "--silent", gate], { cwd: process.cwd(), stdio: "inherit" });
     child.once("error", reject);
     child.once("exit", (status) => resolve(status ?? 1));
   });

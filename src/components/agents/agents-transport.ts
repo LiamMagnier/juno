@@ -192,9 +192,149 @@ export function undoAgentEvent(id: string, eventId?: string): Promise<AgentOutco
 
 export function computerAction(
   id: string,
-  action: "enable" | "disable" | "wake" | "sleep" | "reset"
+  action: "enable" | "disable" | "wake" | "sleep" | "reset" | "pause" | "resume" | "destroy"
 ): Promise<AgentOutcome<ClientAgentComputer | null>> {
   return call(`${base(id)}/computer`, { method: "POST", body: { action } }, (d) => (d.computer ?? null) as ClientAgentComputer | null);
+}
+
+export function triggerKillSwitch(
+  id: string,
+  opts?: { reason?: string; destroyEphemeral?: boolean }
+): Promise<AgentOutcome<{ computer: ClientAgentComputer | null; killedAt: string | null }>> {
+  return call(
+    `${base(id)}/computer`,
+    { method: "POST", body: { action: "kill_switch", ...opts } },
+    (d) => ({
+      computer: (d.computer ?? null) as ClientAgentComputer | null,
+      killedAt:
+        d.killSwitch && typeof d.killSwitch === "object" && typeof (d.killSwitch as { killedAt?: unknown }).killedAt === "string"
+          ? ((d.killSwitch as { killedAt: string }).killedAt)
+          : null,
+    }),
+  );
+}
+
+export function updateSandboxEgressPolicy(
+  id: string,
+  policy: Partial<import("@/lib/sandbox/runtime/types").SandboxEgressPolicy>
+): Promise<AgentOutcome<import("@/lib/sandbox/runtime/types").SandboxEgressPolicy>> {
+  return call(
+    `${base(id)}/computer`,
+    { method: "POST", body: { action: "egress_policy", ...policy } },
+    (d) => d.egressPolicy as import("@/lib/sandbox/runtime/types").SandboxEgressPolicy,
+  );
+}
+
+export interface ClientSandboxTelemetryPayload {
+  telemetry: import("@/lib/sandbox/runtime/types").SandboxTelemetry;
+  egressPolicy: import("@/lib/sandbox/runtime/types").SandboxEgressPolicy;
+  quotas: import("@/lib/sandbox/runtime/types").SandboxQuotas;
+}
+
+export function fetchSandboxTelemetry(id: string): Promise<AgentOutcome<ClientSandboxTelemetryPayload>> {
+  return call(`${base(id)}/computer/telemetry`, {}, (d) => d as unknown as ClientSandboxTelemetryPayload);
+}
+
+export interface ClientSandboxStreamPage {
+  runId: string | null;
+  runStatus: string | null;
+  nextSeq: number;
+  events: import("@/lib/sandbox/runtime/stream-types").SandboxPaneStreamEvent[];
+  modifiedFiles: import("@/lib/sandbox/runtime/types").SandboxFileDelta[];
+}
+
+export function fetchSandboxStream(
+  id: string,
+  opts?: { runId?: string | null; afterSeq?: number }
+): Promise<AgentOutcome<ClientSandboxStreamPage>> {
+  const qs = new URLSearchParams();
+  if (opts?.runId) qs.set("runId", opts.runId);
+  if (opts?.afterSeq) qs.set("afterSeq", String(Math.max(0, Math.floor(opts.afterSeq))));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return call(`${base(id)}/computer/stream${suffix}`, {}, (d) => ({
+    runId: typeof d.runId === "string" ? d.runId : null,
+    runStatus: typeof d.runStatus === "string" ? d.runStatus : null,
+    nextSeq: typeof d.nextSeq === "number" ? d.nextSeq : 0,
+    events: Array.isArray(d.events) ? (d.events as ClientSandboxStreamPage["events"]) : [],
+    modifiedFiles: Array.isArray(d.modifiedFiles) ? (d.modifiedFiles as ClientSandboxStreamPage["modifiedFiles"]) : [],
+  }));
+}
+
+export function fetchSandboxSnapshots(
+  id: string
+): Promise<AgentOutcome<import("@/lib/sandbox/runtime/types").SandboxSnapshotRecord[]>> {
+  return call(`${base(id)}/computer/snapshots`, {}, (d) =>
+    Array.isArray(d.snapshots) ? (d.snapshots as import("@/lib/sandbox/runtime/types").SandboxSnapshotRecord[]) : [],
+  );
+}
+
+export function createSandboxSnapshot(
+  id: string,
+  label?: string
+): Promise<AgentOutcome<import("@/lib/sandbox/runtime/types").SandboxSnapshotRecord>> {
+  return call(
+    `${base(id)}/computer/snapshots`,
+    { method: "POST", body: label ? { label } : {} },
+    (d) => d.snapshot as import("@/lib/sandbox/runtime/types").SandboxSnapshotRecord,
+  );
+}
+
+export function restoreSandboxSnapshot(id: string, snapshotId: string): Promise<AgentOutcome<{ restored: boolean }>> {
+  return call(`${base(id)}/computer/snapshots/${encodeURIComponent(snapshotId)}`, { method: "POST", body: {} }, () => ({
+    restored: true,
+  }));
+}
+
+export function deleteSandboxSnapshot(id: string, snapshotId: string): Promise<AgentOutcome<{ deleted: boolean }>> {
+  return call(`${base(id)}/computer/snapshots/${encodeURIComponent(snapshotId)}`, { method: "DELETE" }, () => ({
+    deleted: true,
+  }));
+}
+
+export interface ClientPromoteFileResult {
+  promoted: boolean;
+  artifactId: string | null;
+  identifier: string;
+  title: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  dlpRedactions: number;
+  downloadUrl: string;
+}
+
+export function promoteComputerFile(
+  id: string,
+  filePath: string,
+  title?: string
+): Promise<AgentOutcome<ClientPromoteFileResult>> {
+  return call(
+    `${base(id)}/computer/files/promote`,
+    { method: "POST", body: { path: filePath, ...(title ? { title } : {}) } },
+    (d) => d as unknown as ClientPromoteFileResult,
+  );
+}
+
+export interface ClientSandboxAuditPayload {
+  agentId: string;
+  chainVerification: import("@/lib/sandbox/runtime/audit-chain").AuditChainVerification;
+  count: number;
+  entries: import("@/lib/sandbox/runtime/audit-chain").ChainedAuditEntry[];
+}
+
+export function fetchSandboxAudit(
+  id: string,
+  opts?: { kind?: string; limit?: number }
+): Promise<AgentOutcome<ClientSandboxAuditPayload>> {
+  const qs = new URLSearchParams();
+  if (opts?.kind) qs.set("kind", opts.kind);
+  if (opts?.limit) qs.set("limit", String(opts.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return call(`${base(id)}/computer/audit${suffix}`, {}, (d) => d as unknown as ClientSandboxAuditPayload);
+}
+
+export function sandboxAuditExportUrl(id: string, format: "json" | "csv"): string {
+  return `${base(id)}/computer/audit?format=${format}&download=1`;
 }
 
 export interface ClientComputerStatus {

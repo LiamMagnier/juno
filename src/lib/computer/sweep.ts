@@ -28,6 +28,7 @@ import {
   type AgentComputerRow,
 } from "./store";
 import { purgeComputerHandoffs } from "./handoff";
+import { reapExpiredSandboxes } from "@/lib/sandbox/runtime/reaper";
 
 /** How long a computer may sit in "starting" (create, start, token provisioning) before the sweep treats it as stuck. */
 const STARTING_GRACE_MS = 5 * 60_000;
@@ -443,7 +444,10 @@ export async function sweepAgentComputers(opts?: {
   }
 
   // Spent and expired single-use view links (src/lib/computer/handoff.ts).
-  if (computerStoreUsesDatabase()) await purgeComputerHandoffs(now).catch(() => 0);
+  if (computerStoreUsesDatabase()) {
+    await purgeComputerHandoffs(now).catch(() => 0);
+    await reapExpiredSandboxes({ now }).catch(() => undefined);
+  }
 
   return summary;
 }

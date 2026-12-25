@@ -73,6 +73,17 @@ const config: Config = {
         },
         background: "hsl(var(--background) / <alpha-value>)",
         foreground: "hsl(var(--foreground) / <alpha-value>)",
+        // 5-rung tonal surface elevation scale (globals.css `html` / `html.dark`).
+        surface: {
+          0: "hsl(var(--surface-0) / <alpha-value>)",
+          1: "hsl(var(--surface-1) / <alpha-value>)",
+          2: "hsl(var(--surface-2) / <alpha-value>)",
+          3: "hsl(var(--surface-3) / <alpha-value>)",
+          4: "hsl(var(--surface-4) / <alpha-value>)",
+        },
+        hairline: "hsl(var(--border-hairline))",
+        subtle: "hsl(var(--border-subtle))",
+        strong: "hsl(var(--border-strong))",
         primary: {
           DEFAULT: "hsl(var(--primary) / <alpha-value>)",
           foreground: "hsl(var(--primary-foreground) / <alpha-value>)",
@@ -315,6 +326,10 @@ const config: Config = {
         // inset token directly now that the `--well-inset` alias is gone).
         pop: "var(--shadow-pop)",
         well: "var(--shadow-inset)",
+        // Phase 1 cohesive elevation scale (contact + top specular sheen).
+        "elev-1": "var(--elev-1)",
+        "elev-2": "var(--elev-2)",
+        "elev-3": "var(--elev-3)",
       },
       // The out-of-flow stacking order. globals.css has declared these since the
       // depth kit landed — "so a new one has somewhere to look up its answer

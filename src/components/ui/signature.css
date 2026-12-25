@@ -94,23 +94,25 @@
    palette, the heaviest object on an otherwise flat page. */
 .composer-surface.composer-surface {
   caret-color: hsl(var(--foreground));
-  border-color: hsl(var(--foreground) / 0.12);
-  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
   transition:
-    border-color 160ms var(--ease-out-soft),
-    box-shadow 200ms var(--alv-ease-out);
+    border-color var(--dur-exit) var(--ease-out-soft),
+    box-shadow var(--dur-base) var(--ease-out-expo);
 }
 .composer-surface.composer-surface:focus-within {
-  border-color: hsl(var(--foreground) / 0.22);
-  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.06);
+  border-color: hsl(var(--border-strong));
+  box-shadow: var(--elev-2);
 }
 .dark .composer-surface.composer-surface {
-  border-color: hsl(var(--foreground) / 0.12);
-  box-shadow: none;
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
 }
 .dark .composer-surface.composer-surface:focus-within {
-  border-color: hsl(var(--foreground) / 0.22);
-  box-shadow: none;
+  border-color: hsl(var(--border-strong));
+  box-shadow: var(--elev-2);
 }
 
 /* Sidebar destinations: 18px glyphs in full ink (owner, 16 Nov 2026: "make
@@ -161,19 +163,19 @@
    Menus and popovers open on the fast rung, with a small movement toward
    the trigger. Dialogs keep the slower entrance for a larger surface. */
 :root {
-  --alv-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --alv-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --alv-ease-out: var(--ease-out-expo);
+  --alv-ease-in-out: var(--ease-in-out);
 }
 .data-\[state\=open\]\:animate-pop-in[data-state="open"] {
-  animation: pop-in var(--dur-fast) var(--alv-ease-out) both;
+  animation: pop-in var(--dur-fast) var(--ease-out-expo) both;
 }
 @media (prefers-reduced-motion: no-preference) {
   .data-\[state\=closed\]\:animate-pop-out[data-state="closed"] {
-    animation: alv-pop-out 120ms var(--ease-out-soft) both;
+    animation: alv-pop-out var(--dur-fast) var(--ease-out-soft) both;
   }
 }
 .data-\[state\=open\]\:animate-modal-in[data-state="open"] {
-  animation: pop-in 240ms var(--alv-ease-out) both;
+  animation: pop-in var(--dur-base) var(--ease-out-expo) both;
 }
 @keyframes alv-pop-out {
   to {
@@ -197,9 +199,9 @@ button[role="switch"] > span {
 }
 button[role="switch"] > span > span {
   transition:
-    background-color 160ms var(--ease-out-soft),
-    width 160ms var(--alv-ease-out),
-    margin 160ms var(--alv-ease-out);
+    background-color var(--dur-exit) var(--ease-out-soft),
+    width var(--dur-exit) var(--ease-out-expo),
+    margin var(--dur-exit) var(--ease-out-expo);
 }
 @media (hover: hover) and (pointer: fine) {
   button[role="switch"]:active > span > span {
@@ -301,12 +303,12 @@ button[role="switch"][data-state="checked"] > span > span,
 
 .menu-item.menu-item[data-highlighted],
 .menu-item.menu-item[data-state="open"] {
-  background-color: hsl(30 8% 14% / 0.06);
+  background-color: hsl(var(--foreground) / 0.06);
   color: hsl(var(--foreground));
 }
 .dark .menu-item.menu-item[data-highlighted],
 .dark .menu-item.menu-item[data-state="open"] {
-  background-color: hsl(40 10% 96% / 0.075);
+  background-color: hsl(var(--foreground) / 0.075);
 }
 .menu-item.menu-item.danger-hover,
 .menu-item.menu-item.danger-hover svg:not([class*="text-"]),
@@ -324,25 +326,25 @@ button[role="switch"][data-state="checked"] > span > span,
   background-color: transparent;
 }
 .cmenu.cmenu.cmenu [role^="menuitem"][data-state="open"]:not([data-highlighted]) {
-  background-color: hsl(30 8% 14% / 0.045);
+  background-color: hsl(var(--foreground) / 0.045);
 }
 .dark .cmenu.cmenu.cmenu [role^="menuitem"][data-state="open"]:not([data-highlighted]) {
-  background-color: hsl(40 10% 96% / 0.05);
+  background-color: hsl(var(--foreground) / 0.055);
 }
 .cmenu-glide.cmenu-glide {
   border-radius: 12px;
-  background-color: hsl(30 8% 14% / 0.06);
+  background-color: hsl(var(--foreground) / 0.06);
   transition:
-    transform 200ms var(--alv-ease-out),
-    width 200ms var(--alv-ease-out),
-    height 200ms var(--alv-ease-out),
-    opacity 120ms var(--ease-out-soft);
+    transform var(--dur-base) var(--ease-out-expo),
+    width var(--dur-base) var(--ease-out-expo),
+    height var(--dur-base) var(--ease-out-expo),
+    opacity var(--dur-fast) var(--ease-out-soft);
 }
 .cmenu-glide.cmenu-glide[data-instant="true"] {
-  transition: opacity 120ms var(--ease-out-soft);
+  transition: opacity var(--dur-fast) var(--ease-out-soft);
 }
 .dark .cmenu-glide.cmenu-glide {
-  background-color: hsl(40 10% 96% / 0.075);
+  background-color: hsl(var(--foreground) / 0.075);
 }
 .cmenu-glide.cmenu-glide[data-destructive="true"] {
   background-color: hsl(var(--destructive) / 0.09);
@@ -362,35 +364,35 @@ button[role="switch"][data-state="checked"] > span > span,
 .cmenu.cmenu.cmenu .cmenu-foot {
   margin: 4px 4px 0;
   padding: 8px 6px 4px;
-  border-top: 1px solid hsl(30 8% 14% / 0.07);
+  border-top: 1px solid hsl(var(--border-hairline));
   font-size: 12px;
   line-height: 16px;
   color: hsl(var(--foreground) / 0.5);
 }
 .dark .cmenu.cmenu.cmenu .cmenu-foot {
-  border-top-color: hsl(40 10% 96% / 0.08);
+  border-top-color: hsl(var(--border-hairline));
 }
 
 /* Group breaks: a fine line inset to the row padding. */
 .cmenu.cmenu.cmenu [role="separator"] {
   height: 1px;
   margin: 5px 10px;
-  background-color: hsl(30 8% 14% / 0.07);
+  background-color: hsl(var(--border-hairline));
 }
 [role="menu"] > [role="separator"] {
   margin-inline: 10px;
-  background-color: hsl(30 8% 14% / 0.07);
+  background-color: hsl(var(--border-hairline));
 }
 .dark .cmenu.cmenu.cmenu [role="separator"],
 .dark [role="menu"] > [role="separator"] {
-  background-color: hsl(40 10% 96% / 0.08);
+  background-color: hsl(var(--border-hairline));
 }
 
 /* A checked row's tick is the label's ink, never the accent, and draws
    itself in when the row turns on. */
 .cmenu.cmenu.cmenu [role="menuitemcheckbox"][data-state="checked"] .gdraw,
 .cmenu.cmenu.cmenu [role="menuitemradio"][data-state="checked"] .gdraw {
-  animation: alv-draw 260ms var(--alv-ease-out) both;
+  animation: alv-draw var(--dur-base) var(--ease-out-expo) both;
 }
 
 /* ── 5. One interface voice ─────────────────────────────────────────────────
@@ -609,13 +611,13 @@ button[role="switch"][data-state="checked"] > span > span,
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="pop"] .gm { animation: alv-pop var(--dur-slow) var(--ease-out-soft); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="pop"]:not(:has(.gm)) { animation: alv-pop var(--dur-slow) var(--ease-out-soft); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="blink"] .gm { animation: alv-blink var(--dur-slow) var(--ease-in-out); }
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="wave"] .gw { animation: alv-wave var(--dur-slow) var(--ease-in-out) calc(var(--i) * 45ms); }
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="wave"] .gw { animation: alv-wave var(--dur-slow) var(--ease-in-out) calc(var(--i) * var(--stagger-tile)); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="draw"] .gdraw { animation: alv-draw var(--dur-slow) var(--ease-out-strong); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="beat"] .gm { animation: alv-beat var(--dur-slow) var(--ease-out-soft); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="hop"] .gm { animation: alv-hop var(--dur-slow) var(--ease-out-soft); }
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="dots"] .gw { animation: alv-dots var(--dur-base) var(--ease-out-soft) calc(var(--i) * 50ms) both; }
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="ripple"] .gw { animation: alv-ripple var(--dur-slow) var(--ease-out-soft) calc(var(--i) * 60ms) both; }
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="lines"] .gline { animation: alv-draw var(--dur-base) var(--ease-out-strong) calc(var(--i) * 70ms) both; }
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="dots"] .gw { animation: alv-dots var(--dur-base) var(--ease-out-soft) calc(var(--i) * var(--stagger-tile)) both; }
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="ripple"] .gw { animation: alv-ripple var(--dur-slow) var(--ease-out-soft) calc(var(--i) * var(--stagger-onboarding)) both; }
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="lines"] .gline { animation: alv-draw var(--dur-base) var(--ease-out-strong) calc(var(--i) * var(--dur-press)) both; }
 }
 
 /* Copy confirms: when IconSwap brings a check in (copy → check), the check
@@ -642,11 +644,11 @@ button[role="switch"][data-state="checked"] > span > span,
   font-size: 11px;
   line-height: 16px;
   font-weight: 500;
-  color: hsl(var(--foreground) / 0.62);
-  box-shadow: inset 0 0 0 1px hsl(30 8% 14% / 0.12);
+  color: hsl(var(--muted-foreground));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle));
 }
 .dark .acct-plan {
-  box-shadow: inset 0 0 0 1px hsl(40 10% 96% / 0.14);
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle));
 }
 .acct-usage {
   display: flex;
@@ -660,10 +662,10 @@ button[role="switch"][data-state="checked"] > span > span,
   height: 3px;
   overflow: hidden;
   border-radius: 999px;
-  background-color: hsl(30 8% 14% / 0.08);
+  background-color: hsl(var(--foreground) / 0.08);
 }
 .dark .acct-usage__bar {
-  background-color: hsl(40 10% 96% / 0.1);
+  background-color: hsl(var(--foreground) / 0.1);
 }
 .acct-usage__bar > span {
   position: absolute;
@@ -671,7 +673,7 @@ button[role="switch"][data-state="checked"] > span > span,
   border-radius: inherit;
   background-color: hsl(var(--foreground) / 0.7);
   transform-origin: left center;
-  transition: transform 400ms var(--alv-ease-out);
+  transition: transform var(--dur-slow) var(--ease-out-expo);
 }
 
 /* ── 9. Armed pills (composer-shell.tsx, ComposerArmedMark) ──────────────────
@@ -800,19 +802,19 @@ section[data-sidebar-section]:not(:first-child) {
   border-radius: 1px;
   background: currentColor;
   opacity: 0;
-  animation: speed-line 1.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  animation: speed-line var(--loop-beat) var(--ease-out-expo) infinite;
 }
 .speed-on::before { top: 11px; }
-.speed-on::after { top: 19px; animation-delay: 0.18s; }
+.speed-on::after { top: 19px; animation-delay: var(--dur-exit); }
 .speed-on[data-tier="ultra"]::before,
 .speed-on[data-tier="ultra"]::after {
-  animation-duration: 0.7s;
+  animation-duration: var(--dur-emphasis);
 }
 .speed-on svg {
-  animation: speed-bolt 1.4s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  animation: speed-bolt var(--loop-beat) var(--ease-out-expo) infinite;
 }
 .speed-on[data-tier="ultra"] svg {
-  animation-duration: 0.7s;
+  animation-duration: var(--dur-emphasis);
 }
 @keyframes speed-line {
   0% { transform: translateX(26px); opacity: 0; }
@@ -836,27 +838,26 @@ section[data-sidebar-section]:not(:first-child) {
   }
 }
 
-/* ── 12. The home tray, as a capsule (composer-tray.tsx, --dock) ─────────────
-   No longer a shelf tucked under the composer: a free row 12px below it, the
-   composer's own width less its 10px inset so the capsule's left edge lines
-   up with the + glyph's column. Project, Apps and Skills share one soft
-   capsule; the open or hovered one rises as a white segment (the system
-   segmented-control gesture). The Mac app is a plain link at the end, with an
-   outbound arrow because it leaves the page. */
+/* ── 12. The home tray, unified action bar (composer-tray.tsx, --dock) ──────
+   One cohesive contour weight (`--border-subtle`), one elevation step
+   (`--surface-3` track -> `--surface-2` + `--elev-1` segment lift), and
+   homogeneous 1.5px icon strokes across Project, Apps, Skills, and Mac app. */
 .composer-tray.composer-tray--dock {
   z-index: auto;
   margin: 12px 10px 0;
   padding: 0;
+  border: 0;
   border-radius: 0;
   background: none;
+  transition: opacity var(--dur-fast) var(--ease-out-soft);
 }
-/* The old shelf's dark tone (composer.css, `.dark .composer-tray`) weighs
-   the same as the rule above, and a route's loading chunk can carry
-   composer.css after this sheet, so the shelf came back in dark as a square
-   strip behind the capsule. One more class keeps the dock bare whatever the
-   chunk order. */
 .dark .composer-tray.composer-tray--dock {
   background: none;
+  border: 0;
+}
+.composer-tray.composer-tray--dock[data-disabled] {
+  opacity: 0.45;
+  pointer-events: none;
 }
 .composer-tray--dock .composer-tray__row {
   gap: 8px;
@@ -867,81 +868,103 @@ section[data-sidebar-section]:not(:first-child) {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 3px;
+  padding: 2px;
   border-radius: 999px;
-  background: linear-gradient(hsl(var(--foreground) / 0.04), hsl(var(--foreground) / 0.04)), hsl(var(--background));
-  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.045);
+  background-color: hsl(var(--surface-3));
+  border: 1px solid hsl(var(--border-subtle));
+  box-shadow: none;
 }
 .dark .composer-tray__capsule {
-  background: linear-gradient(hsl(0 0% 100% / 0.05), hsl(0 0% 100% / 0.05)), hsl(var(--background));
-  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.06);
+  background-color: hsl(var(--surface-3));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: none;
 }
 .composer-tray--dock .composer-tray__row .composer-tray__item {
   height: 28px;
   gap: 6px;
   padding: 0 10px 0 9px;
   border-radius: 999px;
+  border: 1px solid transparent;
   font-size: 13px;
   font-weight: 450;
-  letter-spacing: -0.003em;
-  color: hsl(var(--foreground) / 0.66);
+  letter-spacing: -0.004em;
+  color: hsl(var(--cmp-ink-2));
   transition:
-    background-color 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    color 160ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft),
+    color var(--dur-fast) var(--ease-out-soft),
+    transform var(--dur-press) var(--ease-out-soft);
 }
+/* Homogeneous optical icon sizing matching icons.tsx `lineFor(px)` (1.5px). */
 .composer-tray--dock .composer-tray__item > svg {
-  width: 15px;
-  height: 15px;
-  color: currentColor;
-  opacity: 0.85;
+  color: hsl(var(--muted-foreground));
+  transition: color var(--dur-fast) var(--ease-out-soft), transform var(--dur-base) var(--ease-in-out);
+}
+.composer-tray--dock .composer-tray__item:is(:hover, :focus-visible, [data-state="open"]) > svg {
+  color: hsl(var(--foreground));
 }
 .composer-tray--dock .composer-tray__chevron.composer-tray__chevron {
-  width: 12px;
-  height: 12px;
-  margin-left: -1px;
-  opacity: 0.5;
+  margin-left: -2px;
+}
+.composer-tray--dock .composer-tray__row .composer-tray__item:focus-visible {
+  outline: var(--ring-width, 2px) solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.composer-tray--dock .composer-tray__row .composer-tray__item:disabled {
+  opacity: 0.45;
+  pointer-events: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .composer-tray__capsule .composer-tray__item:hover {
-    background: hsl(var(--background));
-    box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.06), 0 1px 2px hsl(var(--foreground) / 0.06);
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-hairline));
+    box-shadow: var(--elev-1);
     color: hsl(var(--foreground));
   }
 }
 .composer-tray__capsule .composer-tray__item[data-state="open"] {
-  background: hsl(var(--background));
-  box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.08), 0 1px 3px hsl(var(--foreground) / 0.08);
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-strong));
+  box-shadow: var(--elev-1);
   color: hsl(var(--foreground));
 }
-.dark .composer-tray__capsule .composer-tray__item:is(:hover, [data-state="open"]) {
-  background: hsl(0 0% 100% / 0.1);
-  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06);
+.dark .composer-tray__capsule .composer-tray__item:hover {
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
 }
-/* The Mac app link wears the same shell as the capsule on its left, so the
-   row reads as two matching pills: 34px tall, the same tint and hairline.
-   Hover lifts it to the raised white segment the capsule items use. */
+.dark .composer-tray__capsule .composer-tray__item[data-state="open"] {
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--border-strong));
+  box-shadow: var(--elev-1);
+}
+/* The Mac app link wears the exact same surface and 1px contour weight as the
+   capsule on its left so the entire action bar reads as one unified kit. */
 .composer-tray--dock .composer-tray__row .composer-tray__item--end {
   height: 34px;
   padding: 0 12px 0 11px;
-  background: linear-gradient(hsl(var(--foreground) / 0.04), hsl(var(--foreground) / 0.04)), hsl(var(--background));
-  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.045);
-  color: hsl(var(--foreground) / 0.66);
+  background-color: hsl(var(--surface-3));
+  border: 1px solid hsl(var(--border-subtle));
+  box-shadow: none;
+  color: hsl(var(--cmp-ink-2));
 }
 .dark .composer-tray--dock .composer-tray__row .composer-tray__item--end {
-  background: linear-gradient(hsl(0 0% 100% / 0.05), hsl(0 0% 100% / 0.05)), hsl(var(--background));
-  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.06);
+  background-color: hsl(var(--surface-3));
+  border-color: hsl(var(--border-subtle));
+  box-shadow: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .composer-tray--dock .composer-tray__row .composer-tray__item--end:hover {
-    background: hsl(var(--background));
-    box-shadow: 0 0 0 1px hsl(var(--foreground) / 0.07), 0 1px 3px hsl(var(--foreground) / 0.07);
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-strong));
+    box-shadow: var(--elev-1);
     color: hsl(var(--foreground));
   }
   .dark .composer-tray--dock .composer-tray__row .composer-tray__item--end:hover {
-    background: hsl(0 0% 100% / 0.1);
-    box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.08);
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-strong));
+    box-shadow: var(--elev-1);
   }
 }
 .composer-tray--dock .composer-tray__row .composer-tray__item:active {
@@ -949,25 +972,23 @@ section[data-sidebar-section]:not(:first-child) {
 }
 .composer-tray__out {
   margin-left: -2px;
-  opacity: 0.6;
-  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease;
+  transition: transform var(--dur-exit) var(--ease-out-expo), color var(--dur-fast) var(--ease-out-soft);
 }
 .composer-tray__item--end:hover .composer-tray__out {
-  opacity: 0.9;
   transform: translate(1px, -1px);
 }
 .composer-tray--dock .composer-tray__mark {
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  box-shadow: 0 0 0 1.5px hsl(var(--background)), 0 0 0 2.5px hsl(var(--foreground) / 0.06);
+  box-shadow: 0 0 0 1.5px hsl(var(--surface-3)), 0 0 0 2.5px hsl(var(--border-hairline));
 }
 @media (pointer: coarse) {
   .composer-tray--dock .composer-tray__row .composer-tray__item {
     height: 40px;
   }
   .composer-tray--dock .composer-tray__row .composer-tray__item--end {
-    height: 46px;
+    height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1032,7 +1053,7 @@ svg[data-interface-icon] :is(path, circle, ellipse, line, polyline, polygon, rec
 }
 @supports not (animation-timeline: scroll()) {
   .scroll-fade-x {
-    transition: --fade-start var(--dur-base, 200ms), --fade-end var(--dur-base, 200ms);
+    transition: --fade-start var(--dur-base, 220ms), --fade-end var(--dur-base, 220ms);
   }
   .scroll-fade-x[data-more-start] {
     --fade-start: var(--fade-size);

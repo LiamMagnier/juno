@@ -5,9 +5,34 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useUiPref } from "@/lib/ui-prefs";
 import { framerReducedMotion } from "@/lib/motion-preference";
-import { Menu, MessageSquarePlus } from "@/components/ui/icons";
+import { Menu, MessageSquarePlus, PanelLeftOpen } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useModifierKeyLabel } from "@/components/ui/platform";
+import { chordLabel } from "@/components/app/key-chord";
 import { AppSidebar } from "@/components/app/app-sidebar";
+import {
+  INITIAL_SIDEBAR_MODE_STATE,
+  SIDEBAR_DEFAULT,
+  SIDEBAR_FORMER_DEFAULTS,
+  SIDEBAR_MAX,
+  SIDEBAR_MIN,
+  SIDEBAR_RAIL_WIDTH,
+  SIDEBAR_WIDTH_KEY,
+  SidebarModeProvider,
+  clampSidebarWidth,
+  effectiveSidebarWidthPx,
+  isValidFocusReason,
+  isValidGlowState,
+  readPersistedSidebarMode,
+  reduceSidebarMode,
+  writePersistedSidebarMode,
+  type CanvasGlowState,
+  type FocusReason,
+  type SidebarMode,
+  type SidebarModeContextValue,
+} from "@/components/app/sidebar-mode-context";
 import { productOf } from "@/components/app/product-switch";
 import { AnimatedTitle } from "@/components/app/animated-title";
 import { SidebarMotionIcon } from "@/components/app/sidebar-motion-icon";
@@ -39,27 +64,8 @@ import { cn } from "@/lib/utils";
 export const DRAWER_CLASS =
   "p-0 dark:[--sidebar-accent:225_5%_24%] dark:[--sidebar-border:225_5%_22%] dark:[--sidebar-hover:225_5%_21%] dark:[--sidebar-selected:225_5%_24%] md:hidden";
 
-const COLLAPSE_KEY = "juno:sidebar-collapsed";
-const WIDTH_KEY = "juno:sidebar:width";
-const SIDEBAR_MIN = 224;
-const SIDEBAR_MAX = 336;
-/*
- * 288, the width Claude's sidebar opens at.
- *
- * At 256 this column truncated its own content ("Pricing table for the new
- * Fl…"). It went to 304 when the panel's inset grew to 12px a side; the inset
- * is back to 8px (panel `px-2` plus row `px-2`, glyphs at 16px and labels at
- * 46px) and the rows set their text at the 14px `nav` rung instead of 15px,
- * so a title gets the same words at 288 that it got at 304. The horizontal
- * budget for a conversation title is `width - 16px of text inset - 18px of
- * right inset`: the row's kebab floats over that end on hover instead of
- * holding a slot at rest, so the budget is spent on the words.
- *
- * Still resizable between SIDEBAR_MIN and SIDEBAR_MAX; this is only where it
- * starts.
- */
-const SIDEBAR_DEFAULT = 272;
-const RAIL_WIDTH = 52;
+const WIDTH_KEY = SIDEBAR_WIDTH_KEY;
+const RAIL_WIDTH = SIDEBAR_RAIL_WIDTH;
 // The landing route of every product mode belongs here: switching modes routes
 // immediately, so a cold /code is the one navigation the user cannot absorb as
 // "the page is loading".
@@ -76,7 +82,7 @@ const RAIL_WIDTH = 52;
 const PREFETCH_ROUTES = ["/chat", "/code"];
 
 function clampWidth(w: number) {
-  return Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
+  return clampSidebarWidth(w);
 }
 
 /**
@@ -114,31 +120,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const requestedSurface = useSearchParams().get("surface");
   const [motionPreference] = useUiPref("motion");
+  const mod = useModifierKeyLabel();
 
-  const [collapsed, setCollapsed] = React.useState(false);
+  const [modeState, dispatchMode] = React.useReducer(reduceSidebarMode, INITIAL_SIDEBAR_MODE_STATE);
+  const [glowState, setGlowState] = React.useState<CanvasGlowState>("idle");
+  const [sidebarHydrated, setSidebarHydrated] = React.useState(false);
   // md–lg: the expanded panel FLOATS over the content instead of pushing it,
   // with a soft dismiss. A 288px column in a 900px window leaves a transcript
   // narrower than a phone; the rail stays in flow and the full panel becomes
   // an overlay you summon and dismiss.
   const [narrow, setNarrow] = React.useState(false);
-  /*
-   * AT md–lg THE PANEL IS SUMMONED, NEVER ARRIVED IN.
-   *
-   * `floating` used to be `narrow && !collapsed`, and `collapsed` defaults to
-   * false — so a first visit at 768–1023 painted the full 256px panel on top
-   * of the page, over a 5%-alpha scrim, with the greeting clipped behind it.
-   * The reader's first frame was their content covered by a menu nobody
-   * opened, and the only way out was to guess that the pale wash to its right
-   * was a dismiss target.
-   *
-   * This band is the one place the panel is an OVERLAY rather than a column,
-   * and an overlay has exactly one honest default: shut. So the narrow band
-   * gets its own open flag, held in memory rather than in localStorage —
-   * "expanded" is a preference about a column you can see beside your work,
-   * and it does not transfer to a thing that covers it. Leaving the band drops
-   * the flag, so a window dragged back past 1024 returns to the stored
-   * preference rather than to whatever the overlay was last doing.
-   */
   const [narrowOpen, setNarrowOpen] = React.useState(false);
   /** `narrow`, readable from handlers that were built before this render. */
   const narrowRef = React.useRef(false);
@@ -223,42 +214,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  React.useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  // Restore the stored width before paint so the sidebar doesn't visibly jump
-  // from the default on load.
+  // Hydrate persisted sidebar mode (normal | compact) and custom width before
+  // paint so initial desktop paint matches UI_PREFS_BOOT_SCRIPT with 0 CLS.
   React.useLayoutEffect(() => {
+    const persistedMode = readPersistedSidebarMode(window.localStorage);
+    dispatchMode({ type: "hydrate", mode: persistedMode });
     try {
       const stored = Number(localStorage.getItem(WIDTH_KEY));
-      /*
-       * A STORED VALUE EQUAL TO A PREVIOUS DEFAULT MEANS "I NEVER CHOSE".
-       *
-       * This width is persisted, so the moment it is written once, changing
-       * SIDEBAR_DEFAULT does nothing for anybody who has already opened Juno:
-       * the column would stay at the old default for every existing reader
-       * while the code and the screenshots said otherwise. That is the worst
-       * kind of change: one that is real in the repository and invisible in
-       * the product.
-       *
-       * So a stored value that is exactly one of the widths this app has
-       * DEFAULTED to is treated as unset, and the current default wins. A width
-       * the reader actually dragged to is any other number, and it is kept,
-       * which is why this is a list of defaults rather than a version bump on
-       * the key, which would have thrown away deliberate choices too. 288 is
-       * both a former and the current default; listing it is harmless.
-       */
-      const FORMER_DEFAULTS = [256, 288, 304];
-      const chosen = Number.isFinite(stored) && stored > 0 && !FORMER_DEFAULTS.includes(stored);
+      const chosen =
+        Number.isFinite(stored) &&
+        stored > 0 &&
+        !(SIDEBAR_FORMER_DEFAULTS as readonly number[]).includes(stored);
       if (chosen) applyWidth(clampWidth(stored));
     } catch {
       /* ignore */
     }
+    setSidebarHydrated(true);
   }, [applyWidth]);
 
   // ⌘⇧1 / ⌘⇧2 / ⌘⇧3 — the web's only keyboard route to a product.
@@ -331,26 +302,84 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     persistWidth(SIDEBAR_DEFAULT);
   }, [applyWidth, persistWidth]);
 
-  const setCollapsedPersist = React.useCallback((next: boolean | ((prev: boolean) => boolean)) => {
-    setCollapsed((prev) => {
-      const value = typeof next === "function" ? next(prev) : next;
-      try {
-        localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return value;
-    });
+  const setMode = React.useCallback((nextMode: SidebarMode) => {
+    if (nextMode === "focus") {
+      setNarrowOpen(false);
+    } else {
+      writePersistedSidebarMode(nextMode, window.localStorage);
+      if (nextMode === "compact") document.documentElement.setAttribute("data-sidebar-mode", "compact");
+      else document.documentElement.removeAttribute("data-sidebar-mode");
+    }
+    dispatchMode({ type: "set-mode", mode: nextMode });
   }, []);
+
+  const enterFocus = React.useCallback((reason: FocusReason) => {
+    setNarrowOpen(false);
+    dispatchMode({ type: "enter-focus", reason });
+  }, []);
+
+  const exitFocus = React.useCallback((reason?: FocusReason) => {
+    dispatchMode({ type: "exit-focus", reason });
+  }, []);
+
+  const toggleFocus = React.useCallback(() => {
+    setNarrowOpen(false);
+    dispatchMode({ type: "toggle-focus" });
+  }, []);
+
+  const toggleCompact = React.useCallback(() => {
+    if (narrowRef.current) {
+      if (modeState.mode === "focus") {
+        dispatchMode({ type: "exit-focus" });
+        setNarrowOpen(true);
+      } else {
+        setNarrowOpen((prev) => !prev);
+      }
+      return;
+    }
+    dispatchMode({ type: "toggle-compact" });
+  }, [modeState.mode]);
+
+  React.useEffect(() => {
+    if (!sidebarHydrated) return;
+    if (modeState.mode !== "focus") {
+      writePersistedSidebarMode(modeState.mode, window.localStorage);
+      if (modeState.mode === "compact") document.documentElement.setAttribute("data-sidebar-mode", "compact");
+      else document.documentElement.removeAttribute("data-sidebar-mode");
+    }
+  }, [sidebarHydrated, modeState.mode]);
 
   React.useEffect(() => {
     const collapseSidebar = () => {
       if (narrowRef.current) setNarrowOpen(false);
-      else setCollapsedPersist(true);
+      else dispatchMode({ type: "enter-focus", reason: "canvas" });
+    };
+    const onEnterFocus = (e: Event) => {
+      const detail = (e as CustomEvent<{ reason?: unknown }>).detail;
+      enterFocus(isValidFocusReason(detail?.reason) ? detail.reason : "user");
+    };
+    const onExitFocus = (e: Event) => {
+      const detail = (e as CustomEvent<{ reason?: unknown }>).detail;
+      exitFocus(isValidFocusReason(detail?.reason) ? detail.reason : undefined);
+    };
+    const onToggleFocus = () => toggleFocus();
+    const onCanvasGlow = (e: Event) => {
+      const detail = (e as CustomEvent<{ state?: unknown }>).detail;
+      if (isValidGlowState(detail?.state)) setGlowState(detail.state);
     };
     window.addEventListener("juno:collapse-sidebar", collapseSidebar);
-    return () => window.removeEventListener("juno:collapse-sidebar", collapseSidebar);
-  }, [setCollapsedPersist]);
+    window.addEventListener("juno:enter-focus", onEnterFocus);
+    window.addEventListener("juno:exit-focus", onExitFocus);
+    window.addEventListener("juno:toggle-focus", onToggleFocus);
+    window.addEventListener("juno:canvas-glow", onCanvasGlow);
+    return () => {
+      window.removeEventListener("juno:collapse-sidebar", collapseSidebar);
+      window.removeEventListener("juno:enter-focus", onEnterFocus);
+      window.removeEventListener("juno:exit-focus", onExitFocus);
+      window.removeEventListener("juno:toggle-focus", onToggleFocus);
+      window.removeEventListener("juno:canvas-glow", onCanvasGlow);
+    };
+  }, [enterFocus, exitFocus, toggleFocus]);
 
   /*
    * WARM THE TWO ROUTES THE SWITCHER REACHES, when the browser is idle.
@@ -418,33 +447,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     onCancel: () => setSidebarOpen(false),
   });
 
-  const toggleCollapse = React.useCallback(() => {
-    // In the band the control opens and closes an overlay, which is not a
-    // preference and is not written down.
-    if (narrowRef.current) setNarrowOpen((prev) => !prev);
-    else setCollapsedPersist((prev) => !prev);
-  }, [setCollapsedPersist]);
+  const toggleCollapse = toggleCompact;
 
   // ⌘⇧S at any width: below md it opens the drawer, which is the sidebar there.
   const toggleAnySidebar = React.useCallback(() => {
     if (window.matchMedia("(max-width: 767px)").matches) setSidebarOpen(!sidebarOpen);
     else toggleCollapse();
   }, [setSidebarOpen, sidebarOpen, toggleCollapse]);
-  useGlobalShortcuts({ onToggleSidebar: toggleAnySidebar });
+  useGlobalShortcuts({ onToggleSidebar: toggleAnySidebar, onToggleFocus: toggleFocus });
   React.useEffect(() => {
     window.addEventListener("juno:toggle-sidebar", toggleAnySidebar);
     return () => window.removeEventListener("juno:toggle-sidebar", toggleAnySidebar);
   }, [toggleAnySidebar]);
 
+  const inFocus = modeState.mode === "focus";
   // The floating panel dismisses on navigation, like a menu that did its job.
-  const floating = narrow && narrowOpen;
+  const floating = narrow && narrowOpen && !inFocus;
   /*
    * What the COLUMN is, at this width. Inside the band it is the narrow
-   * overlay's flag; outside it, the stored preference. Every consumer below
-   * reads this rather than `collapsed`, so there is one answer to "is the
-   * panel showing" instead of two that can disagree at the breakpoint.
+   * overlay's flag; outside it, `normal` vs `compact`/`focus`. Every consumer
+   * below reads this rather than `collapsed`, so there is one answer to "is
+   * the panel showing" instead of two that can disagree at the breakpoint.
    */
-  const shown = narrow ? narrowOpen : !collapsed;
+  const shown = inFocus ? false : narrow ? narrowOpen : modeState.mode === "normal";
+  const effectiveWidthPx = effectiveSidebarWidthPx(modeState.mode, sidebarWidth, { narrow, phone });
+  const effectiveGlowState: CanvasGlowState =
+    glowState !== "idle" ? glowState : streaming ? "streaming" : "idle";
+  const sidebarContextValue = React.useMemo<SidebarModeContextValue>(
+    () => ({
+      mode: modeState.mode,
+      focusReason: modeState.focusReason,
+      effectiveWidthPx,
+      glowState: effectiveGlowState,
+      setMode,
+      enterFocus,
+      exitFocus,
+      toggleFocus,
+      toggleCompact,
+      setGlowState,
+    }),
+    [modeState.mode, modeState.focusReason, effectiveWidthPx, effectiveGlowState, setMode, enterFocus, exitFocus, toggleFocus, toggleCompact]
+  );
   /*
    * THE OVERLAY LEAVES THE WAY IT ARRIVED: OVER THE PAGE.
    *
@@ -503,7 +546,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
      * otherwise overrides the root provider's "always" choice.
      */
     <MotionConfig reducedMotion={framerReducedMotion(motionPreference)}>
-      <div className="juno-frame relative flex h-dvh overflow-hidden">
+      <SidebarModeProvider value={sidebarContextValue}>
+      <div className="juno-frame relative flex h-dvh overflow-hidden" data-sidebar-mode={modeState.mode}>
         {/* Bypass Blocks (SC 2.4.1, Level A). */}
         <a
           href="#juno-main"
@@ -569,32 +613,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             motion, where a panel that slides is travel. */}
         <aside
           ref={asideRef}
+          data-mode={modeState.mode}
+          data-sidebar-live={sidebarHydrated ? "" : undefined}
           data-floating={floatingFrame ? "" : undefined}
+          aria-hidden={inFocus || undefined}
+          inert={inFocus}
           onTransitionEnd={(e) => {
             // The fold has landed: the held overlay can rejoin the row.
             if (e.target === e.currentTarget && e.propertyName === "width") setFloatHeld(false);
           }}
           className={cn(
-            "app-sidebar-frame hidden shrink-0 overflow-hidden bg-sidebar md:block",
-            /* FLOATING MEANS ELEVATED. Over the content the panel had the same
-               hairline it wears as a column, so it read as a layout glitch —
-               a page that had failed to reflow — rather than as something
-               sitting above the page. The float shadow is the one thing that
-               says "this is a layer", and it is the same shadow every other
-               floating surface in the product wears. */
-            floatingFrame ? "absolute inset-y-0 left-0 z-40 shadow-float" : "relative",
-            frameLive && !resizing && !snapWidth && "transition-[width] duration-base ease-in-out motion-reduce:transition-none"
+            "app-sidebar-frame surface-textured hidden shrink-0 overflow-hidden bg-surface-0 md:block",
+            floatingFrame ? "absolute inset-y-0 left-0 z-40 shadow-elev-3" : "relative",
+            inFocus && "pointer-events-none opacity-0",
+            !inFocus && "opacity-100",
+            frameLive && !resizing && !snapWidth && "transition-[width,opacity] duration-base ease-in-out motion-reduce:transition-none"
           )}
           style={
             {
-              width: shown ? sidebarWidth : RAIL_WIDTH,
+              width: inFocus ? 0 : shown ? sidebarWidth : RAIL_WIDTH,
               "--juno-sidebar-width": `${sidebarWidth}px`,
             } as React.CSSProperties
           }
         >
           {/* One column for both products: Code routes swap only the list
               inside it (code-work-list.tsx), never the chrome around it. */}
-          <AppSidebar collapsed={!shown} onToggleCollapse={toggleCollapse} product={product} />
+          <div className="relative z-[1] h-full">
+            <AppSidebar collapsed={!shown} onToggleCollapse={toggleCollapse} onEnterFocus={() => enterFocus("user")} product={product} />
+          </div>
           {shown && (
             <div
               role="separator"
@@ -662,10 +708,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="juno-main"
           data-product={product}
+          data-focus-mode={inFocus ? "" : undefined}
           tabIndex={-1}
-          className="app-main-canvas juno-content-panel relative flex min-w-0 flex-1 flex-col"
-          style={{ "--juno-sidebar-width": !shown || floating ? `${RAIL_WIDTH}px` : `${sidebarWidth}px` } as React.CSSProperties}
+          className="app-main-canvas juno-content-panel surface-textured relative flex min-w-0 flex-1 flex-col"
+          style={{ "--juno-sidebar-width": `${effectiveWidthPx}px` } as React.CSSProperties}
         >
+          {/* Controlled directional ambient glow: opacity-only Tier A layer,
+              contain: paint, zero layout shift. */}
+          <div aria-hidden="true" className="canvas-ambient-glow" data-glow-state={effectiveGlowState} />
+
+          {/* Focus / Canvas Mode reveal pill: minimal, keyboard-accessible
+              escape hatch when the desktop sidebar is smoothly collapsed to 0px. */}
+          {inFocus && (
+            <div className="pointer-events-none fixed left-3 top-3 z-toolbar hidden md:block">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => exitFocus()}
+                    aria-label="Exit focus mode"
+                    aria-keyshortcuts={mod === "⌘" ? "Meta+Shift+F" : "Control+Shift+F"}
+                    data-focus-exit=""
+                    className="focus-mode-reveal pointer-events-auto h-8 gap-1.5 rounded-full px-2.5 text-ui font-medium hover:bg-surface-3"
+                  >
+                    <PanelLeftOpen className="size-4" aria-hidden="true" />
+                    <span>Exit focus</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="flex items-center gap-1.5">
+                  Restore sidebar
+                  <Kbd>{chordLabel(`${mod}⇧F`, mod)}</Kbd>
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+
           {streaming ? <StreamProgress /> : null}
 
           {/* No voice light over the column. The ambient aura that tinted the
@@ -735,9 +814,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* The retired page-wide voice aura no longer needs this wrapper
-              to create a stacking context. That context trapped full-window
-              Settings below the phone bar and covered its Back control. */}
-          <div className="relative min-h-0 flex-1">
+              to create a stacking context. Content sits above z-0 ambient/noise layers. */}
+          <div className="relative z-[1] min-h-0 flex-1">
             <PageTransition>{children}</PageTransition>
           </div>
         </main>
@@ -747,6 +825,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <CommandPaletteLazy />
         <DocumentTitle />
       </div>
+      </SidebarModeProvider>
     </MotionConfig>
   );
 }

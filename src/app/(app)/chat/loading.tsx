@@ -49,9 +49,13 @@ export default function NewChatLoading() {
         <div className="chat-home__composer w-full">
           <div className="isolate mx-auto max-w-[calc(48rem-2*var(--page-gutter,0px))]">
             <Skeleton className={cn(composerHomeRestHeightClass, "w-full rounded-composer")} />
-            {/* The tray (composer-tray.tsx), at its real height, empty. */}
-            <div className="composer-tray">
-              <div className="composer-tray__row" />
+            {/* The unified home action bar (composer-tray.tsx, --dock), at its
+                exact 34px + 12px margin height so nothing shifts on hydration. */}
+            <div className="composer-tray composer-tray--dock">
+              <div className="composer-tray__row">
+                <Skeleton className="h-[34px] w-56 rounded-full" />
+                <Skeleton className="ml-auto hidden h-[34px] w-24 rounded-full sm:block" />
+              </div>
             </div>
           </div>
         </div>

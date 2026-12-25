@@ -68,6 +68,22 @@ export const DLP_RULES: DlpRule[] = [
     mask: "[REDACTED_OPENAI_KEY]",
     severity: "critical",
   },
+  // Google / Gemini API Keys
+  {
+    type: "GOOGLE_API_KEY",
+    name: "Google API Key",
+    pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g,
+    mask: "[REDACTED_GOOGLE_API_KEY]",
+    severity: "critical",
+  },
+  // xAI API Keys
+  {
+    type: "XAI_API_KEY",
+    name: "xAI API Key",
+    pattern: /\bxai-[A-Za-z0-9_-]{20,}\b/g,
+    mask: "[REDACTED_XAI_KEY]",
+    severity: "critical",
+  },
   // GitHub Personal Access Tokens & Fine-grained tokens
   {
     type: "GITHUB_TOKEN",
@@ -123,6 +139,25 @@ export const DLP_RULES: DlpRule[] = [
     pattern: /eyJ[A-Za-z0-9-_=]+\.eyJ[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]+/g,
     mask: "[REDACTED_JWT]",
     severity: "medium",
+  },
+  // HTTP Bearer Tokens (non-JWT opaque tokens; runs after JWT rule so JWTs keep [REDACTED_JWT])
+  {
+    type: "BEARER_TOKEN",
+    name: "HTTP Bearer Token",
+    pattern: /\bBearer\s+(?!\[REDACTED_)[A-Za-z0-9._~+/=-]{16,}\b/gi,
+    mask: "Bearer [REDACTED_BEARER_TOKEN]",
+    severity: "high",
+  },
+  // URL Query Secret Parameters (api_key, access_token, token, secret, password, key, sig)
+  {
+    type: "URL_QUERY_SECRET",
+    name: "URL Query Secret Parameter",
+    pattern: /([?&](?:api_?key|access_?token|refresh_?token|auth_?token|id_?token|token|client_?secret|secret|password|passwd|auth|key|sig|signature)=)(?!\[REDACTED_)([^&\s#'"]+)/gi,
+    mask: (match: string) => {
+      const eq = match.indexOf("=");
+      return eq >= 0 ? `${match.slice(0, eq + 1)}[REDACTED_URL_SECRET]` : "[REDACTED_URL_SECRET]";
+    },
+    severity: "high",
   },
 ];
 
@@ -247,4 +282,67 @@ export function redactStructuredPayload<T>(payload: T): T {
   }
 
   return payload;
+}
+
+/**
+ * Bounded credential-key matcher mirroring `action-approval.ts` (`isSecretArgKey`).
+ * Bounded on `\bauth\b` and `\bbearer\b` so innocent fields like `author` stay readable.
+ */
+const SECRET_RECORD_KEY =
+  /(?:api.?key|access.?key|authorization|\bauth\b|\bbearer\b|cookie|credential|pass(?:word|phrase)|private.?key|secret|token)/i;
+
+export interface RedactRecordOptions {
+  maxDepth?: number;
+  maxStringChars?: number;
+  maxArrayItems?: number;
+  maxObjectKeys?: number;
+  enabledTypes?: string[];
+  maskSecretKeys?: boolean;
+}
+
+/**
+ * Key-aware + value-aware deep redactor for audit logs, traces, tool arguments,
+ * and sandbox telemetry. Safe on circular objects and bounded in depth/size.
+ */
+export function redactRecord<T>(
+  payload: T,
+  options: RedactRecordOptions = {},
+): T {
+  const maxDepth = options.maxDepth ?? 8;
+  const maxStringChars = options.maxStringChars ?? 16_000;
+  const maxArrayItems = options.maxArrayItems ?? 100;
+  const maxObjectKeys = options.maxObjectKeys ?? 100;
+  const maskSecretKeys = options.maskSecretKeys !== false;
+  const seen = new WeakSet<object>();
+
+  const walk = (value: unknown, depth: number): unknown => {
+    if (value === null || value === undefined) return value;
+    if (typeof value === "string") {
+      const scanned = scanAndRedact(value, { enabledTypes: options.enabledTypes }).sanitizedText;
+      return scanned.length > maxStringChars ? `${scanned.slice(0, maxStringChars)}…` : scanned;
+    }
+    if (typeof value === "number" || typeof value === "boolean") return value;
+    if (typeof value !== "object") return String(value).slice(0, maxStringChars);
+    if (depth >= maxDepth) return "[nested value omitted]";
+    if (seen.has(value as object)) return "[circular]";
+    seen.add(value as object);
+    try {
+      if (Array.isArray(value)) {
+        return value.slice(0, maxArrayItems).map((item) => walk(item, depth + 1));
+      }
+      const out: Record<string, unknown> = {};
+      for (const [key, child] of Object.entries(value as Record<string, unknown>).slice(0, maxObjectKeys)) {
+        if (maskSecretKeys && SECRET_RECORD_KEY.test(key)) {
+          out[key] = "[REDACTED]";
+        } else {
+          out[key] = walk(child, depth + 1);
+        }
+      }
+      return out;
+    } finally {
+      seen.delete(value as object);
+    }
+  };
+
+  return walk(payload, 0) as T;
 }

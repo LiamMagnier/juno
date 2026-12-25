@@ -267,6 +267,9 @@ export const OWNER_COLUMN = new Map<string, "userId" | "accountId">([
   // (src/lib/computer/store.ts, audit.ts). Every read is one account's week or log.
   ["AgentComputerUsageInterval", "userId"],
   ["AgentComputerAudit", "userId"],
+  // Orbit sandbox workspace snapshots (src/lib/sandbox/runtime/snapshot-store.ts).
+  // Every read, restore, and delete is scoped to the owning account.
+  ["AgentSandboxSnapshot", "userId"],
   // A task the person showed an agent on its computer (teach by
   // demonstration, src/lib/teach/). The encrypted, redacted trace of what they
   // did; every read and write names the person and the agent.

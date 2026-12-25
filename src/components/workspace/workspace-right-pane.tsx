@@ -1,0 +1,395 @@
+"use client";
+
+import * as React from "react";
+import { flushSync } from "react-dom";
+import {
+  ChevronLeft,
+  GripVertical,
+  Maximize2,
+  Minimize2,
+  X,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { SplitPane } from "@/hooks/use-split-pane";
+import { reducedMotionAt } from "@/lib/motion-preference";
+import { supportsViewTransitions, withViewTransition } from "@/lib/view-transition";
+import { cn } from "@/lib/utils";
+import {
+  dispatchFocusMode,
+  resolveActiveWorkspaceTab,
+  visibleWorkspaceTabs,
+  type FocusModeReason,
+  type WorkspacePaneCapabilities,
+  type WorkspacePaneTab,
+} from "@/lib/workspace/workspace-pane-state";
+import type { PatchHunkDecision, PatchSession } from "@/lib/workspace/patch-session";
+import type { ConsoleEntry } from "@/components/canvas/sandbox-frame";
+import type { TerminalSession } from "@/components/code/v2/types";
+import type { FoldedStreamTechnicalState, OrbitPaneAdapter } from "@/lib/workspace/stream-events";
+import { PatchFilesPane } from "./patch-files-pane";
+import { PatchDiffPane } from "./patch-diff-pane";
+import { WorkspaceTerminalPane } from "./workspace-terminal-pane";
+import { StreamingTechnicalTray } from "./plan-stream-card";
+import "./workspace-pane.css";
+
+export interface WorkspaceRightPaneProps {
+  open: boolean;
+  title: string;
+  subtitle?: string | null;
+  mode: "column" | "sheet";
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
+  onClose: () => void;
+  pane: SplitPane;
+  ssrWidth?: number;
+  activeTab: WorkspacePaneTab;
+  onTabChange: (tab: WorkspacePaneTab) => void;
+  focusReason?: FocusModeReason;
+  /** Reversible patch session powering Files & Diff tabs. */
+  patchSession: PatchSession | null;
+  selectedFilePath: string | null;
+  onSelectFilePath: (path: string) => void;
+  onEditFile?: (path: string, content: string) => void;
+  onAddFile?: (path: string) => void;
+  onSavePatchVersion?: () => void | Promise<void>;
+  onDiscardPatchWorking?: () => void;
+  onToggleHunk?: (path: string, hunkId: string, baseVersion: number, decision?: PatchHunkDecision) => void;
+  onRollbackPatch?: (targetVersion: number) => void | Promise<void>;
+  savingPatch?: boolean;
+  rollingBackPatch?: boolean;
+  /** Preview tab body (e.g., embedded CanvasPanel or dev-server iframe). */
+  previewNode?: React.ReactNode;
+  /** Activity tab body (ActivityPanel / ThoughtProcessPanel + live plans/tests). */
+  activityNode?: React.ReactNode;
+  technicalState?: FoldedStreamTechnicalState | null;
+  /** Terminal & Logs tab inputs (Code PTY, sandbox console, or Orbit adapter). */
+  terminals?: readonly TerminalSession[];
+  consoleEntries?: readonly ConsoleEntry[];
+  onClearConsole?: () => void;
+  orbit?: OrbitPaneAdapter | null;
+  headerActions?: React.ReactNode;
+}
+
+/**
+ * Unified contextual Split/Canvas Code & Diff Right Pane.
+ *
+ * Uses `@[50rem]/split:` container queries exclusively (zero `lg:` viewport
+ * queries), integrates non-destructively with Phase 1 Focus/Canvas sidebar
+ * collapse (`juno:enter-focus` / `juno:exit-focus`), and exposes contextual
+ * Radix Tabs (`Files`, `Diff`, `Preview`, `Terminal`, `Activity`).
+ */
+export function WorkspaceRightPane({
+  open,
+  title,
+  subtitle,
+  mode,
+  fullscreen,
+  onToggleFullscreen,
+  onClose,
+  pane,
+  ssrWidth = 560,
+  activeTab,
+  onTabChange,
+  focusReason = "canvas",
+  patchSession,
+  selectedFilePath,
+  onSelectFilePath,
+  onEditFile,
+  onAddFile,
+  onSavePatchVersion,
+  onDiscardPatchWorking,
+  onToggleHunk,
+  onRollbackPatch,
+  savingPatch = false,
+  rollingBackPatch = false,
+  previewNode,
+  activityNode,
+  technicalState,
+  terminals,
+  consoleEntries,
+  onClearConsole,
+  orbit,
+  headerActions,
+}: WorkspaceRightPaneProps) {
+  const rootRef = React.useRef<HTMLElement>(null);
+
+  // Coordinate Focus/Canvas sidebar collapse non-destructively (Phase 1 contract).
+  const focusEnteredRef = React.useRef(false);
+  React.useEffect(() => {
+    if (open && !focusEnteredRef.current) {
+      focusEnteredRef.current = true;
+      dispatchFocusMode(true, focusReason);
+    } else if (!open && focusEnteredRef.current) {
+      focusEnteredRef.current = false;
+      dispatchFocusMode(false, focusReason);
+    }
+  }, [open, focusReason]);
+  React.useEffect(
+    () => () => {
+      if (focusEnteredRef.current) {
+        focusEnteredRef.current = false;
+        dispatchFocusMode(false, focusReason);
+      }
+    },
+    [focusReason]
+  );
+
+  // Escape closes fullscreen first, then closes the pane.
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (fullscreen) {
+        e.preventDefault();
+        onToggleFullscreen();
+        return;
+      }
+      if (rootRef.current?.contains(e.target as Node)) {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, fullscreen, onToggleFullscreen, onClose]);
+
+  const toggleFullscreenSmooth = React.useCallback(() => {
+    const el = rootRef.current;
+    if (!el || !supportsViewTransitions()) {
+      onToggleFullscreen();
+      return;
+    }
+    if (!reducedMotionAt(el)) el.style.viewTransitionName = "workspace-pane";
+    void withViewTransition("canvas", () => flushSync(onToggleFullscreen), {
+      dir: fullscreen ? "close" : "open",
+    }).finally(() => {
+      el.style.viewTransitionName = "";
+    });
+  }, [fullscreen, onToggleFullscreen]);
+
+  const capabilities: WorkspacePaneCapabilities = React.useMemo(() => {
+    const hasFiles = Boolean(patchSession && Object.keys(patchSession.workingFiles).length > 0);
+    const hasDiff = Boolean(patchSession);
+    const hasPreview = Boolean(previewNode || orbit?.previewUrl);
+    const hasTerminal = Boolean(
+      (terminals && terminals.length > 0) ||
+        (consoleEntries && consoleEntries.length > 0) ||
+        orbit ||
+        patchSession
+    );
+    const hasActivity = Boolean(activityNode || technicalState?.hasTechnicalContent);
+    const headRev = patchSession?.revisions[patchSession.revisions.length - 1];
+    return {
+      hasFiles,
+      hasDiff,
+      hasPreview,
+      hasTerminal,
+      hasActivity,
+      changedFilesCount: patchSession?.dirty
+        ? Object.keys(patchSession.workingFiles).length
+        : headRev?.stats.filesChanged,
+      terminalErrorCount: consoleEntries?.filter((e) => e.level === "error").length,
+      activityCount: technicalState?.plans[0]?.totalCount,
+    };
+  }, [patchSession, previewNode, orbit, terminals, consoleEntries, activityNode, technicalState]);
+
+  const tabs = React.useMemo(() => visibleWorkspaceTabs(capabilities), [capabilities]);
+  const currentTab = resolveActiveWorkspaceTab(activeTab, tabs);
+  const sheet = mode === "sheet";
+
+  if (!open) return null;
+
+  return (
+    <aside
+      ref={rootRef}
+      aria-label={title}
+      data-ws-right-pane=""
+      data-mode={mode}
+      data-resizing={pane.resizing ? "" : undefined}
+      style={{ "--juno-canvas-width": `${pane.width ?? ssrWidth}px` } as React.CSSProperties}
+      className={cn(
+        "ws-pane @container/shell relative z-40 flex size-full flex-col overflow-hidden",
+        !fullscreen &&
+          "@[50rem]/split:w-[var(--juno-canvas-width)] @[50rem]/split:min-w-[420px] @[50rem]/split:shrink-0 @[50rem]/split:border-l @[50rem]/split:border-border/70",
+        fullscreen && "fixed inset-0 z-modal",
+        pane.resizing && "select-none transition-none"
+      )}
+    >
+      {/* Drag resize handle (desktop split only) */}
+      {!sheet && !fullscreen && (
+        <button
+          type="button"
+          {...pane.separatorProps}
+          aria-label="Resize workspace panel"
+          title="Drag to resize. Arrow keys adjust, Home resets."
+          className="group absolute inset-y-0 left-0 z-popper hidden w-3 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-transparent before:transition-colors before:duration-fast before:ease-out-soft motion-reduce:before:transition-none @[50rem]/split:flex @[50rem]/split:hover:bg-primary/10 @[50rem]/split:hover:before:bg-primary/40"
+        >
+          <span className="flex h-12 w-1.5 items-center justify-center rounded-full border border-border/70 bg-popover text-muted-foreground opacity-0 shadow-soft transition-opacity duration-fast ease-out-soft group-hover:opacity-100 group-focus-visible:opacity-100">
+            <GripVertical className="size-3.5" aria-hidden />
+          </span>
+        </button>
+      )}
+
+      {/* Unified header */}
+      <header className="ws-pane-header flex shrink-0 items-center gap-2 px-3 py-2">
+        {sheet && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label="Back to chat"
+            className="-ml-1 shrink-0"
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </Button>
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-ui font-semibold leading-tight text-foreground">{title}</h2>
+          {subtitle && (
+            <p className="truncate font-mono text-caption text-muted-foreground">{subtitle}</p>
+          )}
+        </div>
+        {headerActions}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={toggleFullscreenSmooth}
+              aria-label={fullscreen ? "Exit fullscreen" : "Expand workspace"}
+              className="hidden text-muted-foreground hover:text-foreground @[50rem]/split:inline-flex"
+            >
+              {fullscreen ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{fullscreen ? "Exit fullscreen" : "Expand workspace"}</TooltipContent>
+        </Tooltip>
+        {!sheet && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={onClose}
+                aria-label="Close workspace panel"
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Close workspace panel</TooltipContent>
+          </Tooltip>
+        )}
+      </header>
+
+      {/* Contextual Radix Tabs */}
+      <Tabs
+        value={currentTab}
+        onValueChange={(value) => onTabChange(value as WorkspacePaneTab)}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="shrink-0 border-b border-border/60 bg-card/80 px-3 py-1.5">
+          <TabsList className="h-8">
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5 px-2.5 text-caption">
+                <span>{tab.label}</span>
+                {tab.count != null && tab.count > 0 && (
+                  <span className="font-mono text-caption tabular-nums text-muted-foreground">
+                    {tab.count}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+
+        {capabilities.hasFiles && (
+          <TabsContent value="files" className="m-0 min-h-0 flex-1 overflow-hidden">
+            {patchSession && (
+              <PatchFilesPane
+                session={patchSession}
+                selectedPath={selectedFilePath}
+                onSelectPath={onSelectFilePath}
+                onEditFile={(path, content) => onEditFile?.(path, content)}
+                onAddFile={onAddFile}
+                onSaveVersion={() => onSavePatchVersion?.()}
+                onDiscard={() => onDiscardPatchWorking?.()}
+                onOpenDiff={() => onTabChange("diff")}
+                saving={savingPatch}
+                readOnly={!onEditFile}
+              />
+            )}
+          </TabsContent>
+        )}
+
+        {capabilities.hasDiff && (
+          <TabsContent value="diff" className="m-0 min-h-0 flex-1 overflow-hidden">
+            {patchSession && (
+              <PatchDiffPane
+                session={patchSession}
+                focusPath={selectedFilePath}
+                onToggleHunk={onToggleHunk}
+                onRollback={(v) => onRollbackPatch?.(v)}
+                onSaveWorking={onSavePatchVersion}
+                onDiscardWorking={onDiscardPatchWorking}
+                onOpenFile={(path) => {
+                  onSelectFilePath(path);
+                  onTabChange("files");
+                }}
+                rollingBack={rollingBackPatch}
+                saving={savingPatch}
+              />
+            )}
+          </TabsContent>
+        )}
+
+        {capabilities.hasPreview && (
+          <TabsContent value="preview" className="m-0 min-h-0 flex-1 overflow-hidden">
+            {previewNode ?? (
+              orbit?.previewUrl ? (
+                <iframe
+                  title="Sandbox live preview"
+                  src={orbit.previewUrl}
+                  sandbox="allow-scripts allow-forms"
+                  className="size-full border-0 bg-background"
+                />
+              ) : null
+            )}
+          </TabsContent>
+        )}
+
+        {capabilities.hasTerminal && (
+          <TabsContent value="terminal" className="m-0 min-h-0 flex-1 overflow-hidden">
+            <WorkspaceTerminalPane
+              terminals={terminals}
+              consoleEntries={consoleEntries}
+              onClearConsole={onClearConsole}
+              orbit={orbit}
+            />
+          </TabsContent>
+        )}
+
+        {capabilities.hasActivity && (
+          <TabsContent value="activity" className="ws-pane-scroll m-0 min-h-0 flex-1 p-3">
+            {technicalState?.hasTechnicalContent && (
+              <StreamingTechnicalTray
+                state={technicalState}
+                onOpenDiff={(path) => {
+                  if (path) onSelectFilePath(path);
+                  onTabChange("diff");
+                }}
+                onOpenTerminal={() => onTabChange("terminal")}
+              />
+            )}
+            {activityNode}
+          </TabsContent>
+        )}
+      </Tabs>
+    </aside>
+  );
+}

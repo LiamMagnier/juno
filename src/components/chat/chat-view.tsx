@@ -7,7 +7,7 @@ import nextDynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { ContinueOnMenu } from "@/components/chat/continue-on-menu";
-import { CallEnd, GitFork, GripVertical } from "@/components/ui/icons";
+import { CallEnd, GitFork, GripVertical, PanelRightOpen } from "@/components/ui/icons";
 import { ActionIcons, StatusIcons } from "@/lib/app-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useChat, type ChatMessage } from "@/hooks/use-chat";
@@ -61,6 +61,32 @@ const DocumentViewer = nextDynamic(
   () => import("@/components/documents/document-viewer").then((m) => m.DocumentViewer),
   { ssr: false },
 );
+const WorkspaceRightPane = nextDynamic(
+  () => import("@/components/workspace/workspace-right-pane").then((m) => m.WorkspaceRightPane),
+  { ssr: false },
+);
+import "@/components/workspace/workspace-pane.css";
+import { PromoteCodeProvider, type PromoteCodeBlockRequest } from "@/components/chat/markdown";
+import {
+  addWorkingFile,
+  commitWorkingEdits,
+  createPatchSessionFromArtifact,
+  createPatchSessionFromCodeBlock,
+  createPatchSessionFromMessage,
+  discardWorkingEdits,
+  rollbackPatchSession,
+  toggleHunkDecision,
+  updateWorkingFile,
+  type PatchHunkDecision,
+  type PatchSession,
+} from "@/lib/workspace/patch-session";
+import {
+  dispatchFocusMode,
+  initialWorkspacePaneState,
+  workspacePaneReducer,
+  type WorkspacePaneTab,
+} from "@/lib/workspace/workspace-pane-state";
+import { foldActivityStreamEvents } from "@/lib/workspace/stream-events";
 import { ThoughtPanelProvider } from "@/components/chat/thought-panel-context";
 import { dockNamesRow } from "@/lib/chat/thought-dock";
 import { SPLIT_MIN_WIDTH, THOUGHT_DEFAULT_WIDTH, canvasWidthBounds, splitEngaged, thoughtWidthBounds } from "@/components/chat/split-layout";
@@ -364,6 +390,15 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
   const [openDocumentId, setOpenDocumentId] = React.useState<string | null>(null);
   const [closingDocument, setClosingDocument] = React.useState<ClientAttachment | null>(null);
   const [fullscreen, setFullscreen] = React.useState(false);
+  // Phase 2 unified Split/Canvas Code & Diff Patch Session state.
+  const [patchSession, setPatchSession] = React.useState<PatchSession | null>(null);
+  const [workspacePane, dispatchWorkspacePane] = React.useReducer(
+    workspacePaneReducer,
+    undefined,
+    initialWorkspacePaneState
+  );
+  const [savingPatch, setSavingPatch] = React.useState(false);
+  const [rollingBackPatch, setRollingBackPatch] = React.useState(false);
   // The docked thought panel: which message's run is open, and the column its
   // panel is portalled into. Only the ID is lifted — the run model and its one
   // clock stay in ActivityTimeline. See thought-panel-context.
@@ -1331,8 +1366,349 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
     () => conversationFiles.find((a) => a.id === openDocumentId) ?? null,
     [conversationFiles, openDocumentId]
   );
-  /** A panel holds the right column: the canvas or a file. */
-  const sidePanelOpen = !!openArtifact || !!openDocument;
+  /** A panel holds the right column: the canvas, a file, or the unified patch workspace. */
+  const sidePanelOpen = !!openArtifact || !!openDocument || (workspacePane.open && !!patchSession);
+
+  // Reset patch workspace when navigating across conversations.
+  React.useEffect(() => {
+    setPatchSession(null);
+    dispatchWorkspacePane({ type: "conversation_changed", conversationId });
+  }, [conversationId]);
+
+  const closeWorkspacePane = React.useCallback(() => {
+    dispatchWorkspacePane({ type: "close" });
+    setFullscreen(false);
+  }, []);
+
+  const currentConversationIdRef = React.useRef<string | null>(conversationId);
+  const privateModeRef = React.useRef(false);
+
+  const handlePromoteCodeBlock = React.useCallback(
+    (req: PromoteCodeBlockRequest) => {
+      if (voiceOpenRef.current && !splitEngaged(layoutRef.current)) {
+        toast.error("End voice mode before opening the workspace on this screen.");
+        return;
+      }
+      const convId = currentConversationIdRef.current;
+      const local = createPatchSessionFromCodeBlock({
+        conversationId: convId,
+        code: req.code,
+        language: req.language,
+        filename: req.filename ?? null,
+      });
+      const firstPath = Object.keys(local.workingFiles)[0] ?? null;
+      setPatchSession(local);
+      setOpenArtifactId(null);
+      setClosingArtifact(null);
+      setOpenDocumentId(null);
+      setClosingDocument(null);
+      setThoughtOpenId(null);
+      setClosingThoughtId(null);
+      dispatchWorkspacePane({
+        type: "open_workspace",
+        tab: req.isDiff ? "diff" : "files",
+        filePath: firstPath,
+        conversationId: convId,
+        focusReason: "code",
+      });
+
+      if (privateModeRef.current) return;
+      void fetch("/api/artifacts/promote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId: convId,
+          filename: req.filename ?? firstPath,
+          language: req.language,
+          content: req.code,
+          title: local.title,
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const data = (await res.json()) as { artifact?: ClientArtifact };
+          if (!data.artifact) return;
+          const promoted = data.artifact;
+          chat.setArtifacts((prev) => [promoted, ...prev.filter((a) => a.id !== promoted.id)]);
+          setPatchSession((cur) =>
+            cur && cur.id === local.id
+              ? {
+                  ...cur,
+                  targetKind: "artifact",
+                  artifactId: promoted.id,
+                  artifactIdentifier: promoted.identifier,
+                }
+              : cur
+          );
+        })
+        .catch(() => {
+          /* Local patch session stays fully usable even if persistence is offline. */
+        });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const handlePromoteMessage = React.useCallback((detail: { messageId?: string; content: string; title?: string }) => {
+    if (voiceOpenRef.current && !splitEngaged(layoutRef.current)) {
+      toast.error("End voice mode before opening the workspace on this screen.");
+      return;
+    }
+    const convId = currentConversationIdRef.current;
+    const local = createPatchSessionFromMessage({
+      conversationId: convId,
+      messageId: detail.messageId ?? null,
+      content: detail.content,
+      title: detail.title,
+    });
+    const firstPath = Object.keys(local.workingFiles)[0] ?? null;
+    setPatchSession(local);
+    setOpenArtifactId(null);
+    setClosingArtifact(null);
+    setOpenDocumentId(null);
+    setClosingDocument(null);
+    setThoughtOpenId(null);
+    setClosingThoughtId(null);
+    dispatchWorkspacePane({
+      type: "open_workspace",
+      tab: "files",
+      filePath: firstPath,
+      conversationId: convId,
+      focusReason: "code",
+    });
+
+    if (privateModeRef.current) return;
+    const files = Object.values(local.workingFiles).map((f) => ({
+      path: f.path,
+      language: f.language ?? null,
+      content: f.content,
+    }));
+    void fetch("/api/workspace/patch-sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        conversationId: convId,
+        sourceMessageId: detail.messageId ?? null,
+        title: local.title,
+        targetKind: "virtual_workspace",
+        files,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { session?: PatchSession };
+        if (!data.session) return;
+        setPatchSession((cur) => (cur && cur.id === local.id && !cur.dirty ? data.session! : cur));
+      })
+      .catch(() => {
+        /* Local virtual patch session stays interactive offline. */
+      });
+  }, []);
+
+  React.useEffect(() => {
+    const onPromoteMsg = (event: Event) => {
+      const detail = (event as CustomEvent<{ messageId?: string; content: string; title?: string }>).detail;
+      if (detail && typeof detail.content === "string") handlePromoteMessage(detail);
+    };
+    const onOpenPane = (event: Event) => {
+      const detail = (event as CustomEvent<{ tab?: WorkspacePaneTab; path?: string }>).detail;
+      if (!detail) return;
+      if (patchSession) {
+        setOpenArtifactId(null);
+        setOpenDocumentId(null);
+        setThoughtOpenId(null);
+        dispatchWorkspacePane({
+          type: "open_workspace",
+          tab: detail.tab ?? "diff",
+          filePath: detail.path ?? undefined,
+          conversationId: currentConversationIdRef.current,
+          focusReason: "code",
+        });
+      } else if (openableArtifactsRef.current.length > 0) {
+        const latest = openableArtifactsRef.current[openableArtifactsRef.current.length - 1];
+        const hydrated = createPatchSessionFromArtifact(latest, currentConversationIdRef.current);
+        setPatchSession(hydrated);
+        setOpenArtifactId(null);
+        setOpenDocumentId(null);
+        setThoughtOpenId(null);
+        dispatchWorkspacePane({
+          type: "open_workspace",
+          tab: detail.tab ?? "diff",
+          filePath: detail.path ?? Object.keys(hydrated.workingFiles)[0] ?? null,
+          conversationId: currentConversationIdRef.current,
+          focusReason: "code",
+        });
+      }
+    };
+    window.addEventListener("juno:promote-message", onPromoteMsg);
+    window.addEventListener("juno:open-workspace-pane", onOpenPane);
+    return () => {
+      window.removeEventListener("juno:promote-message", onPromoteMsg);
+      window.removeEventListener("juno:open-workspace-pane", onOpenPane);
+    };
+  }, [handlePromoteMessage, patchSession]);
+
+  const handleEditPatchFile = React.useCallback((path: string, content: string) => {
+    setPatchSession((cur) => (cur ? updateWorkingFile(cur, path, content) : cur));
+  }, []);
+
+  const handleAddPatchFile = React.useCallback((path: string) => {
+    setPatchSession((cur) => (cur ? addWorkingFile(cur, path, "") : cur));
+  }, []);
+
+  const handleDiscardPatchWorking = React.useCallback(() => {
+    setPatchSession((cur) => (cur ? discardWorkingEdits(cur) : cur));
+  }, []);
+
+  const handleTogglePatchHunk = React.useCallback(
+    (path: string, hunkId: string, baseVersion: number, decision?: PatchHunkDecision) => {
+      setPatchSession((cur) => (cur ? toggleHunkDecision(cur, path, hunkId, baseVersion, decision) : cur));
+    },
+    []
+  );
+
+  const handleSavePatchVersion = React.useCallback(async () => {
+    if (!patchSession || !patchSession.dirty || savingPatch) return;
+    const baseVersion = patchSession.currentVersion;
+    const localCommit = commitWorkingEdits(patchSession, {
+      origin: "manual_edit",
+      expectedBaseVersion: baseVersion,
+    });
+    if (!localCommit.ok) {
+      if (localCommit.reason === "conflict") toast.error("Patch session changed elsewhere. Review before saving.");
+      return;
+    }
+
+    // Single-file persisted Artifact path
+    if (!privateModeRef.current && patchSession.targetKind === "artifact" && patchSession.artifactId) {
+      setSavingPatch(true);
+      try {
+        const firstFile = Object.values(patchSession.workingFiles)[0];
+        const res = await fetch(`/api/artifacts/${patchSession.artifactId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: firstFile?.content ?? "", origin: "edit", baseVersion }),
+        });
+        if (res.status === 409) {
+          toast.error("Artifact changed elsewhere. Refresh before saving.");
+          return;
+        }
+        if (!res.ok) throw new Error("Save failed");
+        const data = (await res.json()) as { artifact: ClientArtifact };
+        chat.setArtifacts((prev) => replaceArtifactById(prev, data.artifact));
+        setPatchSession(createPatchSessionFromArtifact(data.artifact, currentConversationIdRef.current));
+        toast.success(`Saved as v${data.artifact.currentVersion}.`);
+        return;
+      } catch {
+        setPatchSession(localCommit.session);
+        toast.success(`Saved locally as v${localCommit.revision.version}.`);
+        return;
+      } finally {
+        setSavingPatch(false);
+      }
+    }
+
+    // Multi-file persisted PatchSession path
+    if (!privateModeRef.current && patchSession.artifactId && patchSession.artifactIdentifier?.startsWith("patch-session:")) {
+      setSavingPatch(true);
+      try {
+        const files = Object.values(patchSession.workingFiles).map((f) => ({
+          path: f.path,
+          language: f.language ?? null,
+          content: f.content,
+        }));
+        const res = await fetch(`/api/workspace/patch-sessions/${patchSession.artifactId}/revisions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ baseVersion, origin: "manual_edit", files }),
+        });
+        if (res.status === 409) {
+          const conflict = (await res.json().catch(() => null)) as { session?: PatchSession } | null;
+          if (conflict?.session) setPatchSession(conflict.session);
+          toast.error("Patch session changed elsewhere. Review latest version.");
+          return;
+        }
+        if (!res.ok) throw new Error("Save failed");
+        const data = (await res.json()) as { session: PatchSession };
+        setPatchSession(data.session);
+        toast.success(`Saved as v${data.session.currentVersion}.`);
+        return;
+      } catch {
+        setPatchSession(localCommit.session);
+        toast.success(`Saved locally as v${localCommit.revision.version}.`);
+        return;
+      } finally {
+        setSavingPatch(false);
+      }
+    }
+
+    setPatchSession(localCommit.session);
+    toast.success(`Saved as v${localCommit.revision.version}.`);
+  }, [patchSession, savingPatch, chat]);
+
+  const handleRollbackPatch = React.useCallback(
+    async (targetVersion: number) => {
+      if (!patchSession || rollingBackPatch) return;
+      const baseVersion = patchSession.currentVersion;
+      const localResult = rollbackPatchSession(patchSession, targetVersion, {
+        expectedBaseVersion: baseVersion,
+      });
+      if (!localResult.ok) {
+        toast.error("Couldn’t roll back to that version.");
+        return;
+      }
+
+      if (!privateModeRef.current && patchSession.targetKind === "artifact" && patchSession.artifactId) {
+        setRollingBackPatch(true);
+        try {
+          const targetFile = Object.values(localResult.revision.files)[0];
+          const res = await fetch(`/api/artifacts/${patchSession.artifactId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: targetFile?.content ?? "", origin: "restore", baseVersion }),
+          });
+          if (!res.ok) throw new Error("Rollback failed");
+          const data = (await res.json()) as { artifact: ClientArtifact };
+          chat.setArtifacts((prev) => replaceArtifactById(prev, data.artifact));
+          setPatchSession(createPatchSessionFromArtifact(data.artifact, currentConversationIdRef.current));
+          toast.success(`Rolled back to v${targetVersion} as v${data.artifact.currentVersion}.`);
+          return;
+        } catch {
+          setPatchSession(localResult.session);
+          toast.success(`Rolled back to v${targetVersion} as v${localResult.revision.version}.`);
+          return;
+        } finally {
+          setRollingBackPatch(false);
+        }
+      }
+
+      if (!privateModeRef.current && patchSession.artifactId && patchSession.artifactIdentifier?.startsWith("patch-session:")) {
+        setRollingBackPatch(true);
+        try {
+          const res = await fetch(`/api/workspace/patch-sessions/${patchSession.artifactId}/rollback`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ targetVersion, baseVersion }),
+          });
+          if (!res.ok) throw new Error("Rollback failed");
+          const data = (await res.json()) as { session: PatchSession };
+          setPatchSession(data.session);
+          toast.success(`Rolled back to v${targetVersion} as v${data.session.currentVersion}.`);
+          return;
+        } catch {
+          setPatchSession(localResult.session);
+          toast.success(`Rolled back to v${targetVersion} as v${localResult.revision.version}.`);
+          return;
+        } finally {
+          setRollingBackPatch(false);
+        }
+      }
+
+      setPatchSession(localResult.session);
+      toast.success(`Rolled back to v${targetVersion} as v${localResult.revision.version}.`);
+    },
+    [patchSession, rollingBackPatch, chat]
+  );
 
   // ?artifact= deep link (library → "open in its conversation"): open the named
   // canvas once per identifier. Keyed by identifier, not a boolean — a client
@@ -1431,6 +1807,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
       setClosingThoughtId(null);
       setOpenDocumentId(null);
       setClosingDocument(null);
+      dispatchWorkspacePane({ type: "close" });
     }
   }, []);
 
@@ -1462,6 +1839,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
         closeArtifact();
         setOpenDocumentId(null);
         setClosingDocument(null);
+        dispatchWorkspacePane({ type: "close" });
       }
     },
     [closeArtifact, thoughtOpenId]
@@ -1487,6 +1865,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
     setClosingArtifact(null);
     setThoughtOpenId(null);
     setClosingThoughtId(null);
+    dispatchWorkspacePane({ type: "close" });
     // A canvas left fullscreen is not a request to read this file fullscreen.
     setFullscreen(false);
   }, []);
@@ -1618,7 +1997,10 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
     // The canvas is the one pane with a legitimate "must be huge" case — it
     // holds documents being edited — so a drag past the max asks the shell for
     // the sidebar's width rather than simply refusing.
-    onRequestRoom: () => window.dispatchEvent(new CustomEvent("juno:collapse-sidebar")),
+    onRequestRoom: () => {
+      dispatchFocusMode(true, "canvas");
+      window.dispatchEvent(new CustomEvent("juno:collapse-sidebar"));
+    },
   });
   const reclampCanvas = canvas.reclamp;
 
@@ -1654,6 +2036,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
     if (!sidePanelOpen || fullscreen) return;
     const availableWidth = layoutRef.current?.getBoundingClientRect().width;
     if (!availableWidth || availableWidth >= SPLIT_MIN_WIDTH) return;
+    dispatchFocusMode(true, "canvas");
     window.dispatchEvent(new CustomEvent("juno:collapse-sidebar"));
     window.requestAnimationFrame(() => reclampCanvas());
     // `reclampCanvas`, not `canvas`: the hook hands back a fresh object every
@@ -1661,6 +2044,28 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
     // whole thing would re-run this on each of them — i.e. fire
     // `juno:collapse-sidebar` on repeat while a narrow layout stayed narrow.
   }, [fullscreen, sidePanelOpen, reclampCanvas]);
+
+  // Keep non-destructive Focus Mode synchronized with Canvas/Document side panels.
+  const canvasFocusRef = React.useRef(false);
+  React.useEffect(() => {
+    const active = Boolean(openArtifact || openDocument);
+    if (active && !canvasFocusRef.current) {
+      canvasFocusRef.current = true;
+      dispatchFocusMode(true, "canvas");
+    } else if (!active && canvasFocusRef.current) {
+      canvasFocusRef.current = false;
+      dispatchFocusMode(false, "canvas");
+    }
+  }, [openArtifact, openDocument]);
+  React.useEffect(
+    () => () => {
+      if (canvasFocusRef.current) {
+        canvasFocusRef.current = false;
+        dispatchFocusMode(false, "canvas");
+      }
+    },
+    []
+  );
 
   // A canvas selection lands in the composer as a quote chip. Below the split
   // the canvas covers the chat, so close it to bring the composer back into view.
@@ -2632,6 +3037,29 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
         />
       )}
 
+      {patchSession && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Pressable
+              kind="icon"
+              size="lg"
+              aria-label="Open split workspace"
+              onClick={() =>
+                dispatchWorkspacePane({
+                  type: "open_workspace",
+                  conversationId: currentConversationId,
+                  focusReason: "code",
+                })
+              }
+              className="h-9 w-auto gap-1.5 px-2.5 text-ui text-foreground"
+            >
+              <PanelRightOpen className="size-4" />
+              <span>Workspace</span>
+            </Pressable>
+          </TooltipTrigger>
+          <TooltipContent>Open split code &amp; diff workspace</TooltipContent>
+        </Tooltip>
+      )}
       {/* Share — saved, non-private chats with at least one message. */}
       {!privateMode && currentConversationId && hasMessages && (
         <Tooltip>
@@ -2682,6 +3110,8 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
   // is waiting for an answer, and the handoff needs the row to leave with the
   // greeting rather than blink out when the branch unmounts.
 
+  currentConversationIdRef.current = currentConversationId;
+  privateModeRef.current = privateMode;
   const headerConversation = currentConversationId ? conversations.find((c) => c.id === currentConversationId) : undefined;
   const headerTitle = headerConversation?.title ?? "";
   const showProjectCrumb = Boolean(activeProjectId && !privateMode && currentConversationId && projectMeta?.id === activeProjectId);
@@ -2892,6 +3322,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
                 )}
                 <AgentThreadContext.Provider value={agentThreadIdentity}>
                 <LiveUIHostProvider value={liveUIHost}>
+                <PromoteCodeProvider onPromote={handlePromoteCodeBlock}>
                 {/* Below the split the thought dock covers the transcript; the
                     wrapper hides it without unmounting so the portalled panel's
                     owner (ActivityTimeline) and its clock keep running. */}
@@ -2992,6 +3423,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
                   speakerFor={room.detail ? roomSpeakerFor : undefined}
                 />
                 </div>
+                </PromoteCodeProvider>
                 </LiveUIHostProvider>
                 </AgentThreadContext.Provider>
                 <AnswerSelectionBar
@@ -3312,9 +3744,63 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
         </div>
       )}
 
+      {/* Unified Split/Canvas Patch Session Workspace Pane (Phase 2) */}
+      {workspacePane.open && patchSession && !openArtifact && !openDocument && (
+        <WorkspaceRightPane
+          open={workspacePane.open}
+          title={patchSession.title}
+          subtitle={`v${patchSession.currentVersion} · ${Object.keys(patchSession.workingFiles).length} ${Object.keys(patchSession.workingFiles).length === 1 ? "file" : "files"}`}
+          mode={splitEngaged(layoutRef.current) ? "column" : "sheet"}
+          fullscreen={fullscreen}
+          onToggleFullscreen={() => setFullscreen((f) => !f)}
+          onClose={closeWorkspacePane}
+          pane={canvas}
+          ssrWidth={CANVAS_SSR_WIDTH}
+          activeTab={workspacePane.tab}
+          onTabChange={(tab) =>
+            dispatchWorkspacePane({ type: "select_tab", tab, conversationId: currentConversationId })
+          }
+          focusReason={workspacePane.focusReason ?? "code"}
+          patchSession={patchSession}
+          selectedFilePath={workspacePane.activeFilePath}
+          onSelectFilePath={(filePath) => dispatchWorkspacePane({ type: "select_file", filePath })}
+          onEditFile={handleEditPatchFile}
+          onAddFile={handleAddPatchFile}
+          onSavePatchVersion={handleSavePatchVersion}
+          onDiscardPatchWorking={handleDiscardPatchWorking}
+          onToggleHunk={handleTogglePatchHunk}
+          onRollbackPatch={handleRollbackPatch}
+          savingPatch={savingPatch}
+          rollingBackPatch={rollingBackPatch}
+          technicalState={foldActivityStreamEvents(lastMessage?.activity)}
+          previewNode={
+            patchSession.artifactId
+              ? (() => {
+                  const backed = openableArtifacts.find((a) => a.id === patchSession.artifactId);
+                  return backed ? (
+                    <CanvasPanel
+                      artifact={backed}
+                      onClose={closeWorkspacePane}
+                      onArtifactUpdated={(updated) => {
+                        handleArtifactUpdated(updated);
+                        setPatchSession(createPatchSessionFromArtifact(updated, currentConversationId));
+                      }}
+                      fullscreen={false}
+                      onToggleFullscreen={() => setFullscreen((f) => !f)}
+                      onQuote={handleQuote}
+                      shareable={!privateMode}
+                      embedded
+                    />
+                  ) : null;
+                })()
+              : null
+          }
+        />
+      )}
+
       {/* Agent side panel — uses the same split slot as CanvasPanel and DocumentViewer
           (open artifact or document takes precedence). */}
-      {agent && !privateMode && !openArtifact && !openDocument && agentPanelTab === "profile" && (
+      {agent && !privateMode && !openArtifact && !openDocument && !workspacePane.open && agentPanelTab === "profile" && (
         <div
           style={{ "--juno-canvas-width": `${canvas.width ?? CANVAS_SSR_WIDTH}px` } as React.CSSProperties}
           className={cn(

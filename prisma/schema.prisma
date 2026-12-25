@@ -186,6 +186,7 @@ model User {
   agentComputerHandoffs       AgentComputerHandoff[]
   agentComputerUsage          AgentComputerUsageInterval[]
   agentComputerAudits         AgentComputerAudit[]
+  agentSandboxSnapshots       AgentSandboxSnapshot[]
   computerShellOutputs        ComputerShellOutput[]
   agentDemonstrations         AgentDemonstration[]
   agentCredentials            AgentCredential[]
@@ -4923,8 +4924,9 @@ model Agent {
   ideas          AgentIdea[]
   notes          AgentNote[]
   events         AgentEvent[]
-  computer       AgentComputer?
-  setupChanges   AgentSetupChange[]
+  computer         AgentComputer?
+  sandboxSnapshots AgentSandboxSnapshot[]
+  setupChanges     AgentSetupChange[]
   demonstrations AgentDemonstration[]
   credentials    AgentCredential[]
 
@@ -5105,6 +5107,22 @@ model AgentComputer {
   /// The last time the sweep reached this computer through its provider. Metering of an
   /// awake computer stops here while its host is unreachable. Written by the sweep.
   lastContactAt     DateTime?
+  /// Pluggable sandbox runtime driver: docker | remote-host | firecracker | e2b | modal | local-hardened.
+  driver            String    @default("docker")
+  /// ephemeral | persistent_workspace.
+  isolationMode     String    @default("persistent_workspace")
+  /// Per-sandbox egress policy ({ mode, allowedDomains, allowedPorts, cutOff }).
+  egressPolicy      Json      @default("{}")
+  /// Hard instant network cutout switch enforced by policy & egress proxy.
+  egressCutOff      Boolean   @default(false)
+  /// Resource quota overrides ({ cpuCores, memoryMb, pidsLimit, diskQuotaMb, maxWallTimeSec, idleTtlSec, egressBytesPerHour }).
+  quotaConfig       Json      @default("{}")
+  /// Hard TTL deadline after which the reaper stops/destroys the sandbox automatically.
+  ttlExpiresAt      DateTime?
+  /// Set atomically when the kill-switch terminates this sandbox.
+  killedAt          DateTime?
+  /// Last observed resource telemetry snapshot ({ cpuPct, memoryMb, pids, diskMb, egressBytesUsed, ... }).
+  lastTelemetry     Json?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -5230,12 +5248,40 @@ model AgentComputerAudit {
   detail    Json     @default("{}")
   /// web | app | runner | sweep | chat | system
   actor     String
+  /// Monotonic per-agent sequence number for hash-chained immutability verification.
+  seq       Int?
+  /// SHA-256 hash of the previous audit entry in this agent's chain (or genesis hash).
+  prevHash  String?
+  /// SHA-256(prevHash | seq | userId | agentId | kind | actor | canonicalDetail | createdAt).
+  entryHash String?
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([agentId, createdAt])
+  @@index([agentId, seq])
   @@index([kind, createdAt])
+}
+
+/// Point-in-time snapshot of an Orbit agent's isolated sandbox workspace.
+/// Guarded by userId in src/lib/db.ts.
+model AgentSandboxSnapshot {
+  id          String    @id @default(cuid())
+  userId      String
+  agentId     String
+  label       String
+  driver      String    @default("docker")
+  snapshotRef String    @db.Text
+  sizeBytes   Int       @default(0)
+  fileCount   Int       @default(0)
+  sha256      String
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent       Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, agentId, createdAt])
+  @@index([expiresAt])
 }
 
 /// A one-time link that opens an agent's computer in a web view (the apps'

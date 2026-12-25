@@ -8,6 +8,7 @@ import { ProviderLogo } from "@/components/brand/provider-logo";
 import { JunoMark } from "@/components/brand/logo";
 import { choiceTriggerClass } from "@/components/settings/choice-menu";
 import { AUTO_MODEL_ID_SETTING, providerName, type PickerModel } from "@/components/settings/model-list";
+import { ModelRowStatusBadges } from "@/components/chat/model-compatibility-badges";
 import { PLANS, canUseModel, modelRequiredPlan } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import type { ClientQuota } from "@/types/chat";
@@ -270,7 +271,10 @@ export function ModelCombobox({
                     {PLANS[modelRequiredPlan(row.model)].name}
                   </span>
                 )}
-                {row.kind === "model" && !row.locked && model?.legacy && (
+                {row.kind === "model" && !row.locked && model && (
+                  <ModelRowStatusBadges model={model} />
+                )}
+                {row.kind === "model" && !row.locked && model?.legacy && model.status !== "deprecated" && (
                   <span className="shrink-0 text-caption text-muted-foreground">Older</span>
                 )}
                 {mode === "multi" ? (

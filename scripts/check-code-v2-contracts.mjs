@@ -570,21 +570,24 @@ function buildSchema() {
 const failures = [];
 const fail = (msg) => failures.push(msg);
 
+const normalizeEol = (text) => text.replace(/\r\n/g, "\n");
+
 // 1. Runner copy.
 const source = await readFile(SOURCE, "utf8");
+const sourceNormalized = normalizeEol(source);
 if (write) {
   await mkdir(dirname(RUNNER_COPY), { recursive: true });
   await writeFile(RUNNER_COPY, source);
 } else {
   const copy = await readFile(RUNNER_COPY, "utf8").catch(() => null);
-  if (copy !== source) fail(`${RUNNER_COPY} differs from ${SOURCE} (run with --write)`);
+  if (copy === null || normalizeEol(copy) !== sourceNormalized) fail(`${RUNNER_COPY} differs from ${SOURCE} (run with --write)`);
 }
 if (write) {
   await mkdir(dirname(ENV_SERVER_COPY), { recursive: true });
   await writeFile(ENV_SERVER_COPY, source);
 } else {
   const copy = await readFile(ENV_SERVER_COPY, "utf8").catch(() => null);
-  if (copy !== source) fail(`${ENV_SERVER_COPY} differs from ${SOURCE} (run with --write)`);
+  if (copy === null || normalizeEol(copy) !== sourceNormalized) fail(`${ENV_SERVER_COPY} differs from ${SOURCE} (run with --write)`);
 }
 
 // 1b. The shared SKILL.md layer.
@@ -593,16 +596,17 @@ if (skillFiles === null) fail(`${SKILL_FILES} is missing`);
 else if (write) await writeFile(SKILL_FILES_COPY, skillFiles);
 else {
   const copy = await readFile(SKILL_FILES_COPY, "utf8").catch(() => null);
-  if (copy !== skillFiles) fail(`${SKILL_FILES_COPY} differs from ${SKILL_FILES} (run with --write)`);
+  if (copy === null || normalizeEol(copy) !== normalizeEol(skillFiles)) fail(`${SKILL_FILES_COPY} differs from ${SKILL_FILES} (run with --write)`);
 }
 const skillParse = await readFile(SKILL_PARSE, "utf8").catch(() => null);
 if (skillParse === null) fail(`${SKILL_PARSE} is missing`);
 else {
+  const skillParseNormalized = normalizeEol(skillParse);
   for (const target of SKILL_PARSE_COPIES) {
     if (write) await writeFile(target, skillParse);
     else {
       const copy = await readFile(target, "utf8").catch(() => null);
-      if (copy !== skillParse) fail(`${target} differs from ${SKILL_PARSE} (run with --write)`);
+      if (copy === null || normalizeEol(copy) !== skillParseNormalized) fail(`${target} differs from ${SKILL_PARSE} (run with --write)`);
     }
   }
 }
@@ -615,7 +619,7 @@ if (write) {
   await writeFile(SCHEMA, schemaText);
 } else {
   const onDisk = await readFile(SCHEMA, "utf8").catch(() => null);
-  if (onDisk !== schemaText) fail(`${SCHEMA} is stale (run with --write)`);
+  if (onDisk === null || normalizeEol(onDisk) !== schemaText) fail(`${SCHEMA} is stale (run with --write)`);
 }
 
 // 3. Fixtures. Each file is {"$def": "<definition>", "cases": [...]}.
@@ -679,7 +683,8 @@ for (const [cursor, envelope, expected] of classifyCases) {
 }
 
 // 4. Swift mirror.
-const swift = await readFile(SWIFT, "utf8").catch(() => null);
+const swiftRaw = await readFile(SWIFT, "utf8").catch(() => null);
+const swift = swiftRaw === null ? null : normalizeEol(swiftRaw);
 if (swift === null) {
   fail(`${SWIFT} is missing`);
 } else {

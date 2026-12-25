@@ -6,7 +6,7 @@ const contractPath = resolve("contracts/openapi/juno-native-v1.yaml");
 const outputArg = process.argv.find((value) => value.startsWith("--output="));
 if (!outputArg) throw new Error("Pass --output=/absolute/path/to/JunoNativeContract.swift");
 const outputPath = resolve(outputArg.slice("--output=".length));
-const source = await readFile(contractPath, "utf8");
+const source = (await readFile(contractPath, "utf8")).replace(/\r\n/g, "\n");
 // The Work fragments are here for the reason the others are, and for one more.
 // Juno Work shipped 25 route files that the Swift clients already called while
 // this document described none of them, so the drift gate guarded only the half

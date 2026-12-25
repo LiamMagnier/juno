@@ -9,7 +9,8 @@ import { PRODUCTS } from "@/components/app/product-switch";
  * The shell's keyboard shortcuts — the ones that are not owned by a single
  * surface. Listed (and kept in step) in `ShortcutsSheet` (command-palette.tsx).
  *
- *   ⌘⇧S   toggle the sidebar
+ *   ⌘⇧S   toggle the sidebar (normal ⇄ compact)
+ *   ⌘⇧F   toggle Focus / Canvas Mode
  *   ⇧Esc  focus the composer
  *   ⌘⇧C   copy the last response      → `juno:copy-last-response` (chat-view)
  *   ⌘⇧;   copy the last code block    (read from the transcript DOM)
@@ -22,7 +23,13 @@ import { PRODUCTS } from "@/components/app/product-switch";
  * none of it types a character — except ⇧Esc, which is what a person presses
  * to get BACK to the composer from wherever focus wandered.
  */
-export function useGlobalShortcuts({ onToggleSidebar }: { onToggleSidebar: () => void }) {
+export function useGlobalShortcuts({
+  onToggleSidebar,
+  onToggleFocus,
+}: {
+  onToggleSidebar: () => void;
+  onToggleFocus?: () => void;
+}) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
@@ -40,6 +47,10 @@ export function useGlobalShortcuts({ onToggleSidebar }: { onToggleSidebar: () =>
       if (key === "s") {
         e.preventDefault();
         onToggleSidebar();
+      } else if (key === "f") {
+        e.preventDefault();
+        if (onToggleFocus) onToggleFocus();
+        else window.dispatchEvent(new CustomEvent("juno:toggle-focus"));
       } else if (key === "c") {
         e.preventDefault();
         window.dispatchEvent(new CustomEvent("juno:copy-last-response"));
@@ -84,5 +95,5 @@ export function useGlobalShortcuts({ onToggleSidebar }: { onToggleSidebar: () =>
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onToggleSidebar]);
+  }, [onToggleSidebar, onToggleFocus]);
 }

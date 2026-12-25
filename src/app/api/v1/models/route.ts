@@ -6,6 +6,7 @@ import { sortModelsForDisplay } from "@/lib/model-metrics";
 import { getCurrentUser } from "@/lib/session";
 import { getUserPlan } from "@/lib/usage";
 import { loadModelCapabilityMap, nativeModelCapabilityVerdicts } from "@/lib/model-capability";
+import { getRegistrySnapshot, summarizeRegistrySnapshot } from "@/lib/model-registry/service";
 
 export const runtime = "nodejs";
 
@@ -24,9 +25,39 @@ export async function GET() {
   // Account faults only (`providerAccountUsable`): the apps load this once per
   // start, and a short hold for server errors would strand a lab until the next.
   const catalog = nativeModelCatalog(models, plan, nativeModelCapabilityVerdicts(models, capabilityProbes), { alevrSearch: chatSearchAvailable(), providerHealthy: providerAccountUsable });
-  return apiV1Json({ ...catalog, generatedAt: new Date().toISOString() }, {
-    // The digest now varies with the account's plan; the cache was already
-    // private, which is what keeps that per-account ETag correct.
-    headers: { ETag: `"${catalog.contractDigest}"`, "Cache-Control": "private, max-age=300" },
+
+  // Strictly additive, Swift-Codable-safe enrichment: manifestVersion and
+  // contractDigest stay bit-identical to /api/v1/bootstrap so native clients
+  // never enter a manifest refetch loop.
+  const snapshot = await getRegistrySnapshot({
+    probes: capabilityProbes,
+    isProviderHealthy: providerAccountUsable,
   });
+  const byId = new Map(snapshot.entries.map((entry) => [entry.id, entry]));
+  const enrichedModels = catalog.models.map((item) => {
+    const entry = byId.get(item.id);
+    if (!entry) return item;
+    return {
+      ...item,
+      maxOutputTokens: entry.capabilities.maxOutputTokens,
+      structuredOutput: entry.capabilities.tools.structuredOutput,
+      latencyTier: entry.capabilities.latency.tier,
+      registryOrigin: entry.origin,
+      newlySynced: entry.provenance.newlySynced,
+    };
+  });
+
+  return apiV1Json(
+    {
+      ...catalog,
+      models: enrichedModels,
+      registry: summarizeRegistrySnapshot(snapshot),
+      generatedAt: new Date().toISOString(),
+    },
+    {
+      // The digest now varies with the account's plan; the cache was already
+      // private, which is what keeps that per-account ETag correct.
+      headers: { ETag: `"${catalog.contractDigest}"`, "Cache-Control": "private, max-age=300" },
+    },
+  );
 }

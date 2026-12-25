@@ -33,6 +33,8 @@ import { usePresence } from "@/lib/use-presence";
 import { prefersReducedMotion } from "@/lib/motion-preference";
 import type { ByokClient } from "@/lib/code-v2/byok-client";
 import type { ProviderInstance, TurnItem } from "@/lib/code-v2/contracts";
+import { dispatchFocusMode } from "@/lib/workspace/workspace-pane-state";
+import type { OrbitPaneAdapter } from "@/lib/workspace/stream-events";
 import { toast as notify } from "sonner";
 import { InlineTitleInput } from "./session-actions";
 import { ConnectionsHint, NewAgentsBadge, newAgentIds } from "./workspace-notices";
@@ -96,6 +98,8 @@ export interface CodeWorkspaceProps {
   resolveScreenshot?: (ref: string) => string | null;
   /** Fetch the whole visible transcript when the session is paged. */
   loadExportItems?: () => Promise<readonly TurnItem[] | null>;
+  /** Optional Phase 5 Orbit isolated sandbox adapter for the Terminal/Preview tabs. */
+  orbit?: OrbitPaneAdapter | null;
   voiceId?: string | null;
   className?: string;
 }
@@ -255,7 +259,7 @@ function Shortcuts({ onClose, exit }: { onClose: () => void; exit: ExitProps }) 
   );
 }
 
-export function CodeWorkspace({ model, ui = {}, sidebar = true, byok, onProbe, onRefreshSubscriptions, onSetup, onManaged, firstRun, loading, resolveScreenshot, loadExportItems, voiceId, className }: CodeWorkspaceProps) {
+export function CodeWorkspace({ model, ui = {}, sidebar = true, byok, onProbe, onRefreshSubscriptions, onSetup, onManaged, firstRun, loading, resolveScreenshot, loadExportItems, orbit, voiceId, className }: CodeWorkspaceProps) {
   const mac = useIsMac();
   const [dock, dispatch] = React.useReducer(dockReducer, undefined, () => {
     const s = initialDockState(readStored(WIDTH_KEY, Number) ?? undefined);
@@ -306,6 +310,26 @@ export function CodeWorkspace({ model, ui = {}, sidebar = true, byok, onProbe, o
   const crumbRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => writeStored(WIDTH_KEY, String(dock.width)), [dock.width]);
+  // Phase 1 Focus/Canvas integration: smoothly collapse sidebar while the Code dock is open.
+  const codeFocusRef = React.useRef(false);
+  React.useEffect(() => {
+    if (dock.open && !codeFocusRef.current) {
+      codeFocusRef.current = true;
+      dispatchFocusMode(true, "code");
+    } else if (!dock.open && codeFocusRef.current) {
+      codeFocusRef.current = false;
+      dispatchFocusMode(false, "code");
+    }
+  }, [dock.open]);
+  React.useEffect(
+    () => () => {
+      if (codeFocusRef.current) {
+        codeFocusRef.current = false;
+        dispatchFocusMode(false, "code");
+      }
+    },
+    []
+  );
   React.useEffect(() => {
     // Only a choice is remembered: a default written back would hide a later change to the account's.
     if (detailChosen.current) writeStored(DETAIL_KEY, detail);
@@ -878,6 +902,7 @@ export function CodeWorkspace({ model, ui = {}, sidebar = true, byok, onProbe, o
                   setPopover("team");
                 }}
                 resolveScreenshot={resolveScreenshot}
+                orbit={orbit}
                 composer={dock.expanded && !empty ? composerNode : undefined}
               />
             </>

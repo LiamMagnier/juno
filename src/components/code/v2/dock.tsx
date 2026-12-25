@@ -24,6 +24,8 @@ import { ComposerPopover, Glyph, LiveMark, MenuList, ModelMark, useIsMac } from 
 import { agentStep, isCandidate, teamHead, LogRow, lineFor } from "./thread";
 import type { WorkspaceModel } from "./types";
 import { XtermView } from "./xterm-view";
+import { WorkspaceTerminalPane } from "@/components/workspace/workspace-terminal-pane";
+import type { OrbitPaneAdapter } from "@/lib/workspace/stream-events";
 import { AgentsTreePane } from "./agents-tree";
 import { selectAgentRun } from "@/lib/code-v2/agent-tree";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -333,7 +335,7 @@ function ChangesPane({ model, focus, wide, active }: { model: WorkspaceModel; fo
 
 // ── Terminal ────────────────────────────────────────────────────────────────
 
-function TerminalPane({ model, focus }: { model: WorkspaceModel; focus: DockFocus }) {
+function TerminalPane({ model, focus, orbit }: { model: WorkspaceModel; focus: DockFocus; orbit?: OrbitPaneAdapter | null }) {
   const commands = model.items.filter((i): i is Extract<TurnItem, { kind: "command_execution" }> => i.kind === "command_execution");
   const sessions = React.useMemo(() => {
     const own = model.terminals ?? [];
@@ -351,6 +353,21 @@ function TerminalPane({ model, focus }: { model: WorkspaceModel; focus: DockFocu
   React.useEffect(() => {
     if (focus.target) setActive(focus.target);
   }, [focus.target]);
+  if (orbit) {
+    return (
+      <WorkspaceTerminalPane
+        terminals={sessions}
+        activeTerminalId={active}
+        onSelectTerminal={setActive}
+        onTerminalInput={model.actions.terminalInput}
+        onTerminalResize={model.actions.terminalResize}
+        onOpenTerminal={model.actions.openTerminal ? () => model.actions.openTerminal?.() : undefined}
+        onCloseTerminal={model.actions.closeTerminal}
+        orbit={orbit}
+        offlineMessage={model.offline ? `Offline. Terminals come back when ${model.device?.name ?? "your Mac"} is back.` : null}
+      />
+    );
+  }
   const current = sessions.find((s) => s.id === active) ?? sessions[sessions.length - 1];
   if (model.offline) return <div className="cv2-dock-empty">Offline. Terminals come back when {model.device?.name ?? "your Mac"} is back.</div>;
   return (
@@ -795,6 +812,7 @@ export function Dock({
   onMention,
   onConfigureOrchestrator,
   resolveScreenshot,
+  orbit,
   composer,
   exit,
 }: {
@@ -807,6 +825,8 @@ export function Dock({
   onMention?: (path: string) => void;
   onConfigureOrchestrator?: () => void;
   resolveScreenshot?: (ref: string) => string | null;
+  /** Optional Phase 5 Orbit isolated sandbox adapter. */
+  orbit?: OrbitPaneAdapter | null;
   /** The composer, re-parented into the panel while expanded. */
   composer?: React.ReactNode;
   /** The panel is leaving (usePresence in workspace.tsx): it plays its exit, then unmounts. */
@@ -898,7 +918,7 @@ export function Dock({
       </div>
       <div key={tab} className="cv2-dock-pane" role="tabpanel" aria-label={DOCK_TAB_LABELS[tab]} style={{ borderTop: "1px solid hsl(var(--border))" }}>
         {tab === "changes" && <ChangesPane model={model} focus={focus} wide={(width ?? 700) >= 640 || dock.expanded} active />}
-        {tab === "terminal" && <TerminalPane model={model} focus={focus} />}
+        {tab === "terminal" && <TerminalPane model={model} focus={focus} orbit={orbit} />}
         {tab === "files" && <FilesPane model={model} focus={focus} onMention={onMention} />}
         {tab === "preview" && <PreviewPane model={model} />}
         {tab === "agents" && <AgentsPane

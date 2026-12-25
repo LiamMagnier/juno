@@ -173,10 +173,11 @@ export function uiPref<K extends keyof UiPrefs>(key: K): UiPrefs[K] {
   return readUiPrefs()[key];
 }
 
-/** Runs before first paint (layout.tsx): mirrors the stored prefs onto <html>. */
+/** Runs before first paint (layout.tsx): mirrors the stored prefs and desktop
+ *  sidebar mode/width onto <html> so initial paint has zero CLS. */
 export const UI_PREFS_BOOT_SCRIPT = `try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(KEY)})||"null")||{},r=document.documentElement,m=${JSON.stringify(
   Object.fromEntries(Object.entries(HTML_ATTRS).map(([attr, key]) => [attr, [key, UI_PREF_DEFAULTS[key]]]))
-)};for(var a in m){var v=p[m[a][0]];if(v!==undefined&&v!==m[a][1])r.setAttribute(a,String(v))}}catch(e){}`;
+)};for(var a in m){var v=p[m[a][0]];if(v!==undefined&&v!==m[a][1])r.setAttribute(a,String(v))}var sm=localStorage.getItem("juno:sidebar-mode");if(sm==="compact"||(!sm&&localStorage.getItem("juno:sidebar-collapsed")==="1")){r.setAttribute("data-sidebar-mode","compact")}var sw=Number(localStorage.getItem("juno:sidebar:width"));if(isFinite(sw)&&sw>=224&&sw<=336&&sw!==256&&sw!==288&&sw!==304){var cw=Math.round(sw);r.setAttribute("data-sidebar-w",String(cw));r.style.setProperty("--juno-sidebar-boot-w",cw+"px")}}catch(e){}`;
 
 /** A short chime for "your reply is ready", synthesised so no asset ships. */
 export function playReplyChime() {

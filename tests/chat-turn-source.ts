@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /*
  * The chat turn's source, for structural tests.
@@ -12,7 +13,7 @@ import { join } from "node:path";
  * order. A test that needs one stage reads that module with `turnModule`.
  */
 
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const CHAT_ROUTE_PATH = "src/app/api/chat/route.ts";
 export const CHAT_TURN_DIR = "src/lib/chat/turn";
 
@@ -28,11 +29,11 @@ export function chatTurnFiles(): string[] {
 /** The route and every stage module, concatenated. */
 export function chatTurnSource(): string {
   return chatTurnFiles()
-    .map((path) => readFileSync(join(ROOT, path), "utf8"))
+    .map((path) => readFileSync(join(ROOT, path), "utf8").replace(/\r\n/g, "\n"))
     .join("\n");
 }
 
 /** One stage module's source, e.g. `turnModule("private-turn")`. */
 export function turnModule(name: string): string {
-  return readFileSync(join(ROOT, CHAT_TURN_DIR, `${name}.ts`), "utf8");
+  return readFileSync(join(ROOT, CHAT_TURN_DIR, `${name}.ts`), "utf8").replace(/\r\n/g, "\n");
 }

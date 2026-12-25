@@ -4,7 +4,9 @@ import * as React from "react";
 import nextDynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronRight, CornerDownRight, GitBranch, GitFork, Link2, Loader2, ListMinus, ListPlus, Square, TextQuote, Volume2 } from "@/components/ui/icons";
+import { ChevronDown, ChevronLeft, ChevronRight, CornerDownRight, GitBranch, GitFork, Link2, Loader2, ListMinus, ListPlus, PanelRightOpen, Square, TextQuote, Volume2 } from "@/components/ui/icons";
+import { StreamingTechnicalTray } from "@/components/workspace/plan-stream-card";
+import { foldActivityStreamEvents } from "@/lib/workspace/stream-events";
 import { ExportChatMenuSection } from "@/components/chat/conversation-export-menu";
 import { ActionIcons, AppIcons, SettingsIcons, StatusIcons } from "@/lib/app-icons";
 import { extractSkillMarkdown, PENDING_SKILL_MARKDOWN_KEY } from "@/components/skills/skill-library-model";
@@ -1525,6 +1527,27 @@ export const MessageItem = React.memo(function MessageItem({
           </div>
         )}
 
+        {/* Structured plan, diff summary, and verification/test output cards (Phase 2/3) */}
+        {(() => {
+          const technical = foldActivityStreamEvents(view.activity);
+          if (!technical.hasTechnicalContent) return null;
+          return (
+            <StreamingTechnicalTray
+              state={technical}
+              onOpenDiff={(path) =>
+                window.dispatchEvent(
+                  new CustomEvent("juno:open-workspace-pane", { detail: { tab: "diff", path } })
+                )
+              }
+              onOpenTerminal={() =>
+                window.dispatchEvent(
+                  new CustomEvent("juno:open-workspace-pane", { detail: { tab: "terminal" } })
+                )
+              }
+            />
+          );
+        })()}
+
         {/* Routines the model drafted (`propose_routine`), under the reply that
             says so: Schedule, Edit, Not now (routine-proposal-card.tsx). */}
         {view.activity?.some((evt) => Boolean(evt.routineProposal)) ? (
@@ -1683,6 +1706,22 @@ export const MessageItem = React.memo(function MessageItem({
                     {canExport && <ExportChatMenuSection />}
                     {(hasTextContent || canCopyLink) && (canBranchSaved || canForkPrivate || canShare || canExport) && (
                       <DropdownMenuSeparator />
+                    )}
+                    {hasTextContent && (
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          window.dispatchEvent(
+                            new CustomEvent("juno:promote-message", {
+                              detail: {
+                                messageId: message.id,
+                                content: view.content,
+                              },
+                            })
+                          );
+                        }}
+                      >
+                        <PanelRightOpen className="size-4" /> Open in patch session
+                      </DropdownMenuItem>
                     )}
                     {hasTextContent && (
                       <DropdownMenuItem

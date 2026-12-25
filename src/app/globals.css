@@ -1034,6 +1034,93 @@
     background-color: hsl(var(--primary) / 0.4);
   }
 
+  /*
+   * Phase 1 Web Surface, Elevation, Hairline, Micro-Noise & Ambient Glow Scale
+   * --------------------------------------------------------------------------
+   * Scoped to `html` / `html.dark` so web-only elevation/texture tokens resolve
+   * globally with full Tailwind alpha support and automatic `data-contrast`
+   * twinning (postcss/motion-preference.cjs) without expanding the native
+   * `JunoGeneratedColors` ledger (`scripts/generate-design-tokens.ts`).
+   */
+  html {
+    /* 5-rung tonal surface elevation scale (light): recessed chrome -> page ->
+       elevated card/composer/pane -> nested interactive well -> floating overlay. */
+    --surface-0: 216 14% 95.5%;
+    --surface-1: var(--background);
+    --surface-2: 0 0% 100%;
+    --surface-3: 218 14% 96.4%;
+    --surface-4: var(--popover);
+
+    /* Low-opacity hairline border ladder & top specular sheen. */
+    --border-hairline: 220 9% 11% / 0.065;
+    --border-subtle: 220 9% 11% / 0.105;
+    --border-strong: 220 9% 11% / 0.19;
+    --border-sheen: 0 0% 100% / 0.72;
+
+    /* Layered depth shadows (always dark shadow ink, never inverted halo). */
+    --elev-1: 0 1px 2px hsl(var(--shadow-ink) / 0.045), inset 0 1px 0 hsl(var(--border-sheen));
+    --elev-2: 0 1px 2px hsl(var(--shadow-ink) / 0.05), 0 8px 24px -10px hsl(var(--shadow-ink) / 0.095), inset 0 1px 0 hsl(var(--border-sheen));
+    --elev-3: var(--shadow-float);
+
+    /* Ultra-subtle tactile micro-noise for macro chrome frames only (never text). */
+    --noise-opacity: 0.014;
+    --surface-noise-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+
+    /* Controlled directional ambient glow (top-center architectural wash). */
+    --ambient-glow-color: var(--presence);
+    --ambient-glow-warm: var(--galaxy-core);
+    --ambient-glow-opacity: 0.05;
+    --ambient-glow-active-opacity: 0.085;
+  }
+
+  html.dark {
+    --surface-0: 222 7% 7.2%;
+    --surface-1: var(--background);
+    --surface-2: 224 6% 13.5%;
+    --surface-3: 224 5.5% 16.5%;
+    --surface-4: var(--popover);
+
+    --border-hairline: 220 12% 94% / 0.075;
+    --border-subtle: 220 12% 94% / 0.12;
+    --border-strong: 220 12% 94% / 0.21;
+    --border-sheen: 220 20% 96% / 0.07;
+
+    --elev-1: 0 1px 2px hsl(0 0% 0% / 0.28), inset 0 1px 0 hsl(var(--border-sheen));
+    --elev-2: 0 1px 2px hsl(0 0% 0% / 0.34), 0 12px 28px -12px hsl(0 0% 0% / 0.56), inset 0 1px 0 hsl(var(--border-sheen));
+    --elev-3: inset 0 1px 0 hsl(var(--border-sheen)), var(--shadow-float);
+
+    --noise-opacity: 0.022;
+    --ambient-glow-opacity: 0.09;
+    --ambient-glow-active-opacity: 0.14;
+  }
+
+  @media (prefers-contrast: more) {
+    html {
+      --border-hairline: var(--border);
+      --border-subtle: var(--border);
+      --border-strong: var(--foreground) / 0.55;
+      --noise-opacity: 0;
+      --ambient-glow-opacity: 0;
+      --ambient-glow-active-opacity: 0;
+    }
+    html.dark {
+      --border-hairline: var(--border);
+      --border-subtle: var(--border);
+      --border-strong: var(--foreground) / 0.65;
+      --noise-opacity: 0;
+      --ambient-glow-opacity: 0;
+      --ambient-glow-active-opacity: 0;
+    }
+  }
+
+  @media (forced-colors: active), print {
+    html {
+      --noise-opacity: 0;
+      --ambient-glow-opacity: 0;
+      --ambient-glow-active-opacity: 0;
+    }
+  }
+
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -1042,6 +1129,7 @@
        UI size (controls, menus, tables, metadata) and the transcript prose
        get the grotesque. */
     font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     font-optical-sizing: auto;
     /* Both families now carry a real weight axis, so never let a client fake one. */
     font-synthesis: none;
@@ -1503,23 +1591,23 @@
      raised KEY (segmented thumbs, active tabs, avatars) is `.surface-key`. */
   .surface-raised,
   .surface-raised-lg {
-    background-color: hsl(var(--muted));
+    background-color: hsl(var(--surface-2));
     color: hsl(var(--card-foreground));
-    border: 1px solid hsl(var(--foreground) / .06);
-    box-shadow: none;
+    border: 1px solid hsl(var(--border-hairline));
+    box-shadow: var(--elev-1);
   }
   .dark .surface-raised,
   .dark .surface-raised-lg {
-    border-color: hsl(0 0% 100% / .06);
+    border-color: hsl(var(--border-hairline));
   }
   .surface-raised-lg {
-    box-shadow: var(--shadow-raised-lg);
+    box-shadow: var(--elev-2);
   }
   .surface-key {
-    background-color: hsl(var(--card));
+    background-color: hsl(var(--surface-2));
     color: hsl(var(--card-foreground));
-    border: 1px solid hsl(var(--border) / .8);
-    box-shadow: var(--shadow-raised);
+    border: 1px solid hsl(var(--border-subtle));
+    box-shadow: var(--elev-1);
   }
   /* Interactive cards lift: any link or button drawn as a raised card rises
      one pixel and takes the larger throw under the pointer, so every grid in
@@ -1545,8 +1633,8 @@
     button.surface-raised:hover { transform: none; }
   }
   .surface-inset {
-    background-color: hsl(var(--background));
-    border: 1px solid hsl(var(--border) / .8);
+    background-color: hsl(var(--surface-3));
+    border: 1px solid hsl(var(--border-hairline));
     box-shadow: none;
   }
   /* Opaque (spec D15): no backdrop-filter in product chrome. The blur cost a
@@ -3434,8 +3522,9 @@
      the conversation title in the header band. */
   .prose-juno h3, .prose-juno h4, .prose-juno h5, .prose-juno h6 {
     font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: -0.01em;
+    line-height: 1.28;
+    letter-spacing: -0.016em;
+    font-optical-sizing: auto;
     text-wrap: balance;
   }
   .prose-juno.prose-juno > :is(h3, h4, h5, h6):not(:first-child) { margin-top: 1.6em; }
@@ -3502,22 +3591,29 @@
      line of every fenced block would be served the inline-code chip: a muted
      fill, 0.4em of padding and a rounded corner, 40 times down a listing. */
   .prose-juno code:not(pre code):not(.aicss-cb code) {
-    background: hsl(var(--muted));
-    padding: 0.15em 0.4em;
+    background: hsl(var(--surface-3));
+    border: 1px solid hsl(var(--border-hairline));
+    padding: 0.12em 0.38em;
     /* `xs` (6px), the rung for chips and tiny badges, which is what an inline
        code span is. It was 0.35rem — 5.6px, on no rung, and visually
        indistinguishable from the rung it was missing. */
     border-radius: 6px;
     font-size: 0.875em;
     font-family: var(--font-mono);
+    font-feature-settings: "calt" 1, "liga" 0;
   }
   /* Code-block chrome (border/radius/header/gutter) is owned by AicssCodeBlock;
      a bare <pre> (raw HTML in a message) only handles scroll + sizing here. */
   .prose-juno pre {
     overflow-x: auto;
     font-size: 0.85em;
+    line-height: 1.55;
   }
-  .prose-juno pre code { font-family: var(--font-mono); background: transparent; }
+  .prose-juno pre code {
+    font-family: var(--font-mono);
+    font-feature-settings: "calt" 1, "liga" 0;
+    background: transparent;
+  }
   .prose-juno table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
   /* Horizontal rules only — the Claude / ChatGPT table. A full grid (every
      cell boxed on all four sides) was the one thing in the reading column
@@ -4277,9 +4373,128 @@
    * or a modal body, where there is no scroll region to hang it on.
    */
   .app-main-canvas {
-    background-color: hsl(var(--background));
+    background-color: hsl(var(--surface-1));
     container-type: inline-size;
     container-name: page;
+  }
+  /* Pre-paint zero-CLS desktop sidebar width hint written by UI_PREFS_BOOT_SCRIPT. */
+  @media (min-width: 1024px) {
+    html[data-sidebar-mode="compact"] .app-sidebar-frame:not([data-sidebar-live]) {
+      width: 52px !important;
+    }
+    html[data-sidebar-w] .app-sidebar-frame:not([data-sidebar-live]):not([data-mode="compact"]):not([data-mode="focus"]) {
+      width: var(--juno-sidebar-boot-w, 272px) !important;
+    }
+  }
+  /* Tactile ultra-subtle micro-noise overlay for macro chrome surfaces only.
+     Rendered behind content (z-index: 0) with pointer-events: none and
+     contain: strict so text anti-aliasing and CLS remain untouched. */
+  .surface-textured {
+    position: relative;
+    isolation: isolate;
+  }
+  .surface-textured::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    contain: strict;
+    background-image: var(--surface-noise-image);
+    background-repeat: repeat;
+    background-size: 160px 160px;
+    opacity: var(--noise-opacity);
+    mix-blend-mode: overlay;
+  }
+  /* Controlled directional ambient glow inside the main workspace canvas.
+     Opacity-only Tier A transition, GPU-composited, contain: paint, 0 CLS. */
+  .canvas-ambient-glow {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    contain: paint;
+    border-radius: inherit;
+    opacity: 1;
+    transition: opacity var(--dur-slow) var(--ease-out-soft);
+    background:
+      radial-gradient(
+        62% 38% at 50% -6%,
+        hsl(var(--ambient-glow-color) / var(--ambient-glow-opacity)),
+        transparent 72%
+      ),
+      radial-gradient(
+        42% 28% at 86% 6%,
+        hsl(var(--ambient-glow-warm) / calc(var(--ambient-glow-opacity) * 0.55)),
+        transparent 74%
+      );
+  }
+  .canvas-ambient-glow[data-glow-state="streaming"],
+  .canvas-ambient-glow[data-glow-state="active"],
+  .canvas-ambient-glow[data-glow-state="agent"] {
+    background:
+      radial-gradient(
+        68% 42% at 50% -6%,
+        hsl(var(--ambient-glow-color) / var(--ambient-glow-active-opacity)),
+        transparent 74%
+      ),
+      radial-gradient(
+        44% 30% at 84% 8%,
+        hsl(var(--ambient-glow-warm) / calc(var(--ambient-glow-opacity) * 0.7)),
+        transparent 76%
+      );
+  }
+  .canvas-ambient-glow[data-glow-state="error"] {
+    background:
+      radial-gradient(
+        60% 34% at 50% -8%,
+        hsl(var(--destructive) / var(--ambient-glow-opacity)),
+        transparent 72%
+      );
+  }
+
+  /* Shared cross-phase workspace & Orbit surface utilities. */
+  .workspace-pane {
+    background-color: hsl(var(--surface-2));
+    border-color: hsl(var(--border-hairline));
+    contain: layout style;
+  }
+  .workspace-pane-header {
+    height: var(--header-h);
+    min-height: var(--header-h);
+    background-color: hsl(var(--surface-3));
+    border-bottom: 1px solid hsl(var(--border-hairline));
+  }
+  .workspace-code-surface {
+    background-color: hsl(var(--surface-1));
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+    font-feature-settings: "calt" 1, "liga" 0;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.55;
+    contain: content;
+  }
+  .sandbox-telemetry-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 1.5rem;
+    padding-inline: 0.5rem;
+    border-radius: 9999px;
+    background-color: hsl(var(--surface-3));
+    border: 1px solid hsl(var(--border-hairline));
+    font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.75rem;
+    line-height: 1;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--muted-foreground));
+  }
+  .focus-mode-reveal {
+    background-color: hsl(var(--surface-2));
+    border: 1px solid hsl(var(--border-subtle));
+    box-shadow: var(--elev-2);
+    color: hsl(var(--foreground));
   }
   /* The sidebar is a flat panel (FLAT_UI.md §2.1): its fill sits a step below
      the page and its inner edge is the seam hairline in --sidebar-border, and
@@ -4287,10 +4502,10 @@
      top edges was the last neumorphic recess in the shell — every other
      in-flow surface had already been retuned to fill + hairline. */
   .app-sidebar-frame {
-    background-color: hsl(var(--sidebar));
+    background-color: hsl(var(--surface-0));
     box-shadow: none;
     /* ScrollFade's edge bands fade from this ground, not the page's. */
-    --scroll-fade-ground: var(--sidebar);
+    --scroll-fade-ground: var(--surface-0);
   }
   /* At md–lg the expanded panel floats over the content (app-shell.tsx):
      it takes the floating rung's throw so it reads as lifted, not as a wider

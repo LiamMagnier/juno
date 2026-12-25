@@ -6,8 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import type { AppBootstrap, AppUser, ClientFolder, ClientSettings, ClientSpend } from "@/types/app";
 import type { ClientConversation, ClientQuota, ReasoningEffort as ComposerReasoningEffort } from "@/types/chat";
-import { FREE_DEFAULT_EFFORT, MODEL_LIST, type ModelInfo } from "@/lib/models";
+import { FREE_DEFAULT_EFFORT, MODEL_LIST } from "@/lib/models";
 import { withSupersededMarked } from "@/lib/model-metrics";
+import type { EnrichedModelInfo, RegistrySummaryMeta } from "@/lib/model-registry/schema";
 
 function hexToHsl(hex: string): { h: number; s: number; l: number } {
   hex = hex.replace(/^#/, "");
@@ -118,7 +119,8 @@ interface AppContextValue {
   spend: ClientSpend;
   conversations: ClientConversation[];
   folders: ClientFolder[];
-  models: ModelInfo[];
+  models: EnrichedModelInfo[];
+  registry: RegistrySummaryMeta | null;
   setQuota: (q: ClientQuota) => void;
   setSettings: (patch: Partial<ClientSettings>) => void;
   upsertConversation: (c: ClientConversation) => void;
@@ -167,10 +169,11 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
   // Live list of models from each configured provider's API. The lazy initial
   // value uses the authoritative bootstrap provider set, so SSR/hydration never
   // exposes models whose API key is absent.
-  const [models, setModels] = React.useState<ModelInfo[]>(() => {
+  const [models, setModels] = React.useState<EnrichedModelInfo[]>(() => {
     const configured = new Set(bootstrap.features.providers);
     return INITIAL_MODELS.filter((model) => configured.has(model.provider));
   });
+  const [registry, setRegistry] = React.useState<RegistrySummaryMeta | null>(null);
   const { resolvedTheme } = useTheme();
 
   // A server-component refresh delivers a new bootstrap object. Mirror that
@@ -283,7 +286,12 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
         // An empty array is authoritative too (no provider configured). Keeping
         // the bundled fallback in that case was the selector half of the bug.
         if (!cancelled && Array.isArray(d?.models)) {
-          React.startTransition(() => setModels(d.models));
+          React.startTransition(() => {
+            setModels(d.models);
+            if (d.registry && typeof d.registry === "object") {
+              setRegistry(d.registry as RegistrySummaryMeta);
+            }
+          });
         }
       })
       .catch(() => {});
@@ -342,6 +350,7 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
       conversations,
       folders,
       models,
+      registry,
       setQuota,
       setSettings,
       upsertConversation,
@@ -366,6 +375,7 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
       conversations,
       folders,
       models,
+      registry,
       quota,
       removeConversation,
       settings,

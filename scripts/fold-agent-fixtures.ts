@@ -33,6 +33,7 @@ export function agentTranscriptFixtures(root = process.cwd()): string[] {
 /** Each non-empty line of a fixture, parsed as JSON. */
 export function fixtureLines(name: string, root = process.cwd()): unknown[] {
   return readFileSync(join(root, AGENT_FIXTURE_DIR, `${name}.jsonl`), "utf8")
+    .replace(/\r\n/g, "\n")
     .split("\n")
     .filter((line) => line.trim().length > 0)
     .map((line) => JSON.parse(line) as unknown);
@@ -58,7 +59,7 @@ if (process.argv[1] && resolve(process.argv[1]).endsWith("fold-agent-fixtures.ts
     if (check) {
       let current = "";
       try {
-        current = readFileSync(path, "utf8");
+        current = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
       } catch {
         current = "";
       }

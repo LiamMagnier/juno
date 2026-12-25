@@ -10,6 +10,7 @@ import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Monitor, X } from "@/components/ui/icons";
+import { SandboxAuditDrawer } from "@/components/agents/sandbox-audit-drawer";
 import { AgentPresence } from "@/components/agents/agent-presence";
 import { AgentFaceStudio } from "@/components/agents/agent-face-studio";
 import { formatLocalWhen, localStateSentence } from "@/components/agents/agent-bits";
@@ -141,6 +142,7 @@ export function AgentProfile({
 }) {
   const { agent } = detail;
   const [confirm, setConfirm] = React.useState<null | "retire" | "computer-off" | "computer-on">(null);
+  const [auditOpen, setAuditOpen] = React.useState(false);
   const [studio, setStudio] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   // Active goals, and paused ones that stopped to ask (a run bound, a budget):
@@ -409,6 +411,17 @@ export function AgentProfile({
                         size="sm"
                         variant="ghost"
                         className="text-muted-foreground"
+                        onClick={() => setAuditOpen(true)}
+                      >
+                        Audit
+                      </Button>
+                    ) : null}
+                    {hasComputer ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-muted-foreground"
                         onClick={() => setConfirm("computer-off")}
                       >
                         Delete computer
@@ -598,6 +611,7 @@ export function AgentProfile({
       </footer>
 
       <AgentFaceStudio agent={agent} open={studio} onOpenChange={setStudio} onSaved={() => onChanged()} />
+      <SandboxAuditDrawer agentId={agent.id} agentName={agent.name} open={auditOpen} onOpenChange={setAuditOpen} />
 
       <ConfirmDialog
         open={confirm !== null}

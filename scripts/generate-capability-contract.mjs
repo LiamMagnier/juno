@@ -21,7 +21,7 @@ if (!outputArg) {
 }
 const outputPath = resolve(outputArg.slice("--output=".length));
 
-const source = await readFile(manifestPath, "utf8");
+const source = (await readFile(manifestPath, "utf8")).replace(/\r\n/g, "\n");
 const manifest = JSON.parse(source);
 
 if (typeof manifest.version !== "number") {

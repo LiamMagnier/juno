@@ -26,6 +26,7 @@ import { useTts } from "@/hooks/use-tts";
 import { speechForReply } from "@/lib/chat/tool-run-speech";
 import { toast } from "sonner";
 import { Markdown } from "@/components/chat/markdown";
+import { StreamingMarkdown } from "@/components/chat/stream-text";
 import type {
   ComputerActionItem,
   PlanItem,
@@ -421,7 +422,7 @@ function Steps({ turn, items, detail, props, now }: { turn: Turn; items: TurnIte
       if (item.agentId) continue; // a subagent's words live in the Agents panel
       out.push(
         <div key={item.id} className="cv2-prose" style={{ padding: "6px 0" }}>
-          <Markdown content={item.text} streaming={item.streaming} />
+          <StreamingMarkdown content={item.text} streaming={item.streaming} />
         </div>,
       );
       continue;
@@ -678,7 +679,7 @@ function TurnView({
       )}
       {turn.answer && (
         <div className="cv2-prose">
-          <Markdown content={turn.answer.text} streaming={turn.answer.streaming} />
+          <StreamingMarkdown content={turn.answer.text} streaming={turn.answer.streaming} />
         </div>
       )}
       {!live && turn.answer && !turn.answer.streaming && (

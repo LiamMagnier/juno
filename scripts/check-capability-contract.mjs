@@ -46,7 +46,7 @@ try {
         + `--output=${checkedInPath}`,
     );
   }
-  if (checkedIn !== generated) {
+  if (checkedIn.replace(/\r\n/g, "\n") !== generated.replace(/\r\n/g, "\n")) {
     throw new Error(
       "The Swift capability contract is stale — the manifest changed without it. Run: "
         + "node scripts/generate-capability-contract.mjs "

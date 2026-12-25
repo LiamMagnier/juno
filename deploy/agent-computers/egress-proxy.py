@@ -71,6 +71,7 @@ class AddressMap:
         self.signature = None
         self.gen = None
         self.entries = {}
+        self.policies = {}
         self.releasing = frozenset()
 
     def refresh(self):
@@ -95,7 +96,23 @@ class AddressMap:
                 entries = data.get("entries") if isinstance(data.get("entries"), dict) else {}
                 self.entries = {address: entry.get("name") for address, entry in entries.items()
                                 if isinstance(entry, dict) and isinstance(entry.get("name"), str)}
+                self.policies = {
+                    entry.get("name"): {
+                        "mode": entry.get("egress_mode") or "public_filtered",
+                        "allowed_domains": [str(d).strip().lower().rstrip(".") for d in (entry.get("allowed_domains") or []) if isinstance(d, str)],
+                        "allowed_ports": [int(p) for p in (entry.get("allowed_ports") or [80, 443]) if isinstance(p, int)],
+                        "cut_off": bool(entry.get("cut_off", False)),
+                    }
+                    for entry in entries.values()
+                    if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+                }
                 self.releasing = frozenset(data.get("releasing") or [])
+
+    def policy_for(self, name):
+        """Returns per-computer egress policy (mode, allowed_domains, allowed_ports, cut_off)."""
+        self.refresh()
+        with self.lock:
+            return dict(self.policies.get(name) or {"mode": "public_filtered", "allowed_domains": [], "allowed_ports": [80, 443], "cut_off": False})
 
     def lookup(self, address):
         """("mapped", name) | ("releasing", None) | ("unknown", None)."""
@@ -219,6 +236,45 @@ LOG = EgressLog()
 
 class OverBudget(Exception):
     pass
+
+
+class CutOff(Exception):
+    pass
+
+
+class DomainRefused(Exception):
+    pass
+
+
+def host_matches_allowlist(host, allowed_domains):
+    target = (host or "").strip().lower().rstrip(".")
+    if not target:
+        return False
+    for raw in allowed_domains or []:
+        rule = raw.strip().lower().lstrip("*").rstrip(".")
+        if not rule:
+            continue
+        if rule.startswith("."):
+            base = rule[1:]
+            if target == base or target.endswith("." + base):
+                return True
+        elif target == rule:
+            return True
+    return False
+
+
+def enforce_computer_policy(name, host, port):
+    policy = ADDRESS_MAP.policy_for(name)
+    if policy.get("cut_off"):
+        raise CutOff()
+    mode = policy.get("mode")
+    if mode == "none":
+        raise DomainRefused()
+    allowed_ports = policy.get("allowed_ports") or [80, 443]
+    if port not in allowed_ports:
+        raise DomainRefused()
+    if mode == "allowlist" and not host_matches_allowlist(host, policy.get("allowed_domains")):
+        raise DomainRefused()
 # One proxy serves every computer on the host. The unit's TasksMax is 32 (one
 # thread per connection plus the accept loop), so the host-wide ceiling stays
 # under it, and no single computer may hold more than its share: a busy or
@@ -300,6 +356,8 @@ def relay(client, upstream, name=None, counts=None, budget=None):
                 return
             if name and budget.over(name):
                 raise OverBudget()
+            if name and ADDRESS_MAP.policy_for(name).get("cut_off"):
+                raise CutOff()
             (upstream if source is client else client).sendall(data)
             counts["up" if source is client else "down"] += len(data)
             budget.add(name, len(data))
@@ -356,6 +414,7 @@ def handle(client, source):
             raise Unmapped()
         if BUDGET.over(name):
             raise OverBudget()
+        enforce_computer_policy(name, record["host"], record["port"])
         if method == "CONNECT":
             upstream = connect_public(destination.hostname, destination.port or 443)
             client.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -380,8 +439,11 @@ def handle(client, source):
             answered = True
         relay(client, upstream, name, counts)
         record["verdict"] = "ok"
-    except (OSError, ValueError, Unmapped, OverBudget) as error:
-        record["verdict"] = ("unmapped" if isinstance(error, Unmapped) else "over_budget" if isinstance(error, OverBudget)
+    except (OSError, ValueError, Unmapped, OverBudget, CutOff, DomainRefused) as error:
+        record["verdict"] = ("unmapped" if isinstance(error, Unmapped)
+                             else "cut_off" if isinstance(error, CutOff)
+                             else "domain_refused" if isinstance(error, DomainRefused)
+                             else "over_budget" if isinstance(error, OverBudget)
                              else "refused" if isinstance(error, ValueError) else "error")
         if not answered:
             try:

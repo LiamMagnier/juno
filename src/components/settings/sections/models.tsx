@@ -15,6 +15,7 @@ import { useSettingsSave } from "@/components/settings/use-settings-save";
 import { SettingRow, SettingsGroup } from "@/components/settings/setting-row";
 import { resolveModel, type ModelInfo } from "@/lib/models";
 import { PRODUCT_NAME } from "@/lib/brand/names";
+import { ModelRowStatusBadges } from "@/components/chat/model-compatibility-badges";
 import { DEFAULT_AUTO_PREFERENCE, type AutoPreference } from "@/lib/router/decide";
 import { DEFAULT_AUTO_DATA_BOUNDARY, type AutoDataBoundary } from "@/lib/router/data-policy";
 
@@ -81,6 +82,7 @@ function PinnedModelRow({ model, onUnpin }: { model: ModelInfo; onUnpin: () => v
       <span id={`${id}-name`} className="min-w-0 flex-1 truncate text-body" translate="no">
         {model.name}
       </span>
+      <ModelRowStatusBadges model={model} />
       <span className="hidden shrink-0 text-ui text-muted-foreground @[28rem]/pane:inline" translate="no">
         {providerName(model.provider)}
       </span>
@@ -117,7 +119,7 @@ function PinnedModelRow({ model, onUnpin }: { model: ModelInfo; onUnpin: () => v
  * failed to appear on a phone.
  */
 export function ModelsSection() {
-  const { settings, quota, models, composerPrefs, setComposerPrefs } = useApp();
+  const { settings, quota, models, registry, composerPrefs, setComposerPrefs } = useApp();
   const save = useSettingsSave();
   const saves = useSaveStates();
 
@@ -164,7 +166,9 @@ export function ModelsSection() {
           label="Default model"
           description={
             defaultModel
-              ? "New chats start on this model. You can switch in any message."
+              ? registry?.fallbackUsed
+                ? "New chats start on this model. Registry is currently using the curated offline fallback."
+                : "New chats start on this model. You can switch in any message."
               : `${PRODUCT_NAME} picks the model and thinking depth each message needs.`
           }
           wide

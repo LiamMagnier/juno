@@ -42,7 +42,7 @@ try {
     readFile(checkedInPath, "utf8"),
     readFile(generatedPath, "utf8"),
   ]);
-  if (checkedIn !== generated) {
+  if (checkedIn.replace(/\r\n/g, "\n") !== generated.replace(/\r\n/g, "\n")) {
     throw new Error(
       "Generated native Swift contract is stale. Run: "
         + "node scripts/generate-native-swift-contract.mjs "

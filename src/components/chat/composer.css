@@ -442,12 +442,13 @@
   align-self: start;
   padding-bottom: 56px;
 }
-/* The homepage's display voice, at the size a panel can carry. */
+/* The homepage's editorial serif display voice, fluidly keyed to the column. */
 .chat-home__title {
-  font-size: 50px;
-  line-height: 56px;
-  letter-spacing: -0.032em;
-  font-variation-settings: "opsz" 60;
+  font-size: clamp(2.125rem, 1.5rem + 2.2cqi, 3.125rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-optical-sizing: auto;
+  font-variation-settings: "opsz" 48;
 }
 
 /* The construction behind the composer (empty-state.tsx, HomeField): the dot
@@ -600,16 +601,19 @@
   margin: calc(-1 * var(--tray-tuck)) 14px 0;
   padding: calc(var(--tray-tuck) + var(--tray-pad)) var(--tray-pad) var(--tray-pad);
   border-radius: 0 0 calc(14px + var(--tray-pad)) calc(14px + var(--tray-pad));
-  /* The tone over the page's own ground, so it stays a solid shelf over the
-     construction drawn behind the home. */
-  background:
-    linear-gradient(hsl(var(--foreground) / 0.035), hsl(var(--foreground) / 0.035)),
-    hsl(var(--background));
 }
-.dark .composer-tray {
-  background:
-    linear-gradient(hsl(0 0% 100% / 0.045), hsl(0 0% 100% / 0.045)),
-    hsl(var(--background));
+.composer-tray:not(.composer-tray--dock) {
+  background-color: hsl(var(--surface-3));
+  border: 1px solid hsl(var(--border-hairline));
+  border-top: 0;
+}
+.dark .composer-tray:not(.composer-tray--dock) {
+  background-color: hsl(var(--surface-3));
+  border-color: hsl(var(--border-hairline));
+}
+.composer-tray[data-disabled] {
+  opacity: 0.45;
+  pointer-events: none;
 }
 .composer-tray__row {
   display: flex;
@@ -708,11 +712,12 @@
   transform: scale(0.97);
 }
 .composer-tray__item:focus-visible {
-  outline: 2px solid hsl(var(--ring));
-  outline-offset: -2px;
+  outline: var(--ring-width, 2px) solid hsl(var(--ring));
+  outline-offset: 2px;
 }
-.composer-tray__item:disabled {
-  opacity: 0.5;
+.composer-tray__item:disabled,
+.composer-tray__item[aria-disabled="true"] {
+  opacity: 0.45;
   pointer-events: none;
 }
 /* Alevr Code's tray sits ON its composer: the same shelf turned over, its

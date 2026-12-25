@@ -142,3 +142,6 @@ native/macOS/JunoDesktop/Resources/env-server/alevr-env.mjs
 # review renders and review.json files are evidence and stay tracked.
 bench/workflows/results/**/inputs/
 bench/workflows/results/**/.scratch/
+
+# Local runtime cache (model registry L2 snapshots — .cache/model-registry/snapshot.v1.json)
+/.cache/
