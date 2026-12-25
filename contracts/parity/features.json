@@ -161,6 +161,10 @@
           "status": "web-only",
           "note": "The web's model list. The apps read /api/v1/models."
         },
+        "/api/models/registry": {
+          "status": "planned",
+          "note": "Dynamic model registry snapshot with capabilities, pricing, and freshness metadata; the apps still read /api/v1/models."
+        },
         "/api/v1/models": "native"
       }
     },
@@ -448,6 +452,10 @@
         "/api/artifacts/[id]/ops": {
           "status": "web-only",
           "note": "Targeted edits to a semantic spreadsheet, document or deck. The apps now draw semantic artifacts read-only (SemanticArtifactView in JunoChatKit) and read a streaming <juno:artifact-ops> block as an Editing card; editing them stays on the web and in the chat."
+        },
+        "/api/artifacts/promote": {
+          "status": "planned",
+          "note": "Promotes a chat artifact or code block into a unified workspace patch session; web workspace fusion first."
         }
       }
     },
@@ -858,9 +866,33 @@
         "/api/agents/[id]": "native",
         "/api/agents/[id]/activity": "native",
         "/api/agents/[id]/computer": "native",
+        "/api/agents/[id]/computer/audit": {
+          "status": "planned",
+          "note": "Hash-chained Orbit sandbox audit log and CSV/JSON export; web Orbit inspector first."
+        },
         "/api/agents/[id]/computer/files": {
           "status": "planned",
           "note": "Agent computer file listing and download; web panel disclosure."
+        },
+        "/api/agents/[id]/computer/files/promote": {
+          "status": "planned",
+          "note": "Promotes an Orbit sandbox file into the user's persistent Library or workspace; web Orbit panel first."
+        },
+        "/api/agents/[id]/computer/snapshots": {
+          "status": "planned",
+          "note": "List and create Orbit sandbox workspace snapshots; web Orbit controls first."
+        },
+        "/api/agents/[id]/computer/snapshots/[snapshotId]": {
+          "status": "planned",
+          "note": "Restore or delete a specific Orbit sandbox workspace snapshot; web Orbit controls first."
+        },
+        "/api/agents/[id]/computer/stream": {
+          "status": "planned",
+          "note": "Server-sent event stream for live Orbit sandbox execution output and status; web Orbit panel first."
+        },
+        "/api/agents/[id]/computer/telemetry": {
+          "status": "planned",
+          "note": "Live CPU, RAM, disk, PID, and egress telemetry for an Orbit sandbox; web Orbit panel first."
         },
         "/api/agents/[id]/computer/demonstration": {
           "status": "planned",
@@ -1204,6 +1236,22 @@
         "/api/provider-keys/[provider]/models": {
           "status": "web-only",
           "note": "OpenRouter model list for a stored key, used by the web model picker."
+        },
+        "/api/workspace/patch-sessions": {
+          "status": "planned",
+          "note": "List and create reversible workspace patch sessions for unified Chat+Code editing; web workspace pane first."
+        },
+        "/api/workspace/patch-sessions/[id]": {
+          "status": "planned",
+          "note": "Read or update a workspace patch session; web workspace pane first."
+        },
+        "/api/workspace/patch-sessions/[id]/revisions": {
+          "status": "planned",
+          "note": "Append a new revision to a workspace patch session; web workspace pane first."
+        },
+        "/api/workspace/patch-sessions/[id]/rollback": {
+          "status": "planned",
+          "note": "One-click append-only rollback of a workspace patch session to a prior revision; web workspace pane first."
         }
       }
     },
@@ -1407,6 +1455,10 @@
         "/api/admin/models/probe": {
           "status": "web-only",
           "note": "Owner tools."
+        },
+        "/api/admin/models/sync": {
+          "status": "internal",
+          "note": "Operator-triggered dynamic model registry sync endpoint."
         },
         "/api/admin/moderation": {
           "status": "web-only",

@@ -82,6 +82,7 @@ const METERED: Record<string, string> = {
   "src/lib/code-v2/byok.ts": "USER KEY: the user's own API key (BYOK) to the lab's public endpoint; the lab bills the user, Alevr spends nothing (no ApiSpend by design, rate-limited in /api/agent)",
   "src/lib/model-capability.ts": "OPERATOR: admin-triggered capability probes, no user",
   "src/lib/model-capability-probe.ts": "OPERATOR: probe request builder",
+  "src/lib/model-registry/adapters.ts": "OPERATOR: reads each provider's free /models catalog listing endpoint during registry sync; zero paid inference",
   "src/lib/provider-health.ts": "OPERATOR: one tiny completion per lab per health window",
   // ── media, voice, embeddings
   "src/lib/image-gen.ts": "/api/generate reserve → recordSpend(image), GPT Image usage-priced",

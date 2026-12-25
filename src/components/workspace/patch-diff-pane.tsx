@@ -429,7 +429,7 @@ export function PatchDiffPane({
                                 )
                               )}
                             </div>
-                            <div>
+                            <div className="ws-diff-split-right">
                               {splitRows(hunk).map((row, idx) =>
                                 row.right ? (
                                   <UnifiedLineRow key={idx} line={row.right} dualGutter={false} />
