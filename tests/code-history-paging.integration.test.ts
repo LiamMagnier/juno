@@ -51,10 +51,8 @@ if (!DB_URL) {
   mock.module("@/lib/session", { namedExports: { getCurrentUser: async () => signedIn, requireUser: async () => signedIn } });
   // The client halves of both surfaces: what the page passes them is the subject.
   const CodeV2Client = () => null;
-  const CodeSessionViewLazy = () => null;
   const ChatView = () => null;
   mock.module("@/app/(app)/code/[id]/client", { namedExports: { CodeV2Client } });
-  mock.module("@/components/code/code-session-view-lazy", { namedExports: { CodeSessionViewLazy } });
   mock.module("@/components/chat/chat-view", { namedExports: { ChatView } });
   mock.module("@/lib/agents/store", { namedExports: { agentForThread: async () => null, pendingAgentStarter: async () => null } });
   mock.module("@/lib/agents/room-store", { namedExports: { loadRoomDetail: async () => null } });
@@ -158,10 +156,10 @@ if (!DB_URL) {
     assert.ok(pages >= 3, `pages: ${pages}`);
   });
 
-  test("the legacy Code surface (?surface=legacy) pages the same way", async () => {
+  test("the unified /chat/[id] surface pages a Code session the same way", async () => {
     signedIn = owner;
-    const element = await chatPage(longId, { surface: "legacy" });
-    assert.equal(element.type, CodeSessionViewLazy);
+    const element = await chatPage(longId);
+    assert.equal(element.type, ChatView);
     const { initialMessages, initialHistory, initialArtifacts } = element.props;
     assert.ok(initialMessages.length >= 60 && initialMessages.length <= 68, `first page: ${initialMessages.length}`);
     assert.equal(initialMessages.at(-1)?.id, ordered.at(-1));
@@ -173,15 +171,15 @@ if (!DB_URL) {
 
   test("a session shorter than a page arrives whole, with nothing older", async () => {
     signedIn = owner;
-    for (const element of [await codePage(shortId), await chatPage(shortId, { surface: "legacy" })]) {
+    for (const element of [await codePage(shortId), await chatPage(shortId)]) {
       assert.deepEqual(element.props.initialMessages.map((m) => m.id), shortOrdered);
       assert.deepEqual(element.props.initialHistory, { hasOlder: false, olderCursor: null });
     }
   });
 
-  test("/chat/[id] still sends a Code session to /code/[id] without ?surface=legacy", async () => {
+  test("/chat/[id]?surface=v2 redirects a Code session to /code/[id]", async () => {
     signedIn = owner;
-    const outcome = await rejection(() => chatPage(longId));
+    const outcome = await rejection(() => chatPage(longId, { surface: "v2" }));
     assert.match(outcome, /NEXT_REDIRECT/);
     assert.match(outcome, new RegExp(`/code/${longId}`));
   });
@@ -189,7 +187,7 @@ if (!DB_URL) {
   test("another account's Code session is a 404 on both surfaces and on the pager", async () => {
     signedIn = stranger;
     assert.match(await rejection(() => codePage(longId)), /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
-    assert.match(await rejection(() => chatPage(longId, { surface: "legacy" })), /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
+    assert.match(await rejection(() => chatPage(longId)), /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/);
     signedIn = owner;
     const cursor = (await codePage(longId)).props.initialHistory?.olderCursor;
     signedIn = stranger;

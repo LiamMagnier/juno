@@ -13,13 +13,15 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { Copy, Download, Printer } from "@/components/ui/icons";
 import { Pressable } from "@/components/ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MENU_W } from "@/components/ui/menu-recipe";
-import { ActionIcons } from "@/lib/app-icons";
+import { ActionIcons, CodeIcons } from "@/lib/app-icons";
 import { MEMORY_OFF_COPY } from "@/lib/chat/memory-off";
+import { continueOn, type HandoffTarget } from "@/lib/sync/handoff-client";
 
 /*
  * Export, from the conversation's own menu (spec §6.15): Copy as Markdown,
@@ -110,10 +112,25 @@ export function ExportChatMenuSection() {
 export function ConversationMoreMenu({
   onExport,
   memory,
+  continueOn: handoff,
 }: {
   onExport: (kind: ChatExportKind) => void;
   memory?: { off: boolean; onChange: (off: boolean) => void };
+  continueOn?: { conversationId: string; title?: string };
 }) {
+  const [handoffBusy, setHandoffBusy] = React.useState(false);
+  const sendHandoff = React.useCallback(
+    async (target: HandoffTarget) => {
+      if (!handoff || handoffBusy) return;
+      setHandoffBusy(true);
+      const result = await continueOn(target, { kind: "chat", id: handoff.conversationId, title: handoff.title });
+      setHandoffBusy(false);
+      if (result.ok) toast.success(result.message);
+      else toast.error(result.message);
+    },
+    [handoff, handoffBusy]
+  );
+
   return (
     <DropdownMenu>
       <Tooltip>
@@ -134,6 +151,18 @@ export function ConversationMoreMenu({
       <DropdownMenuContent align="end" className={MENU_W}>
         <DropdownMenuLabel>{CHAT_EXPORT_COPY.heading}</DropdownMenuLabel>
         <ChatExportItems onSelect={onExport} />
+        {handoff && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Continue on</DropdownMenuLabel>
+            <DropdownMenuItem disabled={handoffBusy} onSelect={() => void sendHandoff("ios")}>
+              <CodeIcons.device aria-hidden="true" className="size-4" /> Continue on iPhone
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={handoffBusy} onSelect={() => void sendHandoff("macos")}>
+              <CodeIcons.device aria-hidden="true" className="size-4" /> Continue on Mac
+            </DropdownMenuItem>
+          </>
+        )}
         {memory && (
           <>
             <DropdownMenuSeparator />

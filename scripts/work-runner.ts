@@ -3448,6 +3448,7 @@ function providerSpecFor(provider: Provider, runtime: WorkRuntime): ProviderSpec
             streaming: true,
             mcp: false,
           },
+          ...(model.api ? { api: model.api } : {}),
         },
       ])
     ),

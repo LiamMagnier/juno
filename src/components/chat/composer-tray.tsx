@@ -1,16 +1,13 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ArrowUpRight, ChevronDown, Monitor } from "@/components/ui/icons";
+import { ChevronDown } from "@/components/ui/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MENU_W_WIDE } from "@/components/ui/menu-recipe";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { COMPOSER_MENU_COLLISION_PADDING, composerMenuClass, MenuGlide } from "@/components/chat/composer-menu";
 import { ConnectorMark } from "@/components/connections/connector-logos";
 import { AppIcons } from "@/lib/app-icons";
-import { DESKTOP_APP_DOWNLOAD_PATH } from "@/lib/desktop-app-link";
-import { useMacAppLauncher } from "@/hooks/use-mac-app";
 import { cn } from "@/lib/utils";
 
 /*
@@ -62,16 +59,6 @@ export function ComposerTray({
   params?: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState<Panel | null>(null);
-  // The desktop link is for the browser only; inside the Mac app it would point
-  // at itself. The app opens when there is evidence it is installed, else the
-  // download page (src/hooks/use-mac-app.ts). A modified click keeps the plain
-  // link, so ⌘-click still opens the download page in a new tab.
-  const macApp = useMacAppLauncher();
-  const openMacApp = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    macApp.open(null);
-  };
 
   const rowRef = React.useRef<HTMLDivElement>(null);
   useWholeProjectWord(rowRef, !params && !projectName);
@@ -183,20 +170,6 @@ export function ComposerTray({
           </TrayMenu>
         ) : null}
         </div>
-
-        {macApp.visible ? (
-          <Link
-            href={DESKTOP_APP_DOWNLOAD_PATH}
-            onClick={disabled ? (event) => event.preventDefault() : openMacApp}
-            aria-disabled={disabled || undefined}
-            tabIndex={disabled ? -1 : undefined}
-            className="composer-tray__item composer-tray__item--end"
-          >
-            <Monitor aria-hidden="true" className="size-4" motion="none" />
-            <span>Mac app</span>
-            <ArrowUpRight aria-hidden="true" className="composer-tray__out size-3.5" motion="none" />
-          </Link>
-        ) : null}
       </div>
     </div>
   );

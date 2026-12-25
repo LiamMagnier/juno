@@ -27,9 +27,21 @@ const LiveUIBlock = nextDynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="my-6 flex flex-col gap-3 border-y border-border/60 py-5" aria-hidden>
+      <div className="my-6 flex flex-col gap-3 border-y border-hairline py-5" aria-hidden>
         <div className="skeleton h-4 w-40 rounded-control" />
         <div className="skeleton h-9 w-full rounded-control" />
+      </div>
+    ),
+  },
+);
+const LiveHtmlEscape = nextDynamic(
+  () => import("@/components/chat/live-ui/live-html-escape").then((m) => m.LiveHtmlEscape),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="my-6 flex flex-col gap-3 rounded-card border border-subtle bg-surface-2 p-5" aria-hidden>
+        <div className="skeleton h-4 w-40 rounded-control" />
+        <div className="skeleton h-44 w-full rounded-field" />
       </div>
     ),
   },
@@ -54,7 +66,7 @@ import { cn } from "@/lib/utils";
 import { allowedImageKeys, imageDecision } from "@/lib/web/image-policy";
 import type { ClientSource } from "@/types/chat";
 import { fenceMatchesWrittenFile } from "@/lib/chat/tool-receipt";
-import { isLiveUIFence } from "@/lib/live-ui/fence";
+import { isLiveHtmlFence, isLiveUIFence } from "@/lib/live-ui/fence";
 import { CodeRunButton, CodeRunOutput, useCodeRun } from "@/components/chat/code-run";
 import { isLegacyVisualFence, legacyVisualSource } from "@/lib/live-ui/legacy/convert";
 
@@ -155,10 +167,12 @@ function normalizeMathDelimiters(markdown: string): string {
     .join("\n");
 }
 
-interface SourceBlock {
+export interface SourceBlock {
   text: string;
   /** Where this block's first character sits in the markdown it was cut from. */
   offset: number;
+  /** True only when this block ends inside an unclosed code fence while streaming. */
+  unclosedFence: boolean;
 }
 
 /**
@@ -172,7 +186,7 @@ interface SourceBlock {
  * again at zero and the twelfth paragraph of a report claims to begin at
  * character 0, which is the same answer as the first paragraph.
  */
-function splitIntoBlocks(markdown: string): SourceBlock[] {
+export function splitIntoBlocks(markdown: string): SourceBlock[] {
   const lines = markdown.split("\n");
   const blocks: SourceBlock[] = [];
   let current: string[] = [];
@@ -194,7 +208,7 @@ function splitIntoBlocks(markdown: string): SourceBlock[] {
       // An indented follow-up line continues the current block (list/quote content).
       if (next !== undefined && /^[ \t]/.test(next)) current.push(line);
       else {
-        blocks.push({ text: current.join("\n"), offset: start });
+        blocks.push({ text: current.join("\n"), offset: start, unclosedFence: false });
         current = [];
       }
       continue;
@@ -202,7 +216,7 @@ function splitIntoBlocks(markdown: string): SourceBlock[] {
     if (current.length === 0) start = lineStart;
     current.push(line);
   }
-  if (current.length > 0) blocks.push({ text: current.join("\n"), offset: start });
+  if (current.length > 0) blocks.push({ text: current.join("\n"), offset: start, unclosedFence: fence !== null });
   return blocks;
 }
 
@@ -265,6 +279,8 @@ function closeDangling(block: string): string {
  * expanded, the copy receipt) at exactly the moment a reader reaches for it.
  */
 const StreamingContext = React.createContext(false);
+/** True only for the block whose fence has not yet closed while streaming. */
+const UnclosedFenceContext = React.createContext(false);
 /** Paths this turn's write receipts already carry (`writtenPaths`). A fence
  *  that names one of them is the same file a second time. */
 const WrittenFilesContext = React.createContext<ReadonlySet<string> | null>(null);
@@ -378,6 +394,10 @@ type HastCode = { type: string; tagName?: string; data?: { meta?: string | null 
  */
 function CodeBlock({ children, node }: { children: React.ReactNode; node?: { children?: HastCode[] } }) {
   const streaming = React.useContext(StreamingContext);
+  const unclosedFence = React.useContext(UnclosedFenceContext);
+  // A closed Live UI / HTML fence stops "building" the instant its closing ```
+  // lands, even while trailing prose after the fence is still streaming.
+  const fenceStreaming = streaming && unclosedFence;
   // Seeded once. A block that arrived on screen mid-stream stays open when the
   // fence closes; one loaded from history opens clamped. Clamping a block the
   // reader just watched stream in would snap the page up under them.
@@ -416,11 +436,15 @@ function CodeBlock({ children, node }: { children: React.ReactNode; node?: { chi
 
   if (isLegacyVisualFence(lang)) {
     // Legacy, history only: the old visual JSON drawn as the Live UI view it maps to.
-    return <LiveUIBlock source={legacyVisualSource(raw, streaming)} streaming={streaming} />;
+    return <LiveUIBlock source={legacyVisualSource(raw, fenceStreaming)} streaming={fenceStreaming} />;
+  }
+
+  if (isLiveHtmlFence(lang)) {
+    return <LiveHtmlEscape source={raw} streaming={fenceStreaming} />;
   }
 
   if (isLiveUIFence(lang)) {
-    return <LiveUIBlock source={raw} streaming={streaming} />;
+    return <LiveUIBlock source={raw} streaming={fenceStreaming} />;
   }
 
   const isMermaid = lang.toLowerCase() === "mermaid";
@@ -1183,14 +1207,15 @@ export const Markdown = React.memo(function Markdown({
     <WrittenFilesContext.Provider value={writtenFiles && writtenFiles.size > 0 ? writtenFiles : null}>
     <div className={cn("prose-juno", className)} data-streaming={streaming ? "true" : undefined} data-no-auto-translate>
       {blocks.map((block, i) => (
-        <MarkdownBlock
-          key={i}
-          content={streaming && i === blocks.length - 1 ? closeDangling(block.text) : block.text}
-          offset={block.offset}
-          sources={sources}
-          allowedImageKeys={imageKeys}
-          renderCitation={renderCitation}
-        />
+        <UnclosedFenceContext.Provider key={i} value={Boolean(streaming && block.unclosedFence)}>
+          <MarkdownBlock
+            content={streaming && i === blocks.length - 1 ? closeDangling(block.text) : block.text}
+            offset={block.offset}
+            sources={sources}
+            allowedImageKeys={imageKeys}
+            renderCitation={renderCitation}
+          />
+        </UnclosedFenceContext.Provider>
       ))}
     </div>
     </WrittenFilesContext.Provider>

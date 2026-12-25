@@ -3,27 +3,14 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
-import { ActivityPanel, type ActivityPanelProps } from "@/components/chat/panel/activity-panel";
-import {
-  reconcileRightPanel,
-  rightPanelReducer,
-  type RightPanelAction,
-  type RightPanelState,
-} from "@/components/chat/panel/panel-state";
-import { RightColumnShell, type RightColumnShellProps } from "@/components/chat/panel/right-column-shell";
 import { FaviconStack, type FaviconStackProps } from "@/components/chat/run/favicon-stack";
-import { RunAnnouncer, type RunAnnouncerProps } from "@/components/chat/run/run-announcer";
-import { RunBlock, type RunBlockProps } from "@/components/chat/run/run-block";
 import { RunClock, type RunClockProps } from "@/components/chat/run/run-clock";
 import { RunGalaxy, type RunGalaxyProps } from "@/components/chat/run/run-galaxy";
-import { RunLabel, type RunLabelProps } from "@/components/chat/run/run-label";
-import { RunLine, type RunLineProps } from "@/components/chat/run/run-line";
 import { GuideModeSwitch } from "@/components/research/guide-mode-switch";
 import { ReportFullscreen } from "@/components/research/report-fullscreen";
 import { ResearchConsole } from "@/components/research/research-console";
 import { ResearchRecap } from "@/components/research/research-recap";
 import { ScopeCard } from "@/components/research/scope-card";
-import { RunPanelStates } from "@/app/dev/run/panel-states";
 import { MAX_COMMENTARY_BYTES, PRESERVED_BLOCKS, splitAnswer, type TextSegment } from "@/lib/chat/answer-split";
 import { assistantTurnRecord } from "@/lib/chat/assistant-turn";
 import {
@@ -33,7 +20,6 @@ import {
   type ClientFeatureSet,
 } from "@/lib/chat/client-features";
 import { HISTORY_NOTE_MAX_CHARS_PER_TURN, withHistoryNotes } from "@/lib/chat/history-notes";
-import { applyStreamChunk, type LiveMessage } from "@/lib/chat/live-message";
 import { SourceRegistry } from "@/lib/chat/source-registry";
 import { turnStartFacts } from "@/lib/chat/turn-start-facts";
 import { TurnStream, type TurnStreamOptions } from "@/lib/chat/turn-stream";
@@ -52,7 +38,6 @@ import type { cancelResearchRun, keepResearchLeaseAlive } from "@/lib/research/l
 import { RESEARCH_PHASE_UI } from "@/lib/research/phase";
 import { createPhasePacer } from "@/lib/run/pacer";
 import { usePhaseLock } from "@/lib/run/loop-phase";
-import { derivePhase } from "@/lib/run/phase";
 import { presentTool } from "@/lib/run/presentation";
 import { claimLoop, publishResearchPhase, useLoopOwner } from "@/lib/run/store";
 import { buildRunView } from "@/lib/run/timeline";
@@ -137,20 +122,11 @@ export type ContractTypes = [
   ToolCallRecord,
   RunFact,
   RunNotice,
-  LiveMessage,
   RunView,
   PhraseLine,
-  RunBlockProps,
   RunGalaxyProps,
-  RunLabelProps,
-  RunLineProps,
   FaviconStackProps,
   RunClockProps,
-  RunAnnouncerProps,
-  RightColumnShellProps,
-  ActivityPanelProps,
-  RightPanelState,
-  RightPanelAction,
   ResearchScope,
   ResearchEstimateCaps,
   ResearchPhase,
@@ -196,22 +172,16 @@ const EXPORTS: Record<string, Record<string, unknown>> = {
   WS3: { createLoopController, roundBudgetFor, toolCapabilitiesFor },
   WS4: { TurnStream, splitAnswer, turnStartFacts, withHistoryNotes, SourceRegistry, assistantTurnRecord },
   WS5: {
-    applyStreamChunk,
     buildRunView,
     presentTool,
-    derivePhase,
     createPhasePacer,
     claimLoop,
     useLoopOwner,
     usePhaseLock,
     publishResearchPhase,
-    RunBlock,
     RunGalaxy,
-    RunLabel,
-    RunLine,
     FaviconStack,
     RunClock,
-    RunAnnouncer,
     Phrase,
     PhraseWithArgs,
     formatPhrase,
@@ -220,7 +190,6 @@ const EXPORTS: Record<string, Record<string, unknown>> = {
     formatDate,
     useUiLocale,
   },
-  WS6: { RightColumnShell, ActivityPanel, rightPanelReducer, reconcileRightPanel, RunPanelStates },
   WS7: { researchEntitlement, researchBudgetFor },
   WS0: { estimateFor, setTitleOverride, useTitleOverride },
   WS8: { ScopeCard, ResearchConsole, ResearchRecap, ReportFullscreen, GuideModeSwitch, RESEARCH_PHASE_UI },
@@ -293,7 +262,6 @@ test("no module this file loads pulls server-only into a test's import graph", (
     "src/lib/chat/turn-stream.ts",
     "src/lib/chat/turn-start-facts.ts",
     "src/lib/chat/history-notes.ts",
-    "src/lib/chat/live-message.ts",
     "src/lib/chat/assistant-turn.ts",
     "src/lib/tools/types.ts",
     "src/lib/tools/dispatch.ts",
@@ -310,7 +278,6 @@ test("no module this file loads pulls server-only into a test's import graph", (
     "src/lib/run/types.ts",
     "src/lib/run/timeline.ts",
     "src/lib/run/presentation.ts",
-    "src/lib/run/phase.ts",
     "src/lib/run/pacer.ts",
     "src/lib/run/store.ts",
     "src/lib/run/loop-phase.ts",
@@ -325,10 +292,7 @@ test("no module this file loads pulls server-only into a test's import graph", (
     "src/types/research.ts",
     "src/types/chat.ts",
     "src/types/llm.ts",
-    "src/components/chat/run/run-block.tsx",
-    "src/components/chat/panel/right-column-shell.tsx",
     "src/components/chat/research-run-panel.tsx",
-    "src/app/dev/run/panel-states.tsx",
     "tests/fixtures/turn-scripts.ts",
   ];
   for (const file of modules) {

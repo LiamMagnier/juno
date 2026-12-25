@@ -95,7 +95,7 @@ export function SettingsModal({
           target.focus();
         }}
         className={cn(
-          "flex flex-col gap-0 overflow-hidden bg-background text-foreground !shadow-none",
+          "flex flex-col gap-0 overflow-hidden rounded-panel border border-hairline bg-surface-1 text-foreground shadow-elev-3",
           "md:h-[min(86dvh,46rem)] md:w-[calc(100%-3rem)] md:max-w-[58rem] md:flex-row",
           "max-md:left-0 max-md:top-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:[translate:none]",
           // The entrance and exit, on the dialog's own pop keyframes with the
@@ -119,7 +119,7 @@ export function SettingsModal({
           <CloseButton className="static" />
         </div>
 
-        <aside className="@container/rail shrink-0 border-b border-border/60 px-3 pb-2.5 md:flex md:w-60 md:flex-col md:border-b-0 md:border-r md:px-3 md:pb-3 md:pt-5">
+        <aside className="@container/rail shrink-0 border-b border-hairline bg-surface-0 px-3 pb-2.5 md:flex md:w-60 md:flex-col md:border-b-0 md:border-r md:px-3 md:pb-3 md:pt-5">
           <div className="mb-3 hidden items-center justify-between px-2.5 md:flex" aria-hidden="true">
             <span className="text-heading">Settings</span>
             <Kbd>{modifier === "⌘" ? "⌘," : `${modifier}+,`}</Kbd>

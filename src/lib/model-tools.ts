@@ -161,12 +161,15 @@ const LAB_TOOLS: Record<Provider, ModelToolCapabilities> = {
 /** Per-model exceptions to the lab row, keyed by the canonical model id. */
 const MODEL_TOOLS: Readonly<Record<string, Partial<ModelToolCapabilities>>> = {
   "anthropic:claude-fable-5-1": { anthropicSearchVersion: "20260318" },
+  "anthropic:claude-opus-5-6": { anthropicSearchVersion: "20260318" },
   "anthropic:claude-opus-5-5": { anthropicSearchVersion: "20260318" },
+  "anthropic:claude-sonnet-5-6": { anthropicSearchVersion: "20260318" },
   "anthropic:claude-sonnet-5": { anthropicSearchVersion: "20260318" },
   "anthropic:claude-sonnet-5-5": { anthropicSearchVersion: "20260318" },
 
   // Tool calling needs Responses: on /chat/completions it fails outright
   // (Astra) or whenever the effort is above "none".
+  "openai:gpt-6.3-astra": { chatCompletions: false },
   "openai:gpt-6.2-astra": { chatCompletions: false },
   "openai:gpt-6.2-sol": { chatCompletions: false },
   "openai:gpt-6-astra": { chatCompletions: false },

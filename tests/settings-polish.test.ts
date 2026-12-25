@@ -43,27 +43,31 @@ test("a Code binding prints the keycaps Keyboard prints, per platform", () => {
   assert.deepEqual(bindingKeys("arrowleft", "⌘"), ["←"]);
 });
 
-test("the rail is twelve rows: the contract's ten, Notifications and Code", () => {
+test("the rail is the ten unified sections across three balanced groups", () => {
   const ids = SETTINGS_GROUPS.flatMap((g) => g.ids) as string[];
-  assert.equal(ids.length, 12);
+  assert.equal(ids.length, 10);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(new Set(ids), new Set(ALL_SETTINGS_SECTIONS.map((s) => s.id)));
   // Every section the shell contract carries keeps its row.
   for (const s of SETTINGS_SECTIONS) assert.ok(ids.includes(s.id), s.id);
-  assert.deepEqual(SETTINGS_GROUPS.map((g) => g.label), ["Personal", "Integrations", "Coding"]);
-  assert.deepEqual(SETTINGS_GROUPS[2].ids, ["code"]);
+  assert.deepEqual(SETTINGS_GROUPS.map((g) => g.label), ["Preferences", "Workspace", "Account"]);
+  assert.deepEqual(SETTINGS_GROUPS[0].ids, ["general", "personalization", "voice"]);
+  assert.deepEqual(SETTINGS_GROUPS[1].ids, ["models", "memory", "connectors", "devices"]);
+  assert.deepEqual(SETTINGS_GROUPS[2].ids, ["account", "data", "billing"]);
 });
 
 test("every folded section's old id opens the section that now holds it", () => {
   const folded: [string, string][] = [
     ["appearance", "general"],
+    ["notifications", "general"],
     ["keyboard", "general"],
     ["code-keyboard", "general"],
     ["capabilities", "general"],
+    ["code", "models"],
+    ["connections", "models"],
     ["remote", "devices"],
-    ["connections", "code"],
-    ["code-agent", "code"],
-    ["code-permissions", "code"],
+    ["code-agent", "devices"],
+    ["code-permissions", "devices"],
   ];
   for (const [old, now] of folded) {
     assert.ok(!ALL_SETTINGS_SECTIONS.some((s) => (s.id as string) === old), `${old} is no longer a row`);
@@ -75,13 +79,13 @@ test("search keywords only point at settings that live in that section", () => {
   const find = (q: string) => ALL_SETTINGS_SECTIONS.filter((s) => settingsSectionMatches(s, q)).map((s) => s.id);
   // Follow-up suggestions were removed from the product.
   assert.deepEqual(find("suggestions"), []);
-  // Appearance, Reading and Keyboard are General's groups now.
-  for (const q of ["send", "dark mode", "accent", "wrap", "shortcuts", "code shortcuts", "language"]) assert.ok(find(q).includes("general"), q);
-  // Conversations messaging each other is Memory's; pairing is Devices'.
+  // Appearance, Reading, Keyboard and Notifications live under General.
+  for (const q of ["send", "dark mode", "accent", "wrap", "shortcuts", "code shortcuts", "language", "notifications", "push"]) assert.ok(find(q).includes("general"), q);
+  // Conversations messaging each other is Memory's; pairing and execution defaults are Devices'.
   assert.ok(find("conversations").includes("memory"));
-  for (const q of ["remote", "pair", "iphone", "revoke"]) assert.ok(find(q).includes("devices"), q);
-  // Code holds its plans and keys, its access and its team.
-  for (const q of ["api key", "byok", "subscription", "permissions", "agents", "budget"]) assert.ok(find(q).includes("code"), q);
+  for (const q of ["remote", "pair", "iphone", "revoke", "permissions", "agents", "budget"]) assert.ok(find(q).includes("devices"), q);
+  // Models holds plans/subscriptions, BYOK API keys, and generation models.
+  for (const q of ["api key", "byok", "subscription"]) assert.ok(find(q).includes("models"), q);
 });
 
 test("search finds the words people type for a setting, not only the setting's own name", () => {
@@ -95,9 +99,9 @@ test("search finds the words people type for a setting, not only the setting's o
   }
   // Plan & usage › Invite a friend.
   for (const q of ["invite", "referral", "friend", "reward", "invite friend"]) assert.ok(find(q).includes("billing"), q);
-  // Both chimes: a reply's (Notifications) and a call's (Voice › Voice sounds).
+  // Both chimes: a reply's (General › This browser) and a call's (Voice › Voice sounds).
   for (const q of ["sound", "sounds", "chime"]) {
-    assert.ok(find(q).includes("notifications"), q);
+    assert.ok(find(q).includes("general"), q);
     assert.ok(find(q).includes("voice"), q);
   }
   // "voice" still does not find Plan & usage through "invoice" or "invites".

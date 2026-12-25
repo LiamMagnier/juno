@@ -22,7 +22,6 @@ const remote = read("src/lib/code-task-outcome.ts");
 // Both readers of a task's events build their rows here (the one fold).
 const transcript = read("src/lib/agent-protocol/code-task-transcript.ts");
 const hook = read("src/hooks/use-code-session.ts");
-const cards = read("src/components/code/code-run-cards.tsx");
 const activity = read("src/components/code/code-activity.tsx");
 
 /** The body of `function serializeActivity(...) { … }` up to the next top-level function. */
@@ -71,11 +70,9 @@ test("the whitelist stays additive: a chat row gains no key it did not have", ()
   assert.doesNotMatch(serializeActivity, /exitCode: typeof record\.exitCode/);
 });
 
-test("both readers of the persisted row read the keys by that name", () => {
-  // The changed-files card and the inline activity read `patch` at runtime
-  // (the chat vocabulary does not declare it), so a rename on the write side
-  // would silently empty every diff.
-  assert.match(cards, /\(event as \{ patch\?: unknown \}\)\.patch/);
+test("the persisted row reader reads the keys by that name", () => {
+  // The inline activity reads `patch` and `exitCode` at runtime, so a rename on
+  // the write side would silently empty every diff.
   assert.match(activity, /patch/);
   assert.match(activity, /exitCode/);
 });

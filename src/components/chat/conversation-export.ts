@@ -1,6 +1,8 @@
 import { PRODUCT_NAME } from "@/lib/brand/names";
-import { isLiveUIFence } from "@/lib/live-ui/fence";
+import { isLiveHtmlFence, isLiveUIFence } from "@/lib/live-ui/fence";
 import { isLegacyVisualFence } from "@/lib/live-ui/legacy/convert";
+import { parseLiveUI } from "@/lib/live-ui/spec";
+import { readableLiveUIText } from "@/lib/live-ui/summary";
 import { parseArtifacts, splitMessageContent } from "@/lib/message-content";
 import { parseQuotedMessage } from "@/lib/quote-context";
 import { stripTrailingSourcesSection } from "@/components/chat/sources-section";
@@ -117,7 +119,14 @@ export function exportableMarkdown(text: string): string {
     };
     while (end < lines.length && !closes(lines[end])) end++;
     const block = lines.slice(i, Math.min(end + 1, lines.length));
-    out.push(isLiveUIFence(lang) || isLegacyVisualFence(lang) ? `_${CONVERSATION_EXPORT_COPY.interactive}_` : block.join("\n"));
+    if (isLiveUIFence(lang)) {
+      const readable = readableLiveUIText(block.join("\n"), (src) => parseLiveUI(src).spec).trim();
+      out.push(readable || `_${CONVERSATION_EXPORT_COPY.interactive}_`);
+    } else if (isLiveHtmlFence(lang) || isLegacyVisualFence(lang)) {
+      out.push(`_${CONVERSATION_EXPORT_COPY.interactive}_`);
+    } else {
+      out.push(block.join("\n"));
+    }
     i = end;
   }
   flushProse();

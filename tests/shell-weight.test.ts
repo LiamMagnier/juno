@@ -76,7 +76,7 @@ function staticGraph(entries: string[]): { files: Set<string>; packages: Set<str
       else if (!spec.startsWith(".") && !spec.startsWith("@/")) packages.add(spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
     }
   }
-  return { files: new Set([...files].map((file) => relative(root, file))), packages };
+  return { files: new Set([...files].map((file) => relative(root, file).replace(/\\/g, "/"))), packages };
 }
 
 test("the walker reads imports the way a bundler does", () => {
@@ -125,8 +125,6 @@ test("a conversation does not load realtime voice until voice is opened", () => 
     "src/hooks/use-realtime-voice.ts",
     "src/components/voice/realtime-voice.tsx",
     "src/components/chat/voice-engine.tsx",
-    "src/components/work/voice/work-voice-panel.tsx",
-    "src/components/work/work-conversation.tsx",
   ]) {
     assert.ok(!chat.files.has(heavy), `${heavy} is in a conversation's static graph`);
   }

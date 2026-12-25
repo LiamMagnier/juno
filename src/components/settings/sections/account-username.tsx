@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useOptionalApp } from "@/components/app/app-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingRow } from "@/components/settings/setting-row";
@@ -44,7 +44,7 @@ export function UsernameRow({
 }: {
   user: { username?: string | null; name: string | null; email: string | null };
 }) {
-  const router = useRouter();
+  const app = useOptionalApp();
   const [username, setUsername] = React.useState<string | null>(user.username ?? null);
   React.useEffect(() => setUsername(user.username ?? null), [user.username]);
   const fallback = derivedHandle(user);
@@ -176,11 +176,11 @@ export function UsernameRow({
       }
       const next = body.username ?? local.username;
       setUsername(next);
+      app?.setUser({ username: next });
       setEditing(false);
       setCheck({ state: "idle" });
       toast.success(`Your username is now @${next}.`);
       requestAnimationFrame(() => changeRef.current?.focus());
-      router.refresh();
     } catch {
       toast.error("Couldn’t change your username.");
     } finally {

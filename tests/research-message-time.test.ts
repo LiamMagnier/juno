@@ -88,11 +88,9 @@ test("a message with no research fact is passed through untouched", async () => 
   assert.equal(looked, false);
 });
 
-test("the serializer, the web line and the native line all honour it", () => {
+test("the serializer and the native line both honour it", () => {
   const serializers = readFileSync("src/lib/serializers.ts", "utf8");
   assert.match(serializers, /activity: await refreshResearchFacts\(serializeActivity\(msg\.activity\), msg\.conversationId\)/);
-  const summary = readFileSync("src/lib/run/summary.ts", "utf8");
-  assert.match(summary, /if \(!\(research\.workedMs > 0\)\) return \[only\("researched"\)\]/);
   const native = readFileSync("native/Packages/JunoNativeKit/Sources/JunoChatKit/NativeRunPresentation.swift", "utf8");
   assert.match(native, /guard research\.workedMs > 0 else \{ return NativeRunPhrase\("Researched"\) \}/);
 });

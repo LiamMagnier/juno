@@ -211,61 +211,6 @@ function perProduct(node: ts.Expression | undefined, where: string): PerProduct 
   throw new Error(`${where}: cannot read a label from \`${bare.getText()}\``);
 }
 
-/** The products an element is drawn for, from the `isCode` guards above it. */
-function productsFor(node: ts.Node, boundary: ts.Node): ProductID[] {
-  let chat = true;
-  let code = true;
-  const conjuncts = (expression: ts.Expression): ts.Expression[] => {
-    const bare = unwrap(expression);
-    return ts.isBinaryExpression(bare) && bare.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-      ? [...conjuncts(bare.left), ...conjuncts(bare.right)]
-      : [bare];
-  };
-  let child: ts.Node = node;
-  let parent: ts.Node | undefined = node.parent;
-  while (parent && child !== boundary) {
-    if (
-      ts.isBinaryExpression(parent)
-      && parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-      && parent.right === child
-    ) {
-      for (const guard of conjuncts(parent.left)) {
-        if (guard.getText() === "!isCode") code = false;
-        if (guard.getText() === "isCode") chat = false;
-      }
-    }
-    if (ts.isConditionalExpression(parent) && unwrap(parent.condition).getText() === "isCode") {
-      if (parent.whenTrue === child) chat = false;
-      if (parent.whenFalse === child) code = false;
-    }
-    child = parent;
-    parent = parent.parent;
-  }
-  return PRODUCT_IDS.filter((id) => (id === "chat" ? chat : code));
-}
-
-/** The `isCode ? [...] : [...]` choice of row objects inside a function. */
-function rowsByProduct(root: ts.Node): Record<ProductID, ts.ObjectLiteralExpression[]> {
-  const isRowList = (node: ts.Expression) => {
-    const bare = unwrap(node);
-    return (
-      ts.isArrayLiteralExpression(bare)
-      && bare.elements.every((element) => ts.isObjectLiteralExpression(element) && property(element, "href"))
-    );
-  };
-  const choices = descendants(root).filter(
-    (node): node is ts.ConditionalExpression =>
-      ts.isConditionalExpression(node)
-      && unwrap(node.condition).getText() === "isCode"
-      && isRowList(node.whenTrue)
-      && isRowList(node.whenFalse),
-  );
-  assert.equal(choices.length, 1, "one `isCode ? [rows] : [rows]` choice");
-  const rows = (node: ts.Expression) =>
-    (unwrap(node) as ts.ArrayLiteralExpression).elements as unknown as ts.ObjectLiteralExpression[];
-  return { code: rows(choices[0].whenTrue), chat: rows(choices[0].whenFalse) };
-}
-
 /** `SidebarMotionIcon` kind → the registry expression it draws. */
 const MOTION_ICON_TABLE: Record<string, string> = (() => {
   const table = unwrap(variableNamed(MOTION_ICONS, "ICONS"));
@@ -331,44 +276,43 @@ function motionKinds(element: ts.JsxOpeningLikeElement): PerProduct | undefined 
   return glyph ? perProduct(attribute(glyph, "kind"), "the row's glyph") : undefined;
 }
 
-test("the action rows are New chat and Search, in order, in both products", () => {
+test("the action rows are New chat and Search, in order, in the unified sidebar", () => {
+  assert.equal(elements(APP_SIDEBAR, "ProductSwitch").length, 0, "no Chat | Code switcher in the web sidebar");
   const rows = elements(APP_SIDEBAR, "NavRow")
     .filter((row) => {
       const label = attribute(row, "label");
-      return label !== undefined && (stringOf(label) !== undefined || ts.isConditionalExpression(unwrap(label)));
+      return label !== undefined && stringOf(label) !== undefined;
     })
-    .map((row) => ({ label: perProduct(attribute(row, "label"), "NavRow"), kind: motionKinds(row) }));
+    .map((row) => ({ label: stringOf(attribute(row, "label")), kind: motionKinds(row)?.chat }));
+  const actions = CONTRACT.sidebar.chat.actions;
+  assert.deepEqual(
+    rows,
+    actions.map(({ label, kind }) => ({ label, kind })),
+    "unified action rows",
+  );
   for (const product of PRODUCT_IDS) {
-    const actions = CONTRACT.sidebar[product].actions;
-    assert.deepEqual(
-      rows.map((row) => ({ label: row.label[product], kind: row.kind?.[product] })),
-      actions.map(({ label, kind }) => ({ label, kind })),
-      `${product}'s action rows`,
-    );
-    for (const action of actions) assertKindWearsIcon(action, `sidebar.${product}.actions.${action.id}`);
+    for (const action of CONTRACT.sidebar[product].actions) assertKindWearsIcon(action, `sidebar.${product}.actions.${action.id}`);
   }
 });
 
-test("each product's destination rows are the contract's, in order", () => {
-  const rows = rowsByProduct(APP_SIDEBAR);
-  for (const product of PRODUCT_IDS) {
-    const drawn = rows[product].map((row) => ({
-      href: stringOf(property(row, "href")),
-      kind: stringOf(property(row, "kind")),
-      label: stringOf(property(row, "label")),
-    }));
-    const sidebar = CONTRACT.sidebar[product];
-    const links = sidebar.webDestinations ?? sidebar.destinations.map((destination) => ({ destination }));
-    const expected = links.map(({ destination: id, ...web }) => {
-      const destination = destinationByID.get(id);
-      assert.ok(destination, `destination ${id}`);
-      return { href: destination.href, kind: destination.kind, label: destination.label, ...web };
-    });
-    assert.deepEqual(drawn, expected, `${product}'s destinations`);
-  }
+test("the unified sidebar destination rows match the contract's primary destinations, in order", () => {
+  const decl = variableNamed(APP_SIDEBAR, "primaryDestinations");
+  const list = unwrap(decl);
+  assert.ok(ts.isArrayLiteralExpression(list), "primaryDestinations is a single unified array");
+  const drawn = (list.elements as unknown as ts.ObjectLiteralExpression[]).map((row) => ({
+    href: stringOf(property(row, "href")),
+    kind: stringOf(property(row, "kind")),
+    label: stringOf(property(row, "label")),
+  }));
+  const expected = CONTRACT.sidebar.chat.destinations.map((id) => {
+    const destination = destinationByID.get(id);
+    assert.ok(destination, `destination ${id}`);
+    return { href: destination.href, kind: destination.kind, label: destination.label };
+  });
+  assert.deepEqual(drawn, expected, "unified primary destinations");
 });
 
-test("each product's archive opens from the account menu, with the contract's label and glyph", () => {
+test("the archive opens from the account menu, with the contract's label and glyph", () => {
   /*
    * The web has no More row (the V3 shell): with no destinations left in it,
    * the row was only the archive, which now sits in the account menu. The
@@ -382,72 +326,52 @@ test("each product's archive opens from the account menu, with the contract's la
   assert.ok(menus.length >= 2, "the expanded and the rail account menus");
   for (const menu of menus) {
     assert.match(attribute(menu, "onOpenArchived")?.getText() ?? "", /setArchivedOpen\(true\)/, "each account menu opens the archive");
-    const labels = perProduct(attribute(menu, "archivedLabel"), "the archive row");
-    for (const product of PRODUCT_IDS) {
-      assert.equal(labels[product], CONTRACT.sidebar[product].more.archived.label, `${product}'s archive row`);
-    }
+    assert.equal(stringOf(attribute(menu, "archivedLabel")), CONTRACT.sidebar.chat.more.archived.label, "unified archive row");
   }
   const archiveRow = elements(USER_MENU_FILE, "MenuRow").find((row) => attribute(row, "onSelect")?.getText() === "onOpenArchived");
   assert.ok(archiveRow, "the account menu has an archive row");
   const icon = attribute(archiveRow, "icon")!;
   const glyph = [icon, ...descendants(icon)].find(ts.isJsxSelfClosingElement);
-  for (const product of PRODUCT_IDS) {
-    assert.equal(glyph && tagName(glyph), CONTRACT.sidebar[product].more.archived.icon, `${product}'s archive glyph`);
-  }
+  assert.equal(glyph && tagName(glyph), CONTRACT.sidebar.chat.more.archived.icon, "archive glyph");
 });
 
 // Orbit above Recent (owner, 16 Nov 2026: "put orbit higher than recent chat"):
 // the agents at work come before the list of past chats, which is the longest
 // thing in the column. The contract's ids give the labels; the web's order is
 // pinned here. (Recent used to follow Needs you directly.)
-test("the web Chat sidebar puts Orbit and project shortcuts before Recent", () => {
+test("the unified web sidebar puts Orbit and project shortcuts before Recent", () => {
   // Needs you is its own fold (`NeedsYouFold`), drawn above every Section.
   const needsYouFold = functionNamed(SIDEBAR, "NeedsYouFold");
   const needsYouLabel = descendants(needsYouFold)
     .filter((node) => ts.isJsxText(node) || ts.isJsxExpression(node))
     .map(childText)
     .find(Boolean);
-  const headings: { node: ts.Node; label: PerProduct }[] = [
+  const headings: { node: ts.Node; label: string }[] = [
     ...elements(APP_SIDEBAR, "NeedsYouFold").map((node) => ({
       node,
-      label: { chat: needsYouLabel ?? "", code: needsYouLabel ?? "" },
+      label: needsYouLabel ?? "",
     })),
     ...elements(APP_SIDEBAR, "Section").map((node) => ({
       node,
-      label: perProduct(attribute(node, "label"), "Section"),
+      label: stringOf(attribute(node, "label")) ?? "",
     })),
     // Orbit's head is a destination (it opens the roster), not a Section:
-    // `BRAND.orbit.label`, a link to /agents. (No glyph on it since the
-    // sidebar-nav polish: it sits on the headings' 16px edge.)
+    // `BRAND.orbit.label`, a link to /agents.
     ...elements(APP_SIDEBAR, "Link")
       .filter((node) => stringOf(attribute(node, "href")) === "/agents")
       .map((node) => ({
         node,
-        label: { chat: BrandNames.BRAND.orbit.label, code: BrandNames.BRAND.orbit.label },
+        label: BrandNames.BRAND.orbit.label,
       })),
   ].sort((a, b) => a.node.getStart() - b.node.getStart());
 
-  for (const product of PRODUCT_IDS) {
-    const drawn = headings
-      .filter((heading) => productsFor(heading.node, APP_SIDEBAR).includes(product))
-      .map((heading) => heading.label[product]);
-    if (product === "code") {
-      // The web's Code column draws Code's list of work in this list's place
-      // (code-work-list.tsx: needs you, working, recency, Settled, with an
-      // All projects filter), in the same recipes. The contract's Code
-      // sections stay the native shells' shape.
-      assert.deepEqual(drawn, [], "code draws none of Chat's sections");
-      assert.ok(
-        elements(APP_SIDEBAR, "CodeShellList").some((node) => productsFor(node, APP_SIDEBAR).join() === "code"),
-        "code's list is the work list",
-      );
-      assert.match(CODE_WORK_LIST_TEXT, /"All projects"/);
-      assert.match(CODE_WORK_LIST_TEXT, /<Section label=\{`Settled/);
-      continue;
-    }
-    const labels = new Map(CONTRACT.sidebar[product].sections.map(({ id, label }) => [id, label]));
-    assert.deepEqual(drawn, [labels.get("needsYou"), labels.get("agents"), "Project shortcuts", labels.get("recent")], "web Chat section headings");
-  }
+  assert.equal(elements(APP_SIDEBAR, "CodeShellList").length, 0, "unified sidebar lists all conversations together");
+  const labels = new Map(CONTRACT.sidebar.chat.sections.map(({ id, label }) => [id, label]));
+  assert.deepEqual(
+    headings.map((h) => h.label),
+    [labels.get("needsYou"), labels.get("agents"), "Project shortcuts", labels.get("recent")],
+    "unified web sidebar section headings",
+  );
 });
 
 test("pinned chats lead Recent: Chat has no Pinned chats section, on the web or the Mac", () => {

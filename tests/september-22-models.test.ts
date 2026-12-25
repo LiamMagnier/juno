@@ -36,6 +36,7 @@ const NEW_MODELS: Expected[] = [
   {
     id: "anthropic:claude-opus-5-5",
     providerModel: "claude-opus-5-5",
+    status: "legacy",
     family: "opus",
     adapter: "anthropic-native",
     url: "https://api.anthropic.com/v1/messages",

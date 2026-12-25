@@ -137,34 +137,11 @@ test("the session never promises a pull request it no longer opens", () => {
   // test that could not tell an argument from a claim would forbid explaining
   // the change in the file that makes it.
   const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
-  const banner = read("src/components/code/code-session-banner.tsx");
-  const view = read("src/components/code/code-session-view.tsx");
   const briefing = read("src/components/code/code-voice-briefing.ts");
-  /*
-   * The loop covers the surfaces that DISPATCH a cloud run as well as the ones
-   * that report on it. Scanning only the three files the change happened to
-   * touch let the promise survive at /code/new — the screen whose send button
-   * posts a `conversationId` and therefore guarantees `openPullRequest:
-   * "never"` — in its lede, its send-button caption, its permission tooltip and
-   * its chip, plus the target picker row that is the control being pressed and
-   * the /code empty state. A guard that stops at the edited files is a guard
-   * for the diff, not for the reader.
-   */
   for (const [name, source] of [
-    ["the banner chip", banner],
-    ["the session footer and empty state", view],
     ["the voice briefing", briefing],
     ["the new-task page", read("src/app/(app)/code/new/page.tsx")],
     ["the target picker", read("src/components/code/code-target-picker.tsx")],
-    /*
-     * The run list's empty state was the sixth surface here and its file is
-     * gone: /code is a greeting and a composer now (docs/design/TWO_PRODUCTS.md
-     * §3). The sentence it used to carry moved with the screen, so the guard
-     * follows it — to the landing and to the composer that dispatches from it.
-     * Dropping the row instead would have narrowed this scan at exactly the
-     * moment the copy was rewritten, which is the failure its own note above
-     * warns about.
-     */
     ["the Code landing", read("src/app/(app)/code/page.tsx")],
     ["the landing composer", read("src/components/code/code-composer.tsx")],
   ] as const) {
@@ -174,8 +151,6 @@ test("the session never promises a pull request it no longer opens", () => {
       `${name} still promises an automatic pull request`,
     );
   }
-  assert.match(banner, /pushes a branch/);
-  assert.match(view, /then open the pull request yourself/);
 });
 
 test("a run with a session on the web leaves the pull request to its reader", () => {

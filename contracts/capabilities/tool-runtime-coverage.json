@@ -59,7 +59,7 @@
       }
     },
     {
-      "id": "anthropic:claude-opus-5-5",
+      "id": "anthropic:claude-opus-5-6",
       "provider": "anthropic",
       "adapter": "anthropic-native",
       "vision": true,
@@ -84,7 +84,7 @@
       }
     },
     {
-      "id": "anthropic:claude-sonnet-5-5",
+      "id": "anthropic:claude-sonnet-5-6",
       "provider": "anthropic",
       "adapter": "anthropic-native",
       "vision": true,
@@ -134,7 +134,7 @@
       }
     },
     {
-      "id": "openai:gpt-6.2-astra",
+      "id": "openai:gpt-6.3-astra",
       "provider": "openai",
       "adapter": "openai-responses",
       "vision": true,
@@ -284,6 +284,31 @@
       }
     },
     {
+      "id": "google:gemini-helium",
+      "provider": "google",
+      "adapter": "gemini-native",
+      "vision": true,
+      "catalogAgenticTools": true,
+      "compatible": false,
+      "verdicts": {
+        "roundTrip": {
+          "verdict": "untested"
+        },
+        "parallel": {
+          "verdict": "untested"
+        },
+        "toolImages": {
+          "verdict": "untested"
+        },
+        "runCodeE2E": {
+          "verdict": "untested"
+        },
+        "skillE2E": {
+          "verdict": "untested"
+        }
+      }
+    },
+    {
       "id": "google:gemini-4-neon",
       "provider": "google",
       "adapter": "gemini-native",
@@ -309,57 +334,7 @@
       }
     },
     {
-      "id": "google:gemini-4-hydrogen",
-      "provider": "google",
-      "adapter": "gemini-native",
-      "vision": true,
-      "catalogAgenticTools": true,
-      "compatible": false,
-      "verdicts": {
-        "roundTrip": {
-          "verdict": "untested"
-        },
-        "parallel": {
-          "verdict": "untested"
-        },
-        "toolImages": {
-          "verdict": "untested"
-        },
-        "runCodeE2E": {
-          "verdict": "untested"
-        },
-        "skillE2E": {
-          "verdict": "untested"
-        }
-      }
-    },
-    {
       "id": "google:gemini-4-carbon",
-      "provider": "google",
-      "adapter": "gemini-native",
-      "vision": true,
-      "catalogAgenticTools": true,
-      "compatible": false,
-      "verdicts": {
-        "roundTrip": {
-          "verdict": "untested"
-        },
-        "parallel": {
-          "verdict": "untested"
-        },
-        "toolImages": {
-          "verdict": "untested"
-        },
-        "runCodeE2E": {
-          "verdict": "untested"
-        },
-        "skillE2E": {
-          "verdict": "untested"
-        }
-      }
-    },
-    {
-      "id": "google:gemini-4-argon",
       "provider": "google",
       "adapter": "gemini-native",
       "vision": true,
@@ -459,7 +434,7 @@
       }
     },
     {
-      "id": "meta:muse-ember-1.0",
+      "id": "meta:muse-ember-1.1",
       "provider": "meta",
       "adapter": "openai-compatible",
       "vision": true,
@@ -559,10 +534,10 @@
       }
     },
     {
-      "id": "zhipu:glm-5.3",
+      "id": "zhipu:glm-5.4",
       "provider": "zhipu",
       "adapter": "openai-compatible",
-      "vision": false,
+      "vision": true,
       "catalogAgenticTools": true,
       "compatible": false,
       "verdicts": {
@@ -573,8 +548,7 @@
           "verdict": "untested"
         },
         "toolImages": {
-          "verdict": "not_applicable",
-          "note": "No vision."
+          "verdict": "untested"
         },
         "runCodeE2E": {
           "verdict": "untested"
@@ -740,6 +714,31 @@
     {
       "id": "zhipu:glm-4.6v-flash",
       "provider": "zhipu",
+      "adapter": "openai-compatible",
+      "vision": true,
+      "catalogAgenticTools": true,
+      "compatible": false,
+      "verdicts": {
+        "roundTrip": {
+          "verdict": "untested"
+        },
+        "parallel": {
+          "verdict": "untested"
+        },
+        "toolImages": {
+          "verdict": "untested"
+        },
+        "runCodeE2E": {
+          "verdict": "untested"
+        },
+        "skillE2E": {
+          "verdict": "untested"
+        }
+      }
+    },
+    {
+      "id": "moonshot:kimi-k3.2-flash",
+      "provider": "moonshot",
       "adapter": "openai-compatible",
       "vision": true,
       "catalogAgenticTools": true,
@@ -1221,7 +1220,7 @@
       }
     },
     {
-      "id": "minimax:MiniMax-M3",
+      "id": "minimax:MiniMax-M4",
       "provider": "minimax",
       "adapter": "openai-compatible",
       "vision": true,

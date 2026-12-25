@@ -36,11 +36,13 @@ export interface GeneratedAudio {
  */
 export const LYRIA_TIMEOUT_MS = 240_000;
 
-/** Flat per-request price in micro-USD, from Google's pricing page (2026-10-03). */
+/** Flat per-request price in micro-USD, from Google's pricing page. */
+export const LYRIA_4_MICRO_USD = 100_000; // Lyria 4: $0.10 per song
 export const LYRIA_SONG_MICRO_USD = 80_000; // Lyria 3.5 and Lyria 3 Pro: $0.08 per song
 export const LYRIA_CLIP_MICRO_USD = 40_000; // Lyria 3 Clip: $0.04 per 30s clip
 
 export function audioRequestCostMicroUsd(modelId: string): number {
+  if (/lyria-4\b/i.test(modelId)) return LYRIA_4_MICRO_USD;
   return /clip/i.test(modelId) ? LYRIA_CLIP_MICRO_USD : LYRIA_SONG_MICRO_USD;
 }
 

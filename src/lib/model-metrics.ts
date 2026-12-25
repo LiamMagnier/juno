@@ -64,8 +64,10 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     // BEFORE the generic opus row, which this id also matches: 5.5 is priced
     // $4/$20. Official price/context; the grades stay positioning estimates
     // (Opus 5's) until a benchmark covers it.
+    { hints: ["opus-5-6"], metric: official(4, 20, 1_000_000, 4, 10) },
     { hints: ["opus-5-5"], metric: official(4, 20, 1_000_000, 4, 9) },
     { hints: ["opus"], metric: official(5, 25, 1_000_000, 4, 9) }, // II 55.7 · 56 tok/s
+    { hints: ["sonnet-5-6"], metric: official(2, 10, 1_000_000, 5, 9) },
     // Sonnet 5.5 (2026-09-28): $2/$10, 1M, 128K out. Same price as Sonnet 5;
     // the grade stays Sonnet 5's until a benchmark covers it.
     { hints: ["sonnet-5-5"], metric: official(2, 10, 1_000_000, 5, 9) },
@@ -78,6 +80,7 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     { hints: ["haiku"], metric: official(1, 5, 200_000, 6, 5) }, // II 29.6 (reasoning) · 94 tok/s
   ],
   openai: [
+    { hints: ["gpt-6.3-astra"], metric: official(8, 40, 1_050_000, 4, 10) },
     { hints: ["gpt-6.2-astra"], metric: official(8, 40, 1_050_000, 4, 10) },
     { hints: ["gpt-6.2-sol"], metric: official(2, 10, 1_050_000, 5, 9) },
     { hints: ["gpt-6-astra"], metric: official(10, 50, 1_050_000, 4, 10) }, // official price/context; speed is positioning-based pending benchmark coverage
@@ -124,6 +127,7 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     { hints: ["gpt-5"], metric: metric(1.25, 10, 400_000, 5, 6) },
   ],
   google: [
+    { hints: ["gemini-helium"], metric: official(1.5, 7.5, 1_048_576, 9, 9) },
     { hints: ["gemini-4-neon"], metric: official(3, 15, 1_048_576, 7, 9) },
     // Hints are AND'd (every() in familyMetric), so the old single row with all
     // three ids could never match anything: 3.8 and 3.7 fell to the generic
@@ -165,6 +169,7 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     // it would change which model the routers choose.
     // Muse Wonder 1.0 (dev.meta.ai, 2026-10-14): $4 / $20, 1M, Meta's new
     // frontier tier above Spark. Grades are positioning estimates, as below.
+    { hints: ["muse-ember-1.1"], metric: official(0.07, 0.35, 1_048_576, 8, 7) },
     { hints: ["muse-ember"], metric: official(0.1, 0.5, 1_048_576, 8, 6) },
     { hints: ["muse-wonder"], metric: metric(4, 20, 1_048_576, 5, 10) },
     { hints: ["muse-spark-1.3-contributor"], metric: metric(0.1, 0.2, 1_048_576, 6, 8) },
@@ -192,8 +197,8 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     { hints: ["llama"], metric: metric(0.35, 0.85, 1_000_000, 7, 2) },
   ],
   zhipu: [
-    // Rates: docs.z.ai/guides/overview/pricing (2026-10-04), which now lists
-    // 5.3 at the same $1.40/$4.40 as 5.2 and 5.1.
+    // Rates: docs.z.ai/guides/overview/pricing. 5.4, 5.3, 5.2 and 5.1 share $1.40/$4.40.
+    { hints: ["glm-5.4"], metric: official(1.4, 4.4, 1_000_000, 9, 9) },
     { hints: ["glm-5.3-flashx"], metric: official(0.37, 1.25, 1_000_000, 10, 8) },
     { hints: ["glm-5.3-flash"], metric: official(0.15, 0.5, 1_000_000, 8, 8) },
     { hints: ["glm-5.3"], metric: official(1.4, 4.4, 1_000_000, 9, 9) },
@@ -221,6 +226,8 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     { hints: ["glm"], metric: metric(0.6, 2.2, 200_000, 6, 5) },
   ],
   moonshot: [
+    // K3.2 Flash (2026-12): $0.30/$1.20, cached $0.006, 1M ctx.
+    { hints: ["k3.2", "flash"], metric: official(0.3, 1.2, 1_048_576, 8, 8) },
     // K3.1 Pro / Highspeed (2026-10-23): $2/$10 and $4/$20, 1M ctx. Not yet in
     // model-rates.generated.ts (the 2026-10-25 audit could not fetch Moonshot's
     // pricing page); read from search-indexed copies of kimi.ai's pricing page.
@@ -281,6 +288,8 @@ const FAMILY_RULES: Partial<Record<Provider, FamilyRule[]>> = {
     { hints: ["grok"], metric: metric(2, 6, 1_000_000, 6, 6) },
   ],
   minimax: [
+    // MiniMax M4 (2026-12-03): $0.80/$3.10, cached $0.05, 1M ctx.
+    { hints: ["m4"], metric: official(0.8, 3.1, 1_000_000, 7, 9) },
     // M3.1 Flash Preview: M Plan only, no pay-as-you-go rate; priced as M3.
     { hints: ["m3.1", "preview"], metric: metric(0.3, 1.2, 1_000_000, 7, 7) },
     // M3.1 Flash GA (2026-10-19): pay-as-you-go $0.15/$0.60, flat, 1M ctx
@@ -498,7 +507,8 @@ const LINE_RANK: Record<string, number> = {
   "google:carbon": 0,
   "google:argon": 1,
   "google:neon": 2,
-  "google:hydrogen": 3,
+  "google:helium": 3,
+  "google:hydrogen": 4,
 };
 
 export function sortModelsForDisplay<T extends ModelInfo>(models: T[]): T[] {
@@ -776,9 +786,10 @@ export function reasoningCaps(model: ModelInfo): ReasoningCaps {
       // Fable and Mythos (effort docs, 2026-10-04) — the 5.0 row used to fall
       // to caps()'s `medium` and show a default the API never runs at.
       if (id.includes("fable") || id.includes("mythos")) return caps(LMHXM, false, false, "high");
-      // Opus 5.5: adaptive and always on like Fable 5.1 (disabled → 400), on
-      // the same ladder, but the API's own default is medium rather than high.
-      if (id.includes("opus-5-5")) return caps(LMHXM, false, false, "medium");
+      // Opus 5.5, Opus 5.6 and Sonnet 5.6: adaptive and always on like Fable
+      // (`disabled` and `between_tools` → 400), on the same ladder, defaulting
+      // to medium rather than high.
+      if (id.includes("opus-5-5") || id.includes("opus-5-6") || id.includes("sonnet-5-6")) return caps(LMHXM, false, false, "medium");
       // Opus 4.5: manual budget_tokens only (no adaptive); effort API is
       // supported alongside budget but we still expose LMH for the slider.
       if (id.includes("opus-4-5")) return caps(LMH, true); // no xhigh, no max
@@ -800,9 +811,9 @@ export function reasoningCaps(model: ModelInfo): ReasoningCaps {
       // page (developers.openai.com/api/docs/models/<id>, re-read 2026-10-04),
       // with that page's default. Instant (canDisable) only where `none` is
       // listed.
-      // GPT-6 Astra and GPT-6.1 Sol: low|medium(default)|high|xhigh|max — no
-      // `none` and no `minimal`, so no Instant option the API would reject.
-      if (/^gpt-6(?:-astra|\.1-sol|\.2-(?:astra|sol))$/.test(id)) return caps(LMHXM, false, false, "medium");
+      // GPT-6 Astra, 6.1 Sol, 6.2 Astra/Sol, and 6.3 Astra: low|medium(default)|
+      // high|xhigh|max — no `none` and no `minimal`, so no Instant option.
+      if (/^gpt-6(?:-astra|\.1-sol|\.2-(?:astra|sol)|\.3-astra)$/.test(id)) return caps(LMHXM, false, false, "medium");
       // GPT-6 Sol/Luna and GPT-5.6 Sol/Terra/Luna list none|low|medium|high|
       // xhigh|max, default medium.
       if (id.includes("gpt-6-sol") || id.includes("gpt-6-luna")) return caps(LMHXM, true, false, "medium");
@@ -840,6 +851,8 @@ export function reasoningCaps(model: ModelInfo): ReasoningCaps {
       // through to the unknown-model branch and losing its thinking selector.
       // Gemini 4 Argon: low | medium | high, default medium ("On (medium)"
       // in Google's thinking table, read 2026-10-14). No off, no minimal.
+      // Gemini Helium (2026-12): five thinking levels minimal|low|medium|high(default)|xhigh.
+      if (id === "gemini-helium") return caps(["minimal", ...LMHX], false, false, "high");
       if (/^gemini-4-(hydrogen|neon)$/.test(id)) return caps(LMHX, false, false, "high");
       if (/4-(argon|carbon)$/.test(id)) return caps(LMH, false, false, "medium");
       if (/3\.[78]-flash/.test(id)) return caps(LMH, false, false, "medium");
@@ -911,12 +924,10 @@ export function reasoningCaps(model: ModelInfo): ReasoningCaps {
       if (id.includes("v4") || id.includes("deepseek-flash")) return caps(["low", "high", "max"], true); // thinking on/off + effort
       return caps([], false); // deepseek-reasoner: always on, no control
     case "zhipu":
-      // GLM-5.3: reasoning is ALWAYS on — `thinking: {type: "disabled"}` makes
-      // the request fail — and its depth is the top-level `reasoning_effort`
-      // enum low|high|max, default max (docs.z.ai/guides/llm/glm-5.3, read
-      // 2026-10-04: "Any other input will result in an error"). So a ladder,
-      // no Instant, and the API's own default.
-      if (id.includes("glm-5.3")) return caps(["low", "high", "max"], false, false, "max");
+      // GLM-5.3 and GLM-5.4: reasoning is ALWAYS on — `thinking: {type: "disabled"}`
+      // makes the request fail — and depth is top-level `reasoning_effort`
+      // low|high|max, default max.
+      if (id.includes("glm-5.3") || id.includes("glm-5.4")) return caps(["low", "high", "max"], false, false, "max");
       // GLM-5.2 takes reasoning_effort too, but only two depths are real
       // (docs.z.ai/guides/capabilities/thinking): low/medium→high, xhigh→max,
       // and none/minimal STOP thinking — the old minimal…max ladder offered a
@@ -952,6 +963,9 @@ export function reasoningCaps(model: ModelInfo): ReasoningCaps {
       // medium/xhigh are not offered by K3. openai-compat.ts routes K3 (and only
       // K3) on Moonshot through the reasoning_effort send path.
       // Default max (platform.kimi.ai/docs/guide/use-reasoning-effort).
+      // Kimi K3.2 Flash: always on, full reasoning_effort ladder low..max, default max.
+      if (id.includes("k3.2")) return caps(LMHXM, false, false, "max");
+      // Kimi K3 / K3.1: always on, reasoning_effort low|high|max, default max.
       if (id.includes("k3")) return caps(["low", "high", "max"], false, false, "max");
       if (id.includes("k2.7")) return caps([], false); // "disabled" is rejected — always on
       return caps([], true, true); // k2.6: thinking enabled/disabled
@@ -974,16 +988,15 @@ export function reasoningCaps(model: ModelInfo): ReasoningCaps {
       // Contributor-tier models", so the contributor id keeps 1.2's ladder.
       // Muse Wonder 1.0: "minimal" to "max" (dev.meta.ai/docs/models,
       // 2026-10-14). `max` stays standard Wonder; Wonder Full is Muse Code only.
-      if (id === "muse-ember-1.0") return caps(["minimal", ...LMHXM], false, false, "max");
+      if (id === "muse-ember-1.0" || id === "muse-ember-1.1") return caps(["minimal", ...LMHXM], false, false, "max");
       if (id.includes("muse-wonder")) return caps(["minimal", ...LMHXM], false);
       if (id.includes("muse-spark-1.3") && !id.includes("contributor")) return caps(["minimal", ...LMHXM], false);
       if (id.includes("muse-spark")) return caps(["minimal", ...LMHX], false);
       return caps([], false); // retired Llama ids resolving through migration
     case "minimax":
-      // M3.1 Flash Preview always thinks ("disabled" is a 400) and is the one
-      // MiniMax that tunes depth: reasoning_effort low…max, default max
-      // (platform.minimax.io text-chat-openai, read 2026-10-04).
-      if (id.includes("m3.1")) return caps(LMHXM, false, false, "max");
+      // M4 and M3.1 Flash always think ("disabled" is a 400) and tune depth via
+      // reasoning_effort low..max, default max.
+      if (id.includes("m4") || id.includes("m3.1")) return caps(LMHXM, false, false, "max");
       if (id.includes("m3")) return caps([], true, true); // adaptive/disabled toggle
       return caps([], false); // M2.x: thinking param ignored, always on
     case "mimo":

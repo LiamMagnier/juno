@@ -41,14 +41,20 @@ describe("public model comparisons", () => {
       assert.notEqual(p.a, p.b);
     }
     for (const [use, suffix] of [["general", ""], ["coding", "-for-coding"], ["writing", "-for-writing"]]) {
-      const current = `claude-opus-5-5-vs-gpt-6-2-sol${suffix}`;
+      const latest = `claude-opus-5-6-vs-gpt-6-2-sol${suffix}`;
+      const prevOpus = `claude-opus-5-5-vs-gpt-6-2-sol${suffix}`;
       const previous = `claude-opus-5-5-vs-gpt-6-1-sol${suffix}`;
-      assert.equal(findPair(current)?.use, use);
-      assert.equal(findPair(current)?.b, "openai:gpt-6.2-sol");
+      assert.equal(findPair(latest)?.use, use);
+      assert.equal(findPair(latest)?.a, "anthropic:claude-opus-5-6");
+      assert.equal(findPair(latest)?.b, "openai:gpt-6.2-sol");
+      assert.equal(findPair(prevOpus)?.use, use);
+      assert.equal(findPair(prevOpus)?.b, "openai:gpt-6.2-sol");
       assert.equal(findPair(previous)?.use, use);
       assert.equal(findPair(previous)?.b, "openai:gpt-6.1-sol");
+      assert.ok(comparisonSlugs().includes(prevOpus), `${prevOpus} remains a real static page`);
       assert.ok(comparisonSlugs().includes(previous), `${previous} remains a real static page`);
     }
+    assert.equal(findPair("claude-opus-5-6-vs-gpt-6-3-astra")?.b, "openai:gpt-6.3-astra");
     assert.equal(findPair("claude-opus-5-5-vs-gpt-6-2-astra")?.b, "openai:gpt-6.2-astra");
     assert.equal(findPair("claude-opus-5-5-vs-gpt-6-astra")?.b, "openai:gpt-6-astra");
     assert.equal(findPair("not-a-pair"), undefined);

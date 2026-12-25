@@ -207,8 +207,7 @@ test("a fetched page reaches the model whole, with its closing marker", () => {
 test("model-written code never runs on this host", async () => {
   const { existsSync, readdirSync } = await import("node:fs");
   assert.equal(existsSync(new URL("../src/lib/code-interpreter.ts", import.meta.url)), false, "the falling-back wrapper is gone");
-  const sandbox = readFileSync(new URL("../src/lib/sandbox/python.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(sandbox, /child_process|spawn\(|execFile/, "no host executor remains");
+  assert.equal(existsSync(new URL("../src/lib/sandbox/python.ts", import.meta.url)), false, "no host python sandbox module remains");
 
   const source = readFileSync(new URL("../src/lib/agent/code.ts", import.meta.url), "utf8");
   const imports = source

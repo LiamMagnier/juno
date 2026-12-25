@@ -59,6 +59,12 @@ export const WORK_DEFAULT_MODEL: ModelId = DEFAULT_MODEL;
  * explain.
  */
 export function isWorkCapableModel(model: ModelInfo): boolean {
+  // OpenAI GPT-6+ chat models (e.g. gpt-6.2-sol, gpt-6.2-astra, gpt-6.3-astra)
+  // declare `api: "responses"` and are routed through `OpenAIResponsesAdapter`
+  // in agent-core (`registry.ts` + `proxy.ts`). Older Responses-only models
+  // (e.g. `gpt-5.5-pro`, `gpt-5.3-codex`) remain excluded from Work.
+  const supportedResponses =
+    model.api === "responses" && model.provider === "openai" && /^gpt-6(?:\.\d+)?-/i.test(model.providerModel);
   return (
     model.modality === "chat" &&
     // The whole point of a Work run. Everything else on this list is about
@@ -70,9 +76,7 @@ export function isWorkCapableModel(model: ModelInfo): boolean {
     // produced runs that left the plan untouched and failed while costing real
     // tokens. See `ModelInfo.agenticTools`.
     model.agenticTools &&
-    // The proxy provider speaks /chat/completions or /v1/messages, not the
-    // Responses API. `model-catalog-api.ts` draws this same line for Code.
-    model.api !== "responses" &&
+    (model.api !== "responses" || supportedResponses) &&
     !model.comingSoon &&
     model.status !== "deprecated"
   );

@@ -16,6 +16,7 @@ import type { ClientAgent } from "@/lib/agents/types";
 import type { AgentExecutionTarget } from "@/lib/agents/domain";
 import type { ClientWorkHost } from "@/lib/work/serializers";
 import { PRODUCT_NAME } from "@/lib/brand/names";
+import { openSettings } from "@/components/settings/settings-sections";
 import { cn } from "@/lib/utils";
 import { composerChevronClass, composerChipClass } from "@/components/ui/composer-shell";
 import { AgentFace } from "./agent-face";
@@ -256,12 +257,13 @@ export function OrbitComputers({
           Computers
         </h2>
         {macs.length > 0 ? (
-          <Link
-            href="/settings?section=devices"
+          <button
+            type="button"
+            onClick={() => openSettings("devices")}
             className="ml-auto rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
             Manage
-          </Link>
+          </button>
         ) : null}
       </div>
       <ul className="nest-card nest-p-1 flex flex-col border border-foreground/[0.08] bg-card">

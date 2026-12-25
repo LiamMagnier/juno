@@ -13,6 +13,8 @@ import { AUTO_MODEL_ID_SETTING, chatModels, providerName } from "@/components/se
 import { SaveStatus, useSaveStates } from "@/components/settings/save-status";
 import { useSettingsSave } from "@/components/settings/use-settings-save";
 import { SettingRow, SettingsGroup } from "@/components/settings/setting-row";
+import { CodeConnectionsGroups } from "@/components/settings/sections/connections";
+import { GenerationModels } from "@/components/settings/sections/code";
 import { resolveModel, type ModelInfo } from "@/lib/models";
 import { PRODUCT_NAME } from "@/lib/brand/names";
 import { ModelRowStatusBadges } from "@/components/chat/model-compatibility-badges";
@@ -327,6 +329,9 @@ export function ModelsSection() {
           pinned.map((m) => <PinnedModelRow key={m.id} model={m} onUnpin={() => toggleFavorite(m.id)} />)
         )}
       </SettingsGroup>
+
+      <GenerationModels />
+      <CodeConnectionsGroups />
     </>
   );
 }

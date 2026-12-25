@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SettingsGroup, SettingsInlineError } from "@/components/settings/setting-row";
 import { ThisBrowserGroups } from "@/components/settings/sections/remote";
 import { IMessageGroup } from "@/components/settings/sections/imessage";
+import { AgentDefaults, PermissionDefaults, WorkLogDefaults } from "@/components/settings/sections/code";
 import { WorkList } from "@/components/work/shell/work-section";
 import { WorkHostRow } from "@/components/work/work-host-row";
 import { WorkRowSkeletons } from "@/components/work/shell/work-states";
@@ -74,6 +75,10 @@ export function DevicesSection() {
       <ThisBrowserGroups />
       {/* Texting your agents from your phone; drawn only when the server offers it. */}
       <IMessageGroup />
+      {/* Workspace execution defaults: access level, team preset/budget, and work log detail. */}
+      <PermissionDefaults />
+      <AgentDefaults />
+      <WorkLogDefaults />
     </>
   );
 }

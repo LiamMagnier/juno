@@ -14,7 +14,7 @@ import * as React from "react";
 import "@/components/code/v2/code-v2.css";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { composerChipClass } from "@/components/ui/composer-shell";
-import { Icon } from "@/components/ui/juno-icons";
+import { ScrollText } from "@/components/ui/icons";
 import { useDevicePresence } from "@/components/code/code-session-meta";
 import { SkillsPanel } from "@/components/code/v2/skills";
 import { readRepoSkills, useCodeSkills, type CodeSkillsState } from "@/components/code/v2/use-code-skills";
@@ -94,7 +94,7 @@ export function LandingSkillsChip({ skills, disabled }: { skills: CodeSkillsStat
           onPointerEnter={skills.load}
           className={cn(composerChipClass, "max-w-full", active && "text-foreground")}
         >
-          <Icon name="skills" size={14} />
+          <ScrollText className="size-3.5" aria-hidden />
           <span className="min-w-0 truncate">{label}</span>
         </button>
       </PopoverTrigger>

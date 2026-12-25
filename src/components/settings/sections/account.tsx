@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Camera, Loader2 } from "@/components/ui/icons";
 import { requiresViewerCredentials } from "@/lib/image-source";
@@ -45,8 +44,7 @@ import { initialsFor } from "@/components/settings/format";
  * live once, in Notifications.
  */
 export function AccountSection() {
-  const router = useRouter();
-  const { user, quota } = useApp();
+  const { user, setUser, quota } = useApp();
   const saves = useSaveStates();
   const plan = PLANS[quota.plan];
   const email = user.email ?? "";
@@ -64,8 +62,8 @@ export function AccountSection() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "Upload failed.");
       setAvatar(d.url);
+      setUser({ image: d.url });
       toast.success("Profile picture updated.");
-      router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn’t update the picture.");
     } finally {
@@ -95,7 +93,7 @@ export function AccountSection() {
         toast.error("Couldn’t save your name.");
         return false;
       }
-      router.refresh();
+      setUser({ name: value || null });
       return true;
     });
     setSavingName(false);

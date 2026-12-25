@@ -175,9 +175,9 @@ describe("auto-model and training tiers", () => {
   });
 
   it("selects an available Meta model that does not train on prompts", () => {
-    // Ember is the cheapest non-training Meta model for this prompt.
+    // Ember 1.1 is the cheapest current non-training Meta model for this prompt.
     withOnlyMeta(() => {
-      assert.equal(pickAutoModel({ message: "write me a haiku", plan: "PRO" }).model.id, "meta:muse-ember-1.0");
+      assert.equal(pickAutoModel({ message: "write me a haiku", plan: "PRO" }).model.id, "meta:muse-ember-1.1");
     });
   });
 });

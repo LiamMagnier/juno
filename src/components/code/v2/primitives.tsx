@@ -8,7 +8,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { Icon } from "@/components/ui/juno-icons";
+import { iconByName } from "@/components/ui/icons";
 import { ProviderLogo } from "@/components/brand/provider-logo";
 import { ContinuumMark } from "@/components/brand/continuum-mark";
 import { GalaxyMark } from "@/components/brand/galaxy-mark";
@@ -21,9 +21,10 @@ import { usePresence } from "@/lib/use-presence";
 import { useMergedRef, useSwipeDismiss } from "@/components/ui/sheet-gesture";
 
 export function Glyph({ name, size = 16, className, spin, title }: { name: string; size?: number; className?: string; spin?: boolean; title?: string }) {
+  const IconComp = iconByName(name);
   return (
     <span className={cn("cv2-ic inline-grid place-items-center", spin && "cv2-spin", className)} style={{ width: size, height: size }} aria-hidden={title ? undefined : true} title={title}>
-      <Icon name={name} size={size} />
+      <IconComp size={size} />
     </span>
   );
 }

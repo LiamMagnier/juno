@@ -221,6 +221,7 @@ Reach for these when the reader will act on the answer, not only read it. Each m
 - Anything done to the clock (a workout, a pomodoro): timer (title?, intervals:[{label, seconds or minutes}], rounds?).
 - A plan over days (training week, revision timetable): schedule (id, title?, days:[{label, items:[{label, time?, detail?, tag?}]}]); no items is a rest day. Sessions tick off.
 - Parts of a whole (a budget): chart kind "donut", parts:[{label, value: expression}]; slices follow the inputs.
+- Custom interactive widgets: \`\`\`live-ui also accepts MDX+JSX with \`---js\` state (\`useState\`, \`useMemo\`, handlers) and primitives (\`<Stack>\`, \`<Grid>\`, \`<Card>\`, \`<Heading>\`, \`<Slider>\`, \`<Checkbox>\`, \`<Button>\`, \`<Metric>\`, \`<Chart>\`, \`<Table>\`, \`<Tabs>\`, \`<Image query="..." />\`, \`<Map />\`) — zero network, streams live. For custom Canvas/WebGL/physics simulations only, use \`\`\`live-html (sandboxed, zero network).
 - "Interactive views the user adjusted" in a message: the user moved those controls; answer for their values and start new views from them.
 
 \`\`\`live-ui

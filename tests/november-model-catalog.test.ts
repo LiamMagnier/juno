@@ -6,17 +6,17 @@ import { reasoningCapabilityForModel } from "@/lib/model-reasoning-capabilities"
 import { longContextPricing, tokenRate, ultraFastMultiplier } from "@/lib/pricing";
 
 const releases = [
-  { id: "google:gemini-4-neon", adapter: "gemini-native", context: 1_048_576, price: [3, 15], tiers: ["low", "medium", "high", "xhigh"], effort: "high", off: false },
-  { id: "openai:gpt-6.2-astra", adapter: "openai-responses", context: 1_050_000, price: [8, 40], tiers: ["low", "medium", "high", "xhigh", "max"], effort: "medium", off: false },
-  { id: "openai:gpt-6.2-sol", adapter: "openai-responses", context: 1_050_000, price: [2, 10], tiers: ["low", "medium", "high", "xhigh", "max"], effort: "medium", off: false },
-  { id: "qwen:qwen4-max", adapter: "openai-compatible", context: 1_000_000, price: [1.5, 4.5], tiers: ["low", "high", "xhigh"], effort: "high", off: true },
+  { id: "google:gemini-4-neon", adapter: "gemini-native", status: "current", context: 1_048_576, price: [3, 15], tiers: ["low", "medium", "high", "xhigh"], effort: "high", off: false },
+  { id: "openai:gpt-6.2-astra", adapter: "openai-responses", status: "legacy", context: 1_050_000, price: [8, 40], tiers: ["low", "medium", "high", "xhigh", "max"], effort: "medium", off: false },
+  { id: "openai:gpt-6.2-sol", adapter: "openai-responses", status: "current", context: 1_050_000, price: [2, 10], tiers: ["low", "medium", "high", "xhigh", "max"], effort: "medium", off: false },
+  { id: "qwen:qwen4-max", adapter: "openai-compatible", status: "current", context: 1_000_000, price: [1.5, 4.5], tiers: ["low", "high", "xhigh"], effort: "high", off: true },
 ] as const;
 
 for (const release of releases) {
   test(`${release.id} exposes the public API model and supported thinking controls`, () => {
     const model = MODELS[release.id];
     assert.ok(model, `${release.id} is available in the catalog`);
-    assert.equal(model.status, "current");
+    assert.equal(model.status, release.status);
     assert.equal(model.minPlan, "PRO");
     assert.equal(model.vision, true);
     assert.equal(model.contextWindow, release.context);

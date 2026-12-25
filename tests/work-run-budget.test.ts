@@ -201,7 +201,6 @@ test("no surface still promises a ceiling that no longer exists", () => {
   // places that read the plan table out loud.
   for (const file of [
     "../src/components/work/clarify/run-disclosure.tsx",
-    "../src/components/work/voice/work-voice-briefing.ts",
     "../src/components/work/work-schedule-editor.tsx",
     "../src/components/work/work-detail-panels.tsx",
   ]) {

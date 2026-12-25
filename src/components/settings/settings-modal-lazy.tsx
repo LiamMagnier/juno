@@ -1,54 +1,44 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+import { MotionConfig } from "framer-motion";
 import {
   DEFAULT_SETTINGS_SECTION,
   resolveSettingsSection,
   settingsHref,
   type SettingsSectionId,
 } from "@/components/settings/settings-sections";
+import type { SettingsOpenedVia } from "@/components/settings/settings-modal";
 import { applyFontSize, readFontSize } from "@/components/settings/font-size";
+import { useUiPref } from "@/lib/ui-prefs";
+import { framerReducedMotion } from "@/lib/motion-preference";
+
+const SettingsModal = dynamic(
+  () => import("@/components/settings/settings-modal").then((m) => m.SettingsModal),
+  { ssr: false }
+);
 
 /**
  * The settings modal's frame and dialog, fetched when it is first wanted
  * rather than with the shell.
  *
- * It was a static import in `(app)/layout.tsx`, so every app route downloaded
- * and compiled its whole dependency tree before it could hydrate, and that
- * tree is not small (Markdown previews pull react-markdown, highlight.js
- * grammars and KaTeX). `next/dynamic` with `ssr: false` is not allowed in a
- * Server Component, and the layout is one, so the boundary lives here, in the
- * smallest client component that can hold it.
+ * Opening Settings from anywhere in the app mounts a true Radix overlay over
+ * the live workspace (Chat, Projects, Library, etc.) without changing the URL
+ * or unmounting the active page, so there is never an empty scrim void or a
+ * reload when opening or closing Settings.
  *
- * THE STATE LIVES HERE, NOT IN THE CHUNK. This component is in the shell, so
- * its listeners exist from hydration: the `juno:settings` event and ⌘, used
- * to be heard only once the lazy chunk had loaded, and an early click on the
- * sidebar's gear did nothing. The chunk mounts on the first open and is
- * fetched ahead of that when the browser is idle, so the first open does not
- * wait on the network.
+ * On `/settings` itself (direct URL visit, Stripe portal return, email link),
+ * the route renders an in-flow page inside `<main>`, and `juno:settings`
+ * updates `?section=` in place rather than stacking a modal over itself.
  *
- * ON /settings THE PAGE IS THE SETTINGS. An open request there navigates the
- * page to the section instead of stacking the same content in a modal over
- * itself, and ⌘, is swallowed rather than acted on.
- *
- * `MotionConfig reducedMotion="user"` because the layout mounts this beside
- * `AppShell`, not inside it, so the shell's own MotionConfig never reaches the
- * modal.
+ * Renders `null` until opened so zero useId values enter the initial SSR HTML.
  */
 
 const RETURN_KEY = "alevr:settings-return";
 
-function rememberReturnPath() {
-  try {
-    window.sessionStorage.setItem(RETURN_KEY, window.location.pathname + window.location.search);
-  } catch {
-    // Storage blocked: "Back to app" falls back to /chat.
-  }
-}
-
-/** Where "Back to app" goes: the page settings was opened from, else /chat. */
+/** Where "Back to chat" on the standalone `/settings` page goes. */
 export function readReturnPath(): string {
   try {
     const path = window.sessionStorage.getItem(RETURN_KEY);
@@ -62,38 +52,59 @@ export function readReturnPath(): string {
 export function SettingsModalLazy() {
   const router = useRouter();
   const pathname = usePathname();
+  const [motionPreference] = useUiPref("motion");
   const onSettingsPage = pathname?.startsWith("/settings") ?? false;
   const onSettingsPageRef = React.useRef(onSettingsPage);
   React.useEffect(() => {
     onSettingsPageRef.current = onSettingsPage;
   }, [onSettingsPage]);
 
-  // Text size is a device preference, applied as early as the shell can:
-  // before the lazy chunk, which is where it used to wait. The first paint
-  // still uses the default size until the root layout applies it pre-paint.
+  const [open, setOpen] = React.useState(false);
+  const [everOpened, setEverOpened] = React.useState(false);
+  const [section, setSection] = React.useState<SettingsSectionId>(DEFAULT_SETTINGS_SECTION);
+  const [via, setVia] = React.useState<SettingsOpenedVia>("pointer");
+
+  // Text size is a device preference, applied as early as the shell can.
   React.useLayoutEffect(() => applyFontSize(readFontSize()), []);
 
+  // Remember the most recent non-settings path for direct `/settings` visits.
   React.useEffect(() => {
-    // Settings is a full window now (ChatGPT's model), not a dialog over the
-    // chat: every entry point navigates to /settings, remembering where the
-    // reader came from so "Back to app" returns there.
-    const show = (next: SettingsSectionId) => {
-      if (!onSettingsPageRef.current) rememberReturnPath();
-      router.push(settingsHref(next));
+    if (!pathname || pathname.startsWith("/settings")) return;
+    try {
+      window.sessionStorage.setItem(RETURN_KEY, window.location.pathname + window.location.search);
+    } catch {
+      // ignore
+    }
+  }, [pathname]);
+
+  // If the user navigates to `/settings` directly while the modal is open, close the overlay.
+  React.useEffect(() => {
+    if (onSettingsPage && open) setOpen(false);
+  }, [onSettingsPage, open]);
+
+  React.useEffect(() => {
+    const show = (next: SettingsSectionId, source: SettingsOpenedVia) => {
+      if (onSettingsPageRef.current) {
+        router.replace(settingsHref(next), { scroll: false });
+        return;
+      }
+      setSection(next);
+      setVia(source);
+      setEverOpened(true);
+      setOpen(true);
     };
-    const handleOpen = (e: Event) => show(resolveSettingsSection((e as CustomEvent<string>).detail));
+    const handleOpen = (e: Event) => show(resolveSettingsSection((e as CustomEvent<string>).detail), "pointer");
     const handleKey = (e: KeyboardEvent) => {
       if (e.key !== "," || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-      // Claimed on /settings too, where it does nothing: the reader is
-      // already in settings, and a shortcut let through here opened the
-      // BROWSER's settings (Chrome and Firefox both bind ⌘,) in a new tab.
+      // Claimed everywhere so Chrome/Firefox do not hijack ⌘, for browser settings.
       e.preventDefault();
       if (onSettingsPageRef.current) {
         router.push(readReturnPath());
         return;
       }
-      rememberReturnPath();
-      router.push(settingsHref(DEFAULT_SETTINGS_SECTION));
+      setVia("keyboard");
+      setEverOpened(true);
+      setOpen((prev) => !prev);
     };
     window.addEventListener("juno:settings", handleOpen);
     window.addEventListener("keydown", handleKey);
@@ -103,20 +114,30 @@ export function SettingsModalLazy() {
     };
   }, [router]);
 
-  // Settings opens as a page; warm the whole route while idle. A default
-  // prefetch of a dynamic route stops at its loading boundary, so opening
-  // Settings still waited on the server behind a skeleton; the full kind
-  // brings the page itself, and opening it is instant.
+  // Warm the modal chunk when the browser is idle so first open is instant.
   React.useEffect(() => {
-    const load = () =>
-      router.prefetch(settingsHref(DEFAULT_SETTINGS_SECTION), { kind: PrefetchKind.FULL });
+    const warm = () => {
+      void import("@/components/settings/settings-modal");
+    };
     if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(load, { timeout: 4000 });
+      const id = window.requestIdleCallback(warm, { timeout: 4000 });
       return () => window.cancelIdleCallback(id);
     }
-    const id = window.setTimeout(load, 2000);
+    const id = window.setTimeout(warm, 2000);
     return () => window.clearTimeout(id);
-  }, [router]);
+  }, []);
 
-  return null;
+  if (!everOpened) return null;
+
+  return (
+    <MotionConfig reducedMotion={framerReducedMotion(motionPreference)}>
+      <SettingsModal
+        open={open}
+        onOpenChange={setOpen}
+        section={section}
+        onSectionChange={setSection}
+        via={via}
+      />
+    </MotionConfig>
+  );
 }

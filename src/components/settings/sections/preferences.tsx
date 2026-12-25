@@ -34,7 +34,7 @@ import {
   webPushStatus,
   type WebPushState,
 } from "@/lib/notify/web-push-client";
-import { BRAND, PRODUCT_NAME } from "@/lib/brand/names";
+import { PRODUCT_NAME } from "@/lib/brand/names";
 
 /* ——— Notifications ——————————————————————————————————————————————————— */
 
@@ -62,7 +62,7 @@ function usePermission(): [Permission, () => Promise<Permission>] {
  * together, push first because it reaches you when the tab is closed, each
  * named for when it fires so the pair cannot be mistaken for each other.
  */
-export function NotificationsSection() {
+export function NotificationsGroups() {
   const { settings, features } = useApp();
   const save = useSettingsSave();
   const saves = useSaveStates();
@@ -171,6 +171,9 @@ export function NotificationsSection() {
     </>
   );
 }
+
+/** Alias retained for callers expecting the legacy section name. */
+export const NotificationsSection = NotificationsGroups;
 
 /**
  * This browser's Web Push subscription, and the two switches every push
@@ -291,22 +294,9 @@ export function BrowserNotificationRows({ publicKey }: { publicKey: string }) {
 
 /* ——— Keyboard (General) ——————————————————————————————————————————————— */
 
-type ShortcutScope = "chat" | "code";
-const SHORTCUT_SCOPES: { value: ShortcutScope; label: string }[] = [
-  { value: "chat", label: BRAND.chat.label },
-  { value: "code", label: BRAND.code.label },
-];
-
 /**
  * General's Keyboard group: how a message is sent, and every shortcut one
- * press away.
- *
- * Keyboard was a section of its own, the send key over thirty-odd shortcut
- * rows, with a Chat/Code switch on the first group's heading that changed
- * every group under it. The shortcuts are reference rather than settings, so
- * they open in a sheet (as ChatGPT's do), with the switch at its top where it
- * plainly governs the whole list. Before that, Code's shortcuts were a section
- * too, with a second "Everywhere" group whose keys disagreed with Chat's.
+ * press away in a single unified reference sheet.
  */
 export function KeyboardGroup() {
   const mod = useModifierKeyLabel();
@@ -376,7 +366,7 @@ export function KeyboardGroup() {
         description={
           touch
             ? "For a keyboard connected to this device."
-            : `Every shortcut in ${BRAND.chat.label} and ${BRAND.code.label}.`
+            : `Every keyboard shortcut in ${PRODUCT_NAME}.`
         }
         control={
           <Button variant="outline" size="sm" onClick={() => setShortcutsOpen(true)}>
@@ -391,13 +381,8 @@ export function KeyboardGroup() {
 }
 
 /**
- * Every shortcut, for Chat or for Code, in two balanced columns from 640px
+ * Every shortcut in one unified list, in two balanced columns from 640px
  * (one on a phone, where the dialog is a sheet).
- *
- * The list scrolls inside a body of fixed height, so flipping Chat to Code
- * (six groups against four) changes what is listed, not the size of the
- * dialog: a centred dialog that grows re-centres, and the switch jumps away
- * from under the pointer that just pressed it.
  */
 function ShortcutsDialog({
   open,
@@ -409,30 +394,39 @@ function ShortcutsDialog({
   chatGroups: readonly ShortcutGroup[];
 }) {
   const mod = useModifierKeyLabel();
-  const [scope, setScope] = React.useState<ShortcutScope>("chat");
-  const codeGroups = React.useMemo(() => codeShortcutGroups(mod), [mod]);
-  const columns = splitShortcutColumns(scope === "code" ? codeGroups : chatGroups);
+  const unifiedGroups = React.useMemo(() => {
+    const codeGroups = codeShortcutGroups(mod);
+    const seen = new Set(chatGroups.flatMap((g) => g.items.map((i) => `${g.title}:${i.label}`)));
+    const merged: ShortcutGroup[] = chatGroups.map((g) => ({ title: g.title, items: [...g.items] }));
+    for (const cg of codeGroups) {
+      const existing = merged.find((g) => g.title === cg.title);
+      const unique = cg.items.filter((i) => !seen.has(`${cg.title}:${i.label}`));
+      if (unique.length === 0) continue;
+      if (existing) existing.items.push(...unique);
+      else merged.push({ title: cg.title, items: unique });
+      for (const i of unique) seen.add(`${cg.title}:${i.label}`);
+    }
+    return merged;
+  }, [chatGroups, mod]);
+  const columns = splitShortcutColumns(unifiedGroups);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent bare className="flex max-w-dialog-wide flex-col gap-0">
         <div className="flex flex-col items-start gap-2 px-5 pb-4 pt-4 sm:px-6">
           {/* The title's line is the close button's own box (36px, 44 on
               touch) at the close's own 16px inset, so the two share one
-              midline. With the switch under it, the title used to sit on the
-              header's 20px padding and the ✕ landed 6px below its centre on
-              a phone. */}
+              midline. */}
           <div className="flex min-h-9 items-center pr-12 coarse:min-h-11">
             <DialogTitle>Keyboard shortcuts</DialogTitle>
           </div>
-          <DialogDescription className="sr-only">Every keyboard shortcut, for {BRAND.chat.label} or for {BRAND.code.label}.</DialogDescription>
-          <SegmentedControl ariaLabel="Shortcuts for" size="sm" value={scope} onChange={setScope} options={SHORTCUT_SCOPES} />
+          <DialogDescription className="sr-only">Every keyboard shortcut in {PRODUCT_NAME}.</DialogDescription>
         </div>
         <div className="h-[min(40rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain border-t border-border/60 px-5 pb-6 sm:px-6">
           <div className="grid gap-x-10 sm:grid-cols-2">
             {columns.map((column, ci) => (
               <div key={ci}>
                 {column.map((group) => (
-                  <section key={`${scope}:${group.title}`} className="pt-5">
+                  <section key={group.title} className="pt-5">
                     <h3 className="text-caption text-muted-foreground">{group.title}</h3>
                     <div className="divide-y divide-border/60">
                       {group.items.map((item, i) => (

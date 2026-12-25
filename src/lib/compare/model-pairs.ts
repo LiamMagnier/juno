@@ -54,15 +54,15 @@ export const WORKLOADS: Record<CompareUse, Workload> = {
 };
 
 const id = (provider: string, model: string) => `${provider}:${model}`;
-const OPUS = id("anthropic", "claude-opus-5-5");
-const SONNET = id("anthropic", "claude-sonnet-5-5");
+const OPUS = id("anthropic", "claude-opus-5-6");
+const SONNET = id("anthropic", "claude-sonnet-5-6");
 const FABLE = id("anthropic", "claude-fable-5-2");
 const SOL = id("openai", "gpt-6.2-sol");
-const ASTRA = id("openai", "gpt-6.2-astra");
+const ASTRA = id("openai", "gpt-6.3-astra");
 const LUNA = id("openai", "gpt-6-luna");
 const GEMINI_PRO = id("google", "gemini-3.1-pro-preview");
 const GEMINI_FLASH = id("google", "gemini-3.8-flash");
-const GLM = id("zhipu", "glm-5.3");
+const GLM = id("zhipu", "glm-5.4");
 const MUSE = id("meta", "muse-spark-1.3");
 
 /** The model a page is about, in URL form: "Claude Opus 5.5" → "claude-opus-5-5". */
@@ -102,14 +102,24 @@ export const MODEL_PAIRS: readonly ModelPair[] = [
 ];
 
 // Previously published comparisons keep their original models and URLs.
-const previousModels: Readonly<Record<string, string>> = {
-  [SOL]: "openai:gpt-6.1-sol",
-  [ASTRA]: "openai:gpt-6-astra",
+const previousModels: Readonly<Record<string, readonly string[]>> = {
+  [OPUS]: ["anthropic:claude-opus-5-5"],
+  [SONNET]: ["anthropic:claude-sonnet-5-5"],
+  [SOL]: ["openai:gpt-6.1-sol"],
+  [ASTRA]: ["openai:gpt-6.2-astra", "openai:gpt-6-astra"],
+  [GLM]: ["zhipu:glm-5.3"],
 };
 const previousPairs = MODEL_PAIRS.flatMap(({ a, b, use, group }) => {
-  const previousA = previousModels[a];
-  const previousB = previousModels[b];
-  return previousA || previousB ? [pair(previousA ?? a, previousB ?? b, use, group)] : [];
+  const altsA = [a, ...(previousModels[a] ?? [])];
+  const altsB = [b, ...(previousModels[b] ?? [])];
+  const out: ModelPair[] = [];
+  for (const candA of altsA) {
+    for (const candB of altsB) {
+      if (candA === a && candB === b) continue;
+      out.push(pair(candA, candB, use, group));
+    }
+  }
+  return out;
 });
 const pairsBySlug = new Map([...MODEL_PAIRS, ...previousPairs].map((entry) => [entry.slug, entry]));
 

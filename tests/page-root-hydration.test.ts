@@ -247,7 +247,7 @@ function classifyTag(sf: ts.SourceFile, tag: string): { kind: Kind; fn?: FnLike 
   // Each glyph is built by a factory (`glyph(...)`) whose component renders
   // juno-icons' client `Icon`: rendered by a server component, it lands where
   // the glyph is, as a lazy reference, with mask ids from useId below it.
-  if (path.relative(ROOT, file) === GLYPH_MODULE) return { kind: "client" };
+  if (path.relative(ROOT, file).replace(/\\/g, "/") === GLYPH_MODULE) return { kind: "client" };
   const target = exportedFunction(file, imp.imported);
   if (!target) return { kind: "unknown" };
   if (target.client) return { kind: "client" };
@@ -347,7 +347,7 @@ function visitElement(
   const tagNode = ts.isJsxElement(el) ? el.openingElement.tagName : el.tagName;
   const tag = tagNode.getText(sf);
   const line = sf.getLineAndCharacterOfPosition(el.getStart(sf)).line + 1;
-  const file = path.relative(ROOT, sf.fileName);
+  const file = path.relative(ROOT, sf.fileName).replace(/\\/g, "/");
   const c = classifyTag(sf, tag);
   if (c.kind === "client") {
     if (pos.inList) out.push({ root: pos.root, file, line, component: tag, reason: `client component <${tag}> is ${pos.where} (${file}:${line})` });

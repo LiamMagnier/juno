@@ -213,9 +213,10 @@ export type GeminiThinkingConfig =
   | { includeThoughts: true; thinkingBudget: number }
   | { includeThoughts: true };
 
-/** Gemini 3+ speaks `thinkingLevel`; 2.5 and earlier speak `thinkingBudget`. */
+/** Gemini 3+ (including named Gemini Helium) speaks `thinkingLevel`; 2.5 and earlier speak `thinkingBudget`. */
 export function isGemini3OrLater(model: Pick<ModelInfo, "providerModel">): boolean {
   const providerModel = model.providerModel.replace(/^models\//, "");
+  if (/^gemini-helium(?:[.\-]|$)/i.test(providerModel)) return true;
   const match = /^gemini-(\d+)(?:[.\-]|$)/.exec(providerModel);
   return match !== null && Number(match[1]) >= 3;
 }

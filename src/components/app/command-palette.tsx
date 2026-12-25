@@ -34,6 +34,7 @@ import {
 } from "@/lib/search/types";
 import { cn } from "@/lib/utils";
 import { openNotifications } from "@/components/notifications/notifications-transport";
+import { openSettings } from "@/components/settings/settings-sections";
 import { Pressable } from "@/components/ui/pressable";
 import { Kbd } from "@/components/ui/kbd";
 import { useModifierKeyLabel } from "@/components/ui/platform";
@@ -1553,7 +1554,18 @@ function CommandMenu() {
     }
 
     const allSettings: PaletteItem[] = [
-      { id: "settings", group: "Settings", label: "Settings", icon: AppIcons.settings, keywords: "preferences account theme", run: () => go("/settings") },
+      {
+        id: "settings",
+        group: "Settings",
+        label: "Settings",
+        hint: `${mod},`,
+        icon: AppIcons.settings,
+        keywords: "preferences account theme",
+        run: () => {
+          setOpen(false);
+          openSettings("general");
+        },
+      },
       { id: "upgrade", group: "Settings", label: "Plans & upgrade", icon: SettingsIcons.billing, keywords: "billing pro max pricing", run: () => go("/upgrade") },
       {
         id: "theme",

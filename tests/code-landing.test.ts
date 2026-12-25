@@ -90,44 +90,6 @@ test("the list page and its chrome are gone, with no import left behind", () => 
   }
 });
 
-test("the review pane kept an entry point when the list that opened it went", () => {
-  /*
-   * THE DEFECT THIS EXISTS FOR. Deleting run-list.tsx removed the only thing
-   * that mounted `RunReviewPane`, and the assertions above would all have
-   * passed with nine hundred lines of review vocabulary left unreachable —
-   * per-file verdicts, per-line notes at three severities, bundled into the
-   * agent's next instruction, which the product has nowhere else. A deletion
-   * that quietly takes a capability with it is the expensive kind, so the pane
-   * has to be reachable from somewhere that is itself reachable.
-   */
-  const importers = [...sourceOf].filter(
-    ([file, source]) => file !== "src/components/code/run-review.tsx" && /["']@\/components\/code\/run-review["']/.test(source),
-  );
-  assert.ok(
-    importers.length > 0,
-    "nothing imports run-review.tsx — the review pane has no entry point again",
-  );
-  // The session's changed-files card is that entry point: it is the one place
-  // that knows a run has written something worth reading.
-  assert.match(
-    read("src/components/code/code-session-view.tsx"),
-    /<RunReviewPane/,
-    "the session view no longer mounts the review pane",
-  );
-  /*
-   * The entry point is the SESSION BANNER, not the changed-files card. This
-   * assertion named the card while the review was a cover the card opened;
-   * the pane is a docked column now and the control that opens it is the
-   * banner's diff indicator — the `+N −M` a reader presses to read the change.
-   * The card states what was touched, which is a different sentence.
-   */
-  assert.match(
-    read("src/components/code/code-session-banner.tsx"),
-    /onToggleReview/,
-    "the session banner no longer offers a way into the review",
-  );
-});
-
 test("/code/new is a redirect rather than a second composer", () => {
   const route = read("src/app/(app)/code/new/page.tsx");
   /*

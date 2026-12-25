@@ -6,6 +6,7 @@ import { effectiveMinPlan } from "../src/lib/plans";
 import { DEFAULT_ESTIMATE_MICRO_USD } from "../src/lib/spend-ceiling";
 import { sniffAudioMime } from "../src/lib/uploads";
 import {
+  LYRIA_4_MICRO_USD,
   LYRIA_CLIP_MICRO_USD,
   LYRIA_SONG_MICRO_USD,
   audioRequestCostMicroUsd,
@@ -42,8 +43,8 @@ function interaction(blocks: unknown[], extra: Record<string, unknown> = {}) {
 
 // ---- Catalog --------------------------------------------------------------
 
-test("the three Lyria models are audio entries with Google's exact ids", () => {
-  const ids = ["google:lyria-3.5", "google:lyria-3-clip-preview", "google:lyria-3-pro-preview"];
+test("the Lyria models are audio entries with Google's exact ids", () => {
+  const ids = ["google:lyria-4", "google:lyria-3.5", "google:lyria-3-clip-preview", "google:lyria-3-pro-preview"];
   for (const id of ids) {
     const model = resolveModel(id);
     assert.ok(model, `${id} must resolve`);
@@ -57,13 +58,14 @@ test("the three Lyria models are audio entries with Google's exact ids", () => {
     assert.ok(model.description && !model.description.includes("—"), "catalogue voice: no em dash");
     assert.ok(GEN_MODELS.some((m) => m.id === id), `${id} must be in GEN_MODELS`);
   }
-  assert.equal(resolveModel("google:lyria-3.5")?.status, "current");
+  assert.equal(resolveModel("google:lyria-4")?.status, "current");
+  assert.equal(resolveModel("google:lyria-3.5")?.status, "legacy", "Lyria 4 supersedes Lyria 3.5");
   assert.equal(resolveModel("google:lyria-3-clip-preview")?.status, "current");
   assert.equal(resolveModel("google:lyria-3-pro-preview")?.status, "legacy", "Lyria 3.5 supersedes Lyria 3 Pro");
 });
 
-test("Lyria 3.5 is the default audio model and Lyria RealTime is not offered", () => {
-  assert.equal(DEFAULT_AUDIO_MODEL, "google:lyria-3.5");
+test("Lyria 4 is the default audio model and Lyria RealTime is not offered", () => {
+  assert.equal(DEFAULT_AUDIO_MODEL, "google:lyria-4");
   assert.equal(resolveModel(DEFAULT_AUDIO_MODEL)?.modality, "audio");
   assert.equal(
     GEN_MODELS.some((m) => m.providerModel.startsWith("lyria-realtime")),
@@ -214,8 +216,10 @@ test("audio sniffing: ID3, MPEG frames, WAV, FLAC, Ogg; not JPEG or ADTS or nois
 // ---- Spend ----------------------------------------------------------------
 
 test("audio is metered at Google's per-song price", () => {
+  assert.equal(LYRIA_4_MICRO_USD, 100_000, "$0.10 per song");
   assert.equal(LYRIA_SONG_MICRO_USD, 80_000, "$0.08 per song");
   assert.equal(LYRIA_CLIP_MICRO_USD, 40_000, "$0.04 per 30s clip");
+  assert.equal(audioRequestCostMicroUsd("google:lyria-4"), 100_000);
   assert.equal(audioRequestCostMicroUsd("google:lyria-3.5"), 80_000);
   assert.equal(audioRequestCostMicroUsd("google:lyria-3-pro-preview"), 80_000);
   assert.equal(audioRequestCostMicroUsd("google:lyria-3-clip-preview"), 40_000);

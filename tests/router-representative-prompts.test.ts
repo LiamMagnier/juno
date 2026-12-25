@@ -31,11 +31,11 @@ const byId = (id: string): ModelInfo => {
 /** A fixed, mixed field: three labs' tiers, two attested paid-tier labs, and one never-eligible lab. */
 const POOL: ModelInfo[] = [
   "openai:gpt-6-luna",
-  "openai:gpt-6.1-sol",
-  "openai:gpt-6-astra",
+  "openai:gpt-6.2-sol",
+  "openai:gpt-6.3-astra",
   "anthropic:claude-haiku-5-5",
-  "anthropic:claude-sonnet-5-5",
-  "anthropic:claude-opus-5-5",
+  "anthropic:claude-sonnet-5-6",
+  "anthropic:claude-opus-5-6",
   "google:gemini-3.5-flash-lite",
   "google:gemini-3.8-flash",
   "xai:grok-4.7",

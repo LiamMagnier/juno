@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { StatusIcons } from "@/lib/app-icons";
 import { Button } from "@/components/ui/button";
@@ -59,8 +58,7 @@ function WindowRow({ label, description, share }: { label: string; description: 
  * different section under a second group also called "Usage".
  */
 export function BillingSection() {
-  const router = useRouter();
-  const { quota, spend, features } = useApp();
+  const { quota, spend, setSpend, features } = useApp();
   const saves = useSaveStates();
   const plan = PLANS[quota.plan];
   const formatAt = useFormatLocale();
@@ -114,10 +112,25 @@ export function BillingSection() {
         toast.error("Couldn’t save the spend ceiling.");
         return false;
       }
-      router.refresh();
+      const userMicroUsd =
+        monthlySpendCapEur == null ? null : Math.round((monthlySpendCapEur / eurPerUsd) * 1_000_000);
+      const nextBudget = spend.capDisabled
+        ? null
+        : userMicroUsd != null && spend.planBudgetMicroUsd != null
+          ? Math.min(userMicroUsd, spend.planBudgetMicroUsd)
+          : (userMicroUsd ?? spend.planBudgetMicroUsd);
+      setSpend({
+        userCapEur: monthlySpendCapEur,
+        budgetMicroUsd: nextBudget,
+        capSource: spend.capDisabled
+          ? "disabled"
+          : userMicroUsd != null && (spend.planBudgetMicroUsd == null || userMicroUsd <= spend.planBudgetMicroUsd)
+            ? "user"
+            : "plan",
+      });
       return true;
     },
-    [router]
+    [eurPerUsd, setSpend, spend.capDisabled, spend.planBudgetMicroUsd]
   );
 
   const renewsAtMs = spend.billing.renewsAtMs;

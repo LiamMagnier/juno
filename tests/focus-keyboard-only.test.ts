@@ -79,7 +79,6 @@ test("no fixed text field draws a ring or a primary halo on every focus", () => 
     // agents-home.tsx left this list in Orbit V5: its new-agent field is the chat
     // composer (ComposerShell), whose one ring is `.composer-surface[data-kbd-focus]`.
     "src/components/agents/computer-viewer.tsx",
-    "src/components/code/code-input-request.tsx",
     "src/components/canvas/code-surface.tsx",
     "src/components/chat/memory-fact-row.tsx",
     "src/components/research/run-controls.tsx",
@@ -105,7 +104,6 @@ test("no fixed text field draws a ring or a primary halo on every focus", () => 
     ["src/components/ui/textarea.tsx", /fieldFrameClass/],
     ["src/components/chat/memory-fact-row.tsx", /<Textarea\b/],
     ["src/components/app/code-work-list.tsx", /fieldFrameClass/],
-    ["src/components/code/code-input-request.tsx", /<Textarea\b/],
     ["src/components/settings/sections/account-username.tsx", /<Input\b/],
   ]);
   for (const file of fields) {

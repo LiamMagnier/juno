@@ -4,7 +4,6 @@ import * as React from "react";
 import { ArrowDown } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Pressable } from "@/components/ui/pressable";
-import { WORK_THREAD_COMPOSER_FIELD_ID } from "@/components/work/composer/work-thread-composer";
 import {
   WORK_APPROVAL_DECISIONS,
   WORK_RISK_LEVELS,
@@ -114,6 +113,8 @@ export function deriveOpenQuestions(events: readonly ClientWorkEvent[]): OpenQue
  * cursor in the composer, because the card lives in the rail column and the
  * box is at the bottom of the other one.
  */
+const WORK_THREAD_COMPOSER_FIELD_ID = "work-thread-composer-field";
+
 export function WorkQuestionCard({
   question,
   busy,

@@ -120,7 +120,6 @@ test("every confirmation is the one ConfirmDialog: one width, Cancel first and f
     "src/components/agents/agent-thread-header.tsx",
     "src/components/auth/account-security.tsx",
     "src/components/app/code-work-list.tsx",
-    "src/components/code/code-session-menu.tsx",
     "src/components/code/v2/session-actions.tsx",
     "src/components/settings/sections/remote.tsx",
     "src/components/settings/sections/data-privacy.tsx",
@@ -264,9 +263,11 @@ test("the in-place full-screen layers are modal: everything else inert, live reg
   assert.equal(toaster.inert, false, "toasts stay heard and clickable");
   assert.deepEqual(new Set(marked), new Set([header, sidebar]));
 
-  for (const file of ["src/components/documents/document-viewer.tsx", "src/app/(app)/settings/page.tsx"]) {
-    assert.match(read(file), /useModalLayer\(/, file);
-  }
+  assert.match(read("src/components/documents/document-viewer.tsx"), /useModalLayer\(/, "document-viewer.tsx");
+  // In-app Settings is a true Radix Dialog overlay over the live workspace; the
+  // standalone /settings route renders cleanly in flow without a fixed scrim.
+  assert.match(read("src/components/settings/settings-modal.tsx"), /<DialogContent\b/);
+  assert.doesNotMatch(read("src/app/(app)/settings/page.tsx"), /fixed inset-0/);
   const computer = read("src/components/agents/agent-computer.tsx");
   // The computer view is the house dialog now: trap, return, scroll lock, an exit.
   assert.match(computer, /<Dialog open=\{open\} onOpenChange=\{\(next\) => !next && requestClose\(\)\}>/);
@@ -341,10 +342,6 @@ test("approvals share one button grammar, and none of them is an alertdialog", (
   const cv2 = read("src/components/code/v2/composer.tsx");
   assert.doesNotMatch(cv2, /role="alertdialog"/);
   assert.match(read("src/components/code/v2/code-v2.css"), /\.cv2-approve-actions \.cv2-btn \{ height: 36px; \}/);
-  const run = read("src/components/code/code-run-cards.tsx");
-  assert.match(run, /<QuietButton disabled=\{responding\}/);
-  assert.match(run, /className=\{cn\("h-9 px-4 coarse:h-11", VERB_INK_CLASS\)\}/);
-  assert.doesNotMatch(run, /variant="destructive-outline"[\s\S]{0,120}Deny/);
   // The ink verb does not carry the accent's tinted glow.
   assert.match(read("src/components/chat/decision.tsx"), /export const VERB_INK_CLASS =\s*"[^"]*shadow-none/);
   assert.doesNotMatch(read("src/components/chat/work-run-panel.tsx"), /mt-2 flex justify-end">\s*<VerbButton/);
@@ -368,7 +365,6 @@ test("comments say what the code does", () => {
   const palette = read("src/components/app/command-palette.tsx");
   assert.doesNotMatch(palette, /180\/120 tier|60px band|560px overlay/);
   assert.doesNotMatch(read("src/components/chat/approval-card.tsx"), /radius 12, no border/);
-  assert.doesNotMatch(read("src/components/code/code-run-cards.tsx"), /h-11, matching chat\/approval-card/);
   assert.doesNotMatch(read("src/components/ui/button.tsx"), /solid accent fill, no shadow/);
   // The settings modal leaves on the exit rung, like every dialog.
   assert.match(read("src/components/settings/settings-modal.tsx"), /pop-out_var\(--dur-exit\)_var\(--ease-in\)_both/);

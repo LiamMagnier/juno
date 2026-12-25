@@ -518,13 +518,6 @@ test("the toggle is off until a person turns it on, and is not offered where it 
   }
   assert.match(route, /if \(resolved\.reason\) \{[\s\S]*status: 409/, "PUT refuses rather than storing it");
 
-  const banner = read("src/components/code/code-session-banner.tsx");
-  assert.match(
-    banner,
-    /autoFix\?\.state\?\.available \? autoFix\.state : null/,
-    "the banner draws the switch only for a session the server says it works on",
-  );
-
   const migration = fs
     .readdirSync(path.join(root, "prisma/migrations"))
     .find((dir) => dir.endsWith("_code_auto_fix"));
@@ -562,12 +555,6 @@ test("the switch is refused on a repository the app is not installed on", () => 
   // A GitHub round trip on every code-sync event is not acceptable: the panel
   // re-reads this route on mount and on every sync.
   assert.match(read("src/lib/github-app.ts"), /GITHUB_APP_INSTALL_TTL_MS/, "the answer is cached with a TTL");
-
-  // And the remedy is named where the reader is. "Unavailable" with no next
-  // step reads as broken.
-  const banner = read("src/components/code/code-session-banner.tsx");
-  assert.match(banner, /reason === "app_not_installed"/);
-  assert.match(banner, /GitHub App installed on this repository/);
 });
 
 test("Plan mode changes the sentence, never the permission", () => {
@@ -584,16 +571,6 @@ test("Plan mode changes the sentence, never the permission", () => {
   const route = read("src/app/api/code/tasks/[id]/auto-fix/route.ts");
   assert.match(route, /permissionMode: resolved\.permissionMode/, "the route reports the resolved mode");
   assert.match(route, /isCodePermissionMode\(anchor\.permissionMode\)/, "off the same anchor the dispatcher uses");
-
-  const banner = read("src/components/code/code-session-banner.tsx");
-  assert.match(banner, /state\?\.permissionMode === "plan"/);
-  const start = banner.indexOf("{planMode");
-  const plan = banner.slice(start, banner.indexOf("</p>", start));
-  assert.match(plan, /will not push/, "Plan mode says what it will not do");
-  assert.ok(
-    plan.indexOf("investigating") < plan.indexOf("will not push"),
-    "and what it will do instead — the switch is still worth pressing",
-  );
 });
 
 test("a steer carries a sentence for the reader as well as the prompt for the agent", () => {
@@ -713,18 +690,4 @@ test("a closed pull request turns its own watch off", () => {
     "a closure is not an event to answer, so it never reaches the dispatcher",
   );
   assert.match(read("src/lib/code-autofix-dispatch.ts"), /enabled: true,\s*\},\s*data: \{ enabled: false \}/);
-});
-
-test("the CI rollup is still announced when it changes", () => {
-  /*
-   * The chip became a button when it became a door into the panel, and a button
-   * is not a live region: a screen-reader user who used to be told "2 checks
-   * failing" the moment the branch went red would otherwise have to open the
-   * panel to find out. Every other chip on that row still carries role="status".
-   */
-  const banner = read("src/components/code/code-session-banner.tsx");
-  const trigger = banner.indexOf("<PopoverTrigger");
-  const live = banner.lastIndexOf('role="status"', trigger);
-  assert.notEqual(live, -1, "a status region must sit beside the trigger");
-  assert.match(banner.slice(live, trigger), /sr-only[\s\S]*checksLabel\(report\)/);
 });

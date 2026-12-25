@@ -39,9 +39,9 @@ const byId = (id: string): ModelInfo => {
 
 const POOL: ModelInfo[] = [
   "openai:gpt-6-luna",
-  "openai:gpt-6.1-sol",
+  "openai:gpt-6.2-sol",
   "anthropic:claude-haiku-5-5",
-  "anthropic:claude-sonnet-5-5",
+  "anthropic:claude-sonnet-5-6",
   "google:gemini-3.8-flash",
   "xai:grok-4.7",
   "qwen:qwen3.8-flash",
@@ -160,7 +160,7 @@ describe("when price chose, measurement is never credited", () => {
     // Clean evidence for a model that is not the cheapest call, on a class
     // this prompt is not: it pools into that model's reliability, so the
     // measurement check would run.
-    const evidence = aggregateOutcomes(rows(150, () => row("anthropic:claude-sonnet-5-5", "coding")));
+    const evidence = aggregateOutcomes(rows(150, () => row("anthropic:claude-sonnet-5-6", "coding")));
     const hard =
       "Refactor this repository's auth module across multiple files to use a distributed session store, handle race conditions, and prove it correct step by step.";
     const d = route(hard, { isProviderAvailable: () => false, remainingBudgetMicroUsd: 0, evidence });

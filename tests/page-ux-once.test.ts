@@ -148,17 +148,16 @@ test("the settings loading page takes its pane header from setting-row.tsx", () 
   );
 });
 
-test("the settings loading page mirrors the settings window: left column, then the pane", () => {
-  // Settings is a window over the app: a scrim, then one window holding a
-  // left column (title and close, search, the sections) and the pane beside
-  // it. The skeleton draws the same frame so nothing moves when it lands.
+test("the settings loading page mirrors the standalone settings page: left column, then the pane", () => {
+  // Standalone `/settings` is an in-flow page inside `<main>` (while in-app triggers
+  // open SettingsModal as an overlay over the live workspace). The loading skeleton
+  // mirrors the standalone page's rail and pane geometry so nothing shifts when it lands.
   const loading = fs.readFileSync(SETTINGS_LOADING, "utf8");
   const page = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/settings/page.tsx"), "utf8");
-  assert.ok(/aria-label="Close settings"/.test(page), "the real window has a close control");
-  assert.ok(/fixed inset-0 z-modal/.test(page) && /fixed inset-0 z-modal/.test(loading), "both cover the window");
-  assert.ok(/settings-scrim/.test(page) && /settings-scrim/.test(loading), "both dim the app behind");
-  const frame = "md:h-[min(48rem,calc(100dvh-2rem))] md:w-[min(62rem,calc(100vw-2rem))] md:flex-row md:rounded-panel";
-  assert.ok(page.includes(frame) && loading.includes(frame), "both draw the same window");
+  const modal = fs.readFileSync(path.join(process.cwd(), "src/components/settings/settings-modal.tsx"), "utf8");
+  assert.ok(/DialogCloseButton/.test(modal), "the overlay settings modal has a close control");
+  assert.ok(/settings-page/.test(page) && /settings-page/.test(loading), "both share the standalone settings-page container");
+  assert.ok(/md:flex-row/.test(page) && /md:flex-row/.test(loading), "both lay out rail beside pane on desktop");
   assert.ok(/md:w-\[15\.5rem\]/.test(page) && /md:w-\[15\.5rem\]/.test(loading), "both draw the 15.5rem left column");
   assert.ok(/max-w-\[42rem\]/.test(page) && /max-w-\[42rem\]/.test(loading), "both centre the pane at 42rem");
 });
@@ -205,6 +204,6 @@ test("Personalization saves a draft still being typed when the section goes away
     path.join(process.cwd(), "src/components/settings/sections/personalization.tsx"),
     "utf8"
   );
-  assert.ok(/flushDrafts\.current = \(\) => \{\s*saveName\(\);\s*saveInstructions\(\);/.test(source));
+  assert.ok(/flushDrafts\.current = \(\) => \{\s*saveInstructions\(\);/.test(source));
   assert.ok(/return \(\) => flush\.current\(\);/.test(source), "the flush runs from an unmount cleanup");
 });

@@ -77,13 +77,14 @@ function isManual(providerModel: string): boolean {
  */
 function adaptiveAlwaysOn(providerModel: string): boolean {
   const id = providerModel.toLowerCase();
-  return id.includes('fable') || id.includes('mythos') || id.includes('opus-5-5');
+  return id.includes('fable') || id.includes('mythos') || id.includes('opus-5-5') || id.includes('opus-5-6') || id.includes('sonnet-5-6');
 }
 
-/** The API's own default for an always-on model given no tier: Opus 5.5 runs
- *  at `medium`, Fable and Mythos at `high`. */
+/** The API's own default for an always-on model given no tier: Opus 5.5, Opus 5.6
+ *  and Sonnet 5.6 run at `medium`, Fable and Mythos at `high`. */
 function alwaysOnDefaultEffort(providerModel: string): ReasoningEffort {
-  return providerModel.toLowerCase().includes('opus-5-5') ? 'medium' : 'high';
+  const id = providerModel.toLowerCase();
+  return id.includes('opus-5-5') || id.includes('opus-5-6') || id.includes('sonnet-5-6') ? 'medium' : 'high';
 }
 
 /**

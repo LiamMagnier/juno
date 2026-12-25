@@ -112,6 +112,7 @@ export interface BackendAgentModel {
   available: boolean;
   vision: boolean;
   contextWindow: number;
+  api?: "chat" | "responses";
 }
 
 export function backendAgentCatalog(
@@ -150,6 +151,7 @@ export function backendAgentCatalog(
         available: providerHealthy(model.provider) && (capabilities ? modelCanRoute(model, capabilities) : true),
         vision: model.vision,
         contextWindow: model.contextWindow ?? metrics.contextTokens,
+        ...(model.api ? { api: model.api } : {}),
       };
     });
 }

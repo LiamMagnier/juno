@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { KeyboardGroup } from "@/components/settings/sections/preferences";
+import { KeyboardGroup, NotificationsGroups } from "@/components/settings/sections/preferences";
 import { useApp } from "@/components/app/app-provider";
 import { useRadioGroup } from "@/components/settings/use-radio-group";
 import { Button } from "@/components/ui/button";
@@ -212,7 +212,6 @@ function VisualStyleGroup({ onBrowseDesigns, browseRef }: { onBrowseDesigns: () 
 
   return (
     <SettingsGroup title="Visual style" description="Mode and accent follow your account everywhere you sign in.">
-        <SettingRow label="Designs" description="Choose, save or share a look." control={<Button type="button" ref={browseRef} variant="secondary" size="sm" onClick={onBrowseDesigns}>Browse designs</Button>} />
         <SettingRow
           label="Mode"
           status={saves.status("theme")}
@@ -257,6 +256,7 @@ function VisualStyleGroup({ onBrowseDesigns, browseRef }: { onBrowseDesigns: () 
             </div>
           }
         />
+        <SettingRow label="Designs" description="Choose, save or share a look." control={<Button type="button" ref={browseRef} variant="secondary" size="sm" onClick={onBrowseDesigns}>Browse designs</Button>} />
 
         {/* Six steps from 14 to 20px on a slider: a size is a quantity, and a
             segmented control at six options is wider than the row. The value
@@ -493,6 +493,7 @@ export function GeneralSection({ onBrowseDesigns, browseRef }: { onBrowseDesigns
       <VisualStyleGroup onBrowseDesigns={onBrowseDesigns} browseRef={browseRef} />
       <ReadingGroup />
       <KeyboardGroup />
+      <NotificationsGroups />
       <LanguageGroup />
     </>
   );

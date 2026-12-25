@@ -60,8 +60,6 @@ test("no product source draws a second working mark", () => {
 
 test("status rows that say work is running draw the galaxy, not a spinner", () => {
   const rows: Record<string, RegExp> = {
-    "src/components/chat/panel/activity-timeline-tab.tsx": /<RunGalaxy\b/,
-    "src/components/chat/run/run-line.tsx": /<RunGalaxy\b/,
     "src/components/research/scope-card.tsx": /<RunGalaxy\b/,
     "src/components/app/code-work-list.tsx": /<GalaxyMark\b/,
     "src/components/work/work-timeline.tsx": /<GalaxyMark\b/,

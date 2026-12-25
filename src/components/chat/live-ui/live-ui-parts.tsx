@@ -25,8 +25,25 @@ type Checklist = Extract<LiveComponent, { type: "checklist" }>;
  * selected part's name, what it does, and its facts — and the selection moves
  * with the arrow keys as well as the pointer.
  */
-export function LiveExplorer({ explorer }: { explorer: Explorer }) {
-  const [selected, setSelected] = React.useState(explorer.parts[0]?.id);
+export function LiveExplorer({
+  explorer,
+  savedSelected,
+  onSelectSave,
+}: {
+  explorer: Explorer;
+  savedSelected?: string;
+  onSelectSave?: (id: string) => void;
+}) {
+  const [selected, setSelected] = React.useState(() => savedSelected ?? explorer.parts[0]?.id);
+  React.useEffect(() => {
+    if (savedSelected && explorer.parts.some((p) => p.id === savedSelected)) {
+      setSelected(savedSelected);
+    }
+  }, [savedSelected, explorer.parts]);
+  const choose = (id: string) => {
+    setSelected(id);
+    onSelectSave?.(id);
+  };
   const part = explorer.parts.find((p) => p.id === selected) ?? explorer.parts[0];
   const placed = explorer.parts.every((p) => p.at);
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({});
@@ -35,7 +52,7 @@ export function LiveExplorer({ explorer }: { explorer: Explorer }) {
   const move = (delta: number) => {
     const i = explorer.parts.findIndex((p) => p.id === part.id);
     const next = explorer.parts[(i + delta + explorer.parts.length) % explorer.parts.length];
-    setSelected(next.id);
+    choose(next.id);
     refs.current[next.id]?.focus();
   };
   const onKey = (e: React.KeyboardEvent) => {
@@ -104,7 +121,7 @@ export function LiveExplorer({ explorer }: { explorer: Explorer }) {
                 aria-selected={on}
                 aria-controls={detailId}
                 tabIndex={on ? 0 : -1}
-                onClick={() => setSelected(p.id)}
+                onClick={() => choose(p.id)}
                 style={{ left: `${x}%`, top: `${fy(y)}%` }}
                 className={cn(
                   "group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 rounded-control p-1",
@@ -149,7 +166,7 @@ export function LiveExplorer({ explorer }: { explorer: Explorer }) {
                   aria-selected={on}
                   aria-controls={detailId}
                   tabIndex={on ? 0 : -1}
-                  onClick={() => setSelected(p.id)}
+                  onClick={() => choose(p.id)}
                   className={cn(
                     "relative flex min-w-0 flex-col items-start rounded-card px-3 py-2 text-left transition-colors duration-fast ease-out-soft",
                     on ? "bg-[hsl(var(--live)/0.08)] shadow-[inset_2px_0_0_hsl(var(--live))]" : "hover:bg-accent",

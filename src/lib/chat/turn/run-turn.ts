@@ -106,6 +106,12 @@ import { traceUsage } from "./trace";
 import type { TurnUser } from "./types";
 import { recordToolFees } from "@/lib/tools/metering";
 import { recordSpend } from "@/lib/spend";
+import {
+  createUnifiedHarnessTurn,
+  toAdditiveActivityEvent,
+  type UnifiedIntentDecision,
+} from "@/lib/harness";
+import { emitHarnessTraceToServer } from "@/lib/harness/adapters/trace-sink";
 
 /** Tools whose results are text Juno did not write; a turn that used one writes no memory. */
 const UNTRUSTED_RESULT_TOOLS: ReadonlySet<string> = new Set([
@@ -207,6 +213,8 @@ export interface SavedTurnPlan {
   trace: TurnTraceRecorder;
   /** Conversations messaging each other (src/lib/cross-conversation), when on for this conversation. */
   crossConversation?: CrossTurn | null;
+  /** Optional pre-classified unified harness intent; classified automatically when omitted. */
+  unifiedIntent?: UnifiedIntentDecision;
 }
 
 export async function runTurn(turn: SavedTurnPlan): Promise<{
@@ -630,7 +638,51 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
     });
     const toolWatch = trackToolActivity(stallWatchdog);
 
-    const requestApproval = createApprovalRequester(stallWatchdog, send, sendActivity, trace.noteApproval);
+    // Wire Alevr's ONE unified execution harness into every live turn:
+    // deterministic intent routing, model registry contract, 4-axis budget guard,
+    // secret-free tracer, cache-aware compactor, and additive activity projections.
+    const convoWorkspace = conversation as {
+      kind?: string | null;
+      codeWorkspaceName?: string | null;
+      codeWorkspacePath?: string | null;
+      codeWorkspaceKey?: string | null;
+    };
+    const unifiedHarness = createUnifiedHarnessTurn({
+      runId: generationId,
+      sessionId: conversationId,
+      requestId: req.headers.get("x-juno-request-id"),
+      modelId,
+      fastMode: useFastMode !== false,
+      remainingBudgetMicroUsd: budget.remainingMicroUsd,
+      message: input.message,
+      history: modelHistory,
+      attachments: allAttachments,
+      hasWorkspaceTarget: Boolean(convoWorkspace.codeWorkspacePath || convoWorkspace.codeWorkspaceKey),
+      hasLocalFolder: !!localFolder,
+      activeConnectorCount: activeConnectors.length,
+      conversationKind: convoWorkspace.kind === "code" ? "code" : "chat",
+      workspaceName: convoWorkspace.codeWorkspaceName ?? null,
+      taskToolOn,
+      routineToolOn,
+      precomputedIntent: turn.unifiedIntent,
+      systemPrompt: synthesisSystem,
+      systemStablePrefix: baseSystemSections.stable,
+      traceSink: emitHarnessTraceToServer,
+      onActivity: (event) => sendActivity(toAdditiveActivityEvent(event)),
+    });
+    await unifiedHarness.prepare(generationController.signal).catch((err) => {
+      console.warn("[chat] unified harness prepare skipped", err instanceof Error ? err.message : String(err));
+    });
+
+    const baseRequestApproval = createApprovalRequester(stallWatchdog, send, sendActivity, trace.noteApproval);
+    const requestApproval: typeof baseRequestApproval = async (...args) => {
+      const resumeClock = unifiedHarness.pauseClock();
+      try {
+        return await baseRequestApproval(...args);
+      } finally {
+        resumeClock();
+      }
+    };
     const nativeTools = await buildNativeTools({
       user,
       input,
@@ -800,6 +852,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         if (routingReceipt) Object.assign(routingReceipt, next.receipt);
         turnWriter = writerFor(next.model.id);
         budgetGuard = budgetGuardFor(next.model);
+        unifiedHarness.switchModel(next.model.id);
         answeringTelemetry = { modelId: next.model.id, provider: next.model.provider, expectedMicroUsd: next.expectedMicroUsd };
       }
       for (const row of retryActivityRows({ failed, next: next?.model ?? null, class: verdict.class, delayMs: step.delayMs })) {
@@ -869,7 +922,10 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       const openModelStream = (attempt: number) => streamChat({
         attempt,
         model: modelInfo,
-        onRequestUsage: (usage) => acc.recordRequestUsage(usage),
+        onRequestUsage: (usage) => {
+          acc.recordRequestUsage(usage);
+          unifiedHarness.recordUsage(usage, modelInfo.id, acc.servedFast !== false);
+        },
         onRequestRecord: (record) => {
           contextUsage = requestContextUsage(record, modelInfo.contextWindow ?? 0);
         },
@@ -901,7 +957,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
           }),
           appliedSkill
         ),
-        dynamicContext: buildDynamicContext(input.timeZone),
+        dynamicContext: unifiedHarness.composeDynamicContext(buildDynamicContext(input.timeZone)),
         // One conversation = one stable prompt prefix (system + history).
         cacheKey: conversationId,
         fastMode: useFastMode,
@@ -952,7 +1008,10 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
             ? { title: "Preparing targeted changes", detail: "Building an exact source patch" }
             : { title: "Writing the answer", detail: "Streaming response text" },
           forwardDeltas: !artifactEditTarget,
-          onEffect: trace.observe,
+          onEffect: (effect) => {
+            trace.observe(effect);
+            unifiedHarness.observeStreamEffect(effect);
+          },
           drainSources: alevrSearchTurn ? () => alevrSearchTurn.drainSources() : undefined,
         });
       if (researchNotice) {
@@ -1184,6 +1243,11 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         sendActivity({ kind: "usage", title: "Context usage recorded", fact: contextUsage });
       }
       appendFinishWarning(finishReason, sendActivity, acc.finishNote);
+      try {
+        unifiedHarness.complete({ assistantText: acc.text, finishReason, ok: finishReason === "stop" });
+      } catch {
+        /* harness completion projection must never fail turn persistence */
+      }
       sendActivity({
         kind: "done",
         // Was hardcoded "Finished response" for every finish reason, so a turn
@@ -1522,6 +1586,15 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         );
       } catch (traceError) {
         console.warn("[chat] turn trace failed", traceError instanceof Error ? traceError.message : traceError);
+      }
+      try {
+        unifiedHarness.finish({
+          outcome: traceEnd?.outcome ?? "failed",
+          finishReason: traceEnd?.finishReason ?? "error",
+          errorCode: traceEnd?.failureCode ?? null,
+        });
+      } catch {
+        /* harness observability must never skip turn cleanup */
       }
       // Auto's feedback loop: one content-free row per saved-chat turn
       // (src/lib/router/telemetry-store.ts). Research notices are not model

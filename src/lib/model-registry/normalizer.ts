@@ -51,15 +51,17 @@ const VERIFIED_MAX_OUTPUT_RULES: ReadonlyArray<{
   match: RegExp;
   maxOutput: number;
 }> = [
-  { provider: "anthropic", match: /(?:fable|mythos|opus-(?:4-[78]|5)|sonnet-5)/i, maxOutput: 128_000 },
+  { provider: "anthropic", match: /(?:fable|mythos|opus-(?:4-[78]|5)|sonnet-5|haiku-5)/i, maxOutput: 128_000 },
   { provider: "anthropic", match: /(?:haiku-4-5|sonnet-4-[56]|opus-4-[56])/i, maxOutput: 64_000 },
   { provider: "anthropic", match: /(?:claude-3|opus-4-1)/i, maxOutput: 32_000 },
   { provider: "openai", match: /(?:gpt-6|gpt-5\.[456]|gpt-5\.3-codex)/i, maxOutput: 128_000 },
   { provider: "openai", match: /(?:gpt-5|o[134])/i, maxOutput: 100_000 },
   { provider: "openai", match: /(?:gpt-4\.1)/i, maxOutput: 32_768 },
   { provider: "openai", match: /(?:4o)/i, maxOutput: 16_384 },
-  { provider: "google", match: /gemini-(?:3|4)/i, maxOutput: 65_536 },
+  { provider: "google", match: /gemini-(?:3|4|helium)/i, maxOutput: 65_536 },
   { provider: "google", match: /gemini-2\.5/i, maxOutput: 65_536 },
+  { provider: "zhipu", match: /glm-5\.[234]/i, maxOutput: 131_072 },
+  { provider: "minimax", match: /minimax-m(?:3|4)/i, maxOutput: 131_072 },
   { provider: "qwen", match: /(?:qwen4-max|qwen3\.[78]-max|qwen3\.8-2\.4t)/i, maxOutput: 131_072 },
   { provider: "qwen", match: /(?:qwen3\.[78]-(?:plus|flash|omni)|qwen3\.8-27b)/i, maxOutput: 65_536 },
   { provider: "qwen", match: /qwen3\.[56]-flash/i, maxOutput: 32_768 },
@@ -110,10 +112,10 @@ export function supportsNativePdfInput(provider: RegistryProviderId, providerMod
 /** Whether the model natively understands audio input on chat turns. */
 export function supportsAudioInput(provider: RegistryProviderId, providerModel: string, modality: string): boolean {
   if (modality !== "chat") return false;
-  if (provider === "google") return /^gemini-(?:2\.5|3|4)/i.test(providerModel);
+  if (provider === "google") return /^gemini-(?:2\.5|3|4|helium)/i.test(providerModel);
   if (provider === "qwen") return /omni/i.test(providerModel);
   if (provider === "mimo") return /v2\.[56]/i.test(providerModel);
-  if (provider === "openai") return /audio|realtime|omni/i.test(providerModel);
+  if (provider === "openai") return /audio|realtime|omni|gpt-6\.3-astra/i.test(providerModel);
   return false;
 }
 

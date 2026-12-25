@@ -67,7 +67,7 @@ function MenuRow({
     <>
       {/* No ink on the slot: the row's recipe inks the glyph muted at rest
           and brightens it with the row, which a fixed colour here blocked. */}
-      <span className="flex size-[18px] shrink-0 items-center justify-center [&>svg]:size-[18px]">{icon}</span>
+      <span className="flex size-4 shrink-0 items-center justify-center [&>svg]:size-4">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {shortcut && (
         <span className="shrink-0 text-caption tabular-nums text-muted-foreground">{shortcut}</span>
@@ -322,7 +322,7 @@ export function UserMenu({
           onSelect={() => void signOutToSignIn()}
           className={cn(rowHeight, "text-muted-foreground")}
         >
-          <LogOut className="size-[18px] shrink-0" />
+          <LogOut className="size-4 shrink-0" />
           <span>Sign out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

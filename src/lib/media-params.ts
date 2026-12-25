@@ -909,9 +909,9 @@ const INSTRUMENTAL: ToggleOption = {
   wireNote: "Prompt-steered: appended to the prompt when on.",
 };
 
-function lyria(modelId: string, variant: "3.5" | "pro" | "clip"): MediaCapabilities {
+function lyria(modelId: string, variant: "4" | "3.5" | "pro" | "clip"): MediaCapabilities {
   const options: Partial<Record<MediaParamKey, MediaOption>> = { instrumental: INSTRUMENTAL };
-  if (variant === "3.5") {
+  if (variant === "4" || variant === "3.5") {
     options.outputFormat = {
       kind: "select",
       label: "Format",
@@ -1054,6 +1054,7 @@ const ENTRIES: MediaCapabilities[] = [
   minimaxH3("minimax:MiniMax-H3", false),
   minimaxH3("minimax:MiniMax-H3-Max", true),
 
+  lyria("google:lyria-4", "4"),
   lyria("google:lyria-3.5", "3.5"),
   lyria("google:lyria-3-pro-preview", "pro"),
   lyria("google:lyria-3-clip-preview", "clip"),

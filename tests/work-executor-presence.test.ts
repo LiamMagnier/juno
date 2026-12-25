@@ -46,7 +46,6 @@ import {
   notifyEndedRuns,
 } from "@/lib/work/notifications";
 import { statusSentence } from "@/components/work/work-vocabulary";
-import { buildWorkVoiceBriefing, workVoiceCatchUp, type WorkVoiceBriefingInput } from "@/components/work/voice/work-voice-briefing";
 
 /*
  * Cloud Work used to be accepted whatever was running: `CLOUD_WORK_AVAILABLE`
@@ -799,37 +798,6 @@ test("an expired run's sentence says nothing was done, not that it may have chan
   assert.doesNotMatch(told.summary, /may already have changed/);
   assert.match(told.summary, /Nothing was done/);
   assert.match(describeNotification({ title: "x", status: "interrupted", terminalReason: "interrupted" }).summary, /may already have changed/);
-});
-
-/** A task whose newest attempt ended `interrupted` for `reason`, as the voice briefing reads it. */
-function briefingInput(reason: "executor_unavailable" | "interrupted"): WorkVoiceBriefingInput {
-  return {
-    session: { id: "sess_1", status: "interrupted", goal: "Send the weekly digest", title: "Weekly digest" },
-    run: {
-      id: "run_1",
-      attempt: 1,
-      status: "interrupted",
-      terminalReason: reason,
-      terminalDetail: reason === "executor_unavailable" ? EXECUTOR_UNAVAILABLE_DETAIL : null,
-      effectiveTarget: reason === "executor_unavailable" ? null : "cloud",
-      effectiveModel: null,
-      requestedModel: null,
-    },
-    events: [],
-  } as unknown as WorkVoiceBriefingInput;
-}
-
-test("the voice briefing does not tell the model an expired run may have changed something", () => {
-  const never = statusSentence("interrupted", null, "executor_unavailable");
-  const briefing = buildWorkVoiceBriefing(briefingInput("executor_unavailable")).digest;
-  assert.ok(briefing.includes(`Where it stands: ${never}`), briefing);
-  assert.doesNotMatch(briefing, /may already have changed/);
-  const catchUp = workVoiceCatchUp(briefingInput("executor_unavailable"));
-  assert.ok(catchUp.includes(`Where it stands now: ${never}`), catchUp);
-  assert.doesNotMatch(catchUp, /may already have changed/);
-  // A run that really was cut off keeps its warning.
-  assert.match(buildWorkVoiceBriefing(briefingInput("interrupted")).digest, /may already have changed/);
-  assert.match(workVoiceCatchUp(briefingInput("interrupted")), /may already have changed/);
 });
 
 test("the Mac and the phone headers say an expired run never started, in the web's words", () => {

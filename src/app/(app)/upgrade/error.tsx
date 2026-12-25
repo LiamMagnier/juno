@@ -12,11 +12,11 @@
  */
 
 import * as React from "react";
-import Link from "next/link";
 
 import { AppPage } from "@/components/app/app-page";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { openSettings } from "@/components/settings/settings-sections";
 import { ActionIcons, StatusIcons } from "@/lib/app-icons";
 
 export default function UpgradeError({
@@ -43,8 +43,8 @@ export default function UpgradeError({
               <ActionIcons.refresh className="size-4" aria-hidden="true" />
               Try again
             </Button>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/settings">Open settings</Link>
+            <Button size="sm" variant="outline" onClick={() => openSettings("general")}>
+              Open settings
             </Button>
           </>
         }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { useUiPref } from "@/lib/ui-prefs";
 import { framerReducedMotion } from "@/lib/motion-preference";
@@ -33,7 +33,6 @@ import {
   type SidebarMode,
   type SidebarModeContextValue,
 } from "@/components/app/sidebar-mode-context";
-import { productOf } from "@/components/app/product-switch";
 import { AnimatedTitle } from "@/components/app/animated-title";
 import { SidebarMotionIcon } from "@/components/app/sidebar-motion-icon";
 import { OnboardingLazy } from "@/components/app/onboarding-lazy";
@@ -79,7 +78,7 @@ const RAIL_WIDTH = SIDEBAR_RAIL_WIDTH;
  * looking at. The switch's own two are the ones pressed constantly, and they
  * are the ones this is for.
  */
-const PREFETCH_ROUTES = ["/chat", "/code"];
+const PREFETCH_ROUTES = ["/chat"];
 
 function clampWidth(w: number) {
   return clampSidebarWidth(w);
@@ -118,7 +117,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { sidebarOpen, setSidebarOpen, activeConversationId, conversations } = useApp();
   const router = useRouter();
   const pathname = usePathname();
-  const requestedSurface = useSearchParams().get("surface");
   const [motionPreference] = useUiPref("motion");
   const mod = useModifierKeyLabel();
 
@@ -183,23 +181,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // page you are not on. Everywhere else it said "Juno", which named nothing.
   const inConversation = pathname.startsWith("/chat/");
   const mobileTitle = (inConversation ? activeTitle : null) ?? titleForPath(pathname);
-  /*
-   * Which product's sidebar this is, decided ONCE.
-   *
-   * A Juno Code session is served at /chat/<id> — `app/(app)/chat/[id]/page.tsx`
-   * renders `<CodeSessionView>` when the conversation's kind is "code" — so the
-   * path alone says "Chat" for the entire time somebody is inside a Code
-   * session, which is precisely when the column must not be Chat's. The open
-   * conversation's own kind is the tiebreak; `productOf` holds that rule, and
-   * holds the anchor with it — the kind is consulted only on /chat/<id>, so
-   * the stale `activeConversationId` described just above cannot follow you to
-   * /library and swap the whole column for Code's.
-   *
-   * It is computed here rather than inside the sidebar because the sidebar
-   * mounts twice (the desktop aside and the phone drawer) and two copies of a
-   * derivation are two things that can disagree.
-   */
-  const product = productOf(pathname, activeConversation?.kind ?? null, requestedSurface);
+  // Unified product surface: Chat, Code, and Work live in one workspace.
+  const product = "chat" as const;
 
   const applyWidth = React.useCallback((w: number) => {
     widthRef.current = w;
@@ -231,20 +214,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     setSidebarHydrated(true);
   }, [applyWidth]);
-
-  // ⌘⇧1 / ⌘⇧2 / ⌘⇧3 — the web's only keyboard route to a product.
-  // `use-global-shortcuts` owns the chord and names the destination; the shell
-  // owns `router`, so the hook dispatches and this pushes. (⌘1–⌘3 are browser
-  // tab switching on macOS and cannot be reliably preempted, which is why the
-  // Mac app's ⌘1/2/3 could not simply be copied.)
-  React.useEffect(() => {
-    const go = (e: Event) => {
-      const href = (e as CustomEvent<string>).detail;
-      if (href) router.push(href);
-    };
-    window.addEventListener("juno:go-product", go);
-    return () => window.removeEventListener("juno:go-product", go);
-  }, [router]);
 
   React.useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px) and (max-width: 1023px)");
@@ -639,7 +608,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* One column for both products: Code routes swap only the list
               inside it (code-work-list.tsx), never the chrome around it. */}
           <div className="relative z-[1] h-full">
-            <AppSidebar collapsed={!shown} onToggleCollapse={toggleCollapse} onEnterFocus={() => enterFocus("user")} product={product} />
+            <AppSidebar collapsed={!shown} onToggleCollapse={toggleCollapse} product={product} />
           </div>
           {shown && (
             <div

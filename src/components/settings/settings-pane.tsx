@@ -9,19 +9,17 @@ import { Button } from "@/components/ui/button";
 import { settingsSection, type SettingsSectionId } from "@/components/settings/settings-sections";
 import { settingsPanelId, settingsTabId } from "@/components/settings/settings-rail";
 import { GeneralSection } from "@/components/settings/sections/general";
-import { NotificationsSection } from "@/components/settings/sections/preferences";
 import { PersonalizationSection } from "@/components/settings/sections/personalization";
 import { MemorySection } from "@/components/settings/sections/memory";
 import { ModelsSection } from "@/components/settings/sections/models";
 import { ConnectorsSection } from "@/components/settings/sections/connectors";
-import { CodeSection } from "@/components/settings/sections/code";
 import { DevicesSection } from "@/components/settings/sections/devices";
 import { VoiceSection } from "@/components/settings/sections/voice";
 import { DataPrivacySection } from "@/components/settings/sections/data-privacy";
 import { AccountSection } from "@/components/settings/sections/account";
 import { BillingSection } from "@/components/settings/sections/billing";
 import { duration, ease, transition } from "@/lib/motion";
-import { BRAND, PRODUCT_NAME } from "@/lib/brand/names";
+import { PRODUCT_NAME } from "@/lib/brand/names";
 import { cn } from "@/lib/utils";
 // The serif and mono of the editorial kit (ed-h2, ed-h3, ed-annot, ed-stagger)
 // that the settings primitives are set in.
@@ -38,8 +36,6 @@ const SECTION_COMPONENTS: Record<Exclude<SettingsSectionId, "general">, React.Co
   data: DataPrivacySection,
   account: AccountSection,
   billing: BillingSection,
-  notifications: NotificationsSection,
-  code: CodeSection,
 };
 
 /**
@@ -47,15 +43,13 @@ const SECTION_COMPONENTS: Record<Exclude<SettingsSectionId, "general">, React.Co
  * not a table of contents: the groups below name themselves.
  */
 const SECTION_LEDES: Record<SettingsSectionId, string> = {
-  code: `What ${BRAND.code.label} runs on, what a new session may do, and who works on it.`,
-  general: `How ${PRODUCT_NAME} looks and reads, how you type to it, and the language it speaks.`,
-  notifications: `When ${PRODUCT_NAME} should reach you, here and in your inbox.`,
-  personalization: `What ${PRODUCT_NAME} knows about you, and how it answers.`,
+  general: `How ${PRODUCT_NAME} looks, reads, notifies you, and the language it speaks.`,
+  personalization: `What ${PRODUCT_NAME} keeps in mind, and how it answers.`,
   memory: `What ${PRODUCT_NAME} carries from one conversation to the next.`,
-  models: "Which models answer, and where each new message starts.",
+  models: "Which models answer, media generators, subscriptions, and your own API keys.",
   connectors: `The apps ${PRODUCT_NAME} can read from and act in, and what it asks first.`,
   voice: "The voice that reads replies aloud, and how it listens.",
-  devices: `The Macs ${PRODUCT_NAME} can reach, and the ones this browser controls.`,
+  devices: `The Macs ${PRODUCT_NAME} can reach, paired browsers, and workspace execution defaults.`,
   data: "Your conversations: take them with you, bring them in, or let them go.",
   account: "Who you are here, how you sign in, and the way out.",
   billing: "Your plan, what you have used, and the ceiling you set.",

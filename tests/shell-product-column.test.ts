@@ -125,7 +125,7 @@ test("the sidebar has no More row; the archive is in the account menu", () => {
   for (const product of ["chat", "code"] as const) {
     assert.deepEqual(contract.sidebar[product].more.items, [], `${product}: the contract's More is empty`);
   }
-  assert.match(sidebar, /archivedLabel=\{isCode \? "Archived sessions" : "Archived chats"\}/, "Archived stays in both products");
+  assert.match(sidebar, /archivedLabel="Archived chats"/, "Archived stays in the unified sidebar");
   assert.match(withoutComments(USER_MENU), /<MenuRow onSelect=\{onOpenArchived\}/, "the account menu draws the archive row");
 
   // Every page that left More is still a palette row, so it stays reachable.

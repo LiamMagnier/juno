@@ -6,7 +6,7 @@ import { Markdown } from "@/components/chat/markdown";
 import { Button } from "@/components/ui/button";
 import { Collapse } from "@/components/ui/collapse";
 import { ChevronRight } from "@/components/ui/icons";
-import { Icon } from "@/components/ui/juno-icons";
+import { Check, Circle, Hand, Loader2, Minus } from "@/components/ui/icons";
 import { GalaxyMark } from "@/components/brand/galaxy-mark";
 import { CHAT_COMPOSER_FIELD_ID } from "@/components/chat/composer";
 import { NeedsLead, QuietButton, VerbButton } from "@/components/chat/decision";
@@ -295,17 +295,17 @@ function PlanList({ steps, needs }: { steps: readonly PlanStep[]; needs: "answer
           >
             <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
               {waiting ? (
-                <Icon name="hand" size={16} className="text-[hsl(var(--attention))]" />
+                <Hand className="size-4 text-[hsl(var(--attention))]" aria-hidden />
               ) : step.state === "active" ? (
-                <Icon name="progress" size={16} value={0.4} className="text-primary-ink" />
+                <Loader2 className="size-4 animate-spin text-primary-ink" aria-hidden />
               ) : step.state === "done" ? (
-                <Icon name="check" size={16} className="text-muted-foreground" />
+                <Check className="size-4 text-muted-foreground" aria-hidden />
               ) : step.state === "failed" ? (
                 <StatusIcons.error className="size-4 text-destructive" />
               ) : step.state === "skipped" ? (
-                <Icon name="minus" size={16} className="text-muted-foreground" />
+                <Minus className="size-4 text-muted-foreground" aria-hidden />
               ) : (
-                <Icon name="circle" size={16} className="text-muted-foreground" />
+                <Circle className="size-4 text-muted-foreground" aria-hidden />
               )}
             </span>
             <span className={cn("min-w-0 flex-1", step.state === "skipped" && "line-through decoration-border")}>

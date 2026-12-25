@@ -6,7 +6,6 @@ import Link from "next/link";
 import nextDynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ContinueOnMenu } from "@/components/chat/continue-on-menu";
 import { CallEnd, GitFork, GripVertical, PanelRightOpen } from "@/components/ui/icons";
 import { ActionIcons, StatusIcons } from "@/lib/app-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -87,6 +86,12 @@ import {
   type WorkspacePaneTab,
 } from "@/lib/workspace/workspace-pane-state";
 import { foldActivityStreamEvents } from "@/lib/workspace/stream-events";
+import {
+  classifyUnifiedIntent,
+  extractRecentModesFromHistory,
+  formatUnifiedModePill,
+  readUnifiedHarnessActivityMeta,
+} from "@/lib/harness/intent-router";
 import { ThoughtPanelProvider } from "@/components/chat/thought-panel-context";
 import { dockNamesRow } from "@/lib/chat/thought-dock";
 import { SPLIT_MIN_WIDTH, THOUGHT_DEFAULT_WIDTH, canvasWidthBounds, splitEngaged, thoughtWidthBounds } from "@/components/chat/split-layout";
@@ -164,6 +169,11 @@ import { OPEN_ARTIFACT_EVENT, type OpenArtifactDetail } from "@/lib/artifact-eve
 
 interface ChatViewProps {
   conversationId: string | null;
+  /** Conversation kind (`code` threads open inside unified ChatView with workspace context). */
+  conversationKind?: "chat" | "code";
+  codeWorkspaceName?: string;
+  codeWorkspacePath?: string;
+  codeWorkspaceKey?: string;
   initialMessages: ClientMessage[];
   /** `initialMessages` is the newest page of a longer conversation; see useChat. */
   initialHistory?: ConversationHistory;
@@ -251,7 +261,7 @@ function titleMessages(messages: ClientMessage[]): { role: "USER" | "ASSISTANT";
     .map((m) => ({ role: m.role as "USER" | "ASSISTANT", content: m.content.slice(0, 4000) }));
 }
 
-export function ChatView({ conversationId, initialMessages, initialHistory, initialArtifacts, initialModel, projectId, agent: initialAgent, initialPrompt, initialPromptResearch, initialResearchRun, initialReasoningEffort, initialConnectors, initialArtifactIdentifier, initialFocusMessageId, initialRoom }: ChatViewProps) {
+export function ChatView({ conversationId, conversationKind, codeWorkspaceName, codeWorkspacePath, codeWorkspaceKey, initialMessages, initialHistory, initialArtifacts, initialModel, projectId, agent: initialAgent, initialPrompt, initialPromptResearch, initialResearchRun, initialReasoningEffort, initialConnectors, initialArtifactIdentifier, initialFocusMessageId, initialRoom }: ChatViewProps) {
   const {
     settings,
     quota,
@@ -1366,14 +1376,160 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
     () => conversationFiles.find((a) => a.id === openDocumentId) ?? null,
     [conversationFiles, openDocumentId]
   );
-  /** A panel holds the right column: the canvas, a file, or the unified patch workspace. */
-  const sidePanelOpen = !!openArtifact || !!openDocument || (workspacePane.open && !!patchSession);
 
-  // Reset patch workspace when navigating across conversations.
+  // Unified Harness live technical stream + automatic Chat / Code / Work capability state.
+  const foldedTechnical = React.useMemo(
+    () => foldActivityStreamEvents(lastMessage?.activity),
+    [lastMessage?.activity]
+  );
+  const streamedHarnessMeta = React.useMemo(() => {
+    for (let i = chat.messages.length - 1; i >= 0; i -= 1) {
+      const m = chat.messages[i];
+      if (m.role !== "ASSISTANT") continue;
+      const meta = readUnifiedHarnessActivityMeta(m.activity);
+      if (meta) return meta;
+    }
+    return null;
+  }, [chat.messages]);
+  const derivedUnifiedIntent = React.useMemo(() => {
+    let lastUserIndex = -1;
+    for (let i = chat.messages.length - 1; i >= 0; i -= 1) {
+      if (chat.messages[i].role === "USER") {
+        lastUserIndex = i;
+        break;
+      }
+    }
+    const lastUser = lastUserIndex >= 0 ? chat.messages[lastUserIndex] : undefined;
+    const recentModes =
+      lastUserIndex > 0
+        ? extractRecentModesFromHistory(chat.messages.slice(0, lastUserIndex), { conversationKind })
+        : [];
+    return classifyUnifiedIntent({
+      text: lastUser?.content ?? "",
+      attachments: lastUser?.attachments,
+      hasWorkspaceTarget: Boolean(codeWorkspacePath || codeWorkspaceKey || conversationKind === "code"),
+      hasActivePatchSession: Boolean(patchSession),
+      hasActiveSandbox: liveTaskCount > 0,
+      recentModes,
+      activeConnectorCount: enabledConnectors.length,
+      conversationKind,
+    });
+  }, [
+    chat.messages,
+    codeWorkspaceKey,
+    codeWorkspacePath,
+    conversationKind,
+    enabledConnectors.length,
+    liveTaskCount,
+    patchSession,
+  ]);
+  const unifiedModePill = React.useMemo(() => {
+    if (streamedHarnessMeta && streamedHarnessMeta.mode !== "chat") {
+      return formatUnifiedModePill({
+        ...derivedUnifiedIntent,
+        mode: streamedHarnessMeta.mode,
+        harnessMode: streamedHarnessMeta.harnessMode,
+        escalatedFrom: streamedHarnessMeta.escalatedFrom,
+        suggestedPaneTab: streamedHarnessMeta.suggestedPaneTab,
+        autoOpenPane: streamedHarnessMeta.autoOpenPane,
+      });
+    }
+    return formatUnifiedModePill(derivedUnifiedIntent);
+  }, [derivedUnifiedIntent, streamedHarnessMeta]);
+
+  const hasWorkspacePaneContent = Boolean(patchSession || foldedTechnical.hasTechnicalContent);
+  /** A panel holds the right column: the canvas, a file, or the unified workspace pane. */
+  const sidePanelOpen = !!openArtifact || !!openDocument || (workspacePane.open && hasWorkspacePaneContent);
+
+  // Reset patch workspace and auto-open gate when navigating across conversations.
+  const autoOpenedWorkspaceKeyRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     setPatchSession(null);
+    autoOpenedWorkspaceKeyRef.current = null;
     dispatchWorkspacePane({ type: "conversation_changed", conversationId });
   }, [conversationId]);
+
+  // Auto-open WorkspaceRightPane cleanly on the right tab (`diff` / `files` / `terminal`)
+  // when a Code patch or Orbit sandbox/verification event streams in during a unified turn.
+  React.useEffect(() => {
+    if (privateMode || openArtifact || openDocument || thoughtOpenId || voiceOpen) return;
+    if (!lastMessage || lastMessage.role !== "ASSISTANT") return;
+    if (!splitEngaged(layoutRef.current)) return;
+
+    const hasStreamedPatch = foldedTechnical.patches.length > 0;
+    const hasStreamedVerification = foldedTechnical.verifications.length > 0;
+    const hasOrbitAutoOpen = liveTaskCount > 0 && Boolean(streamedHarnessMeta?.autoOpenPane);
+    if (!hasStreamedPatch && !hasStreamedVerification && !hasOrbitAutoOpen) return;
+
+    const turnKey = `${conversationId ?? "new"}:${lastMessage.id}`;
+    if (autoOpenedWorkspaceKeyRef.current === turnKey) return;
+    autoOpenedWorkspaceKeyRef.current = turnKey;
+
+    if (hasStreamedPatch) {
+      const latestPatch = foldedTechnical.patches[foldedTechnical.patches.length - 1];
+      const firstFile = latestPatch.files[0];
+      const hasDiffContent = latestPatch.files.some((f) => f.diff.trim().length > 0);
+      let nextFilePath: string | null = firstFile?.path ?? null;
+
+      if (!patchSession) {
+        const hydrated = lastMessage.content.includes("```")
+          ? createPatchSessionFromMessage({
+              conversationId: currentConversationIdRef.current,
+              messageId: lastMessage.id,
+              content: lastMessage.content,
+              title: codeWorkspaceName || firstFile?.path || "Workspace",
+            })
+          : createPatchSessionFromCodeBlock({
+              conversationId: currentConversationIdRef.current,
+              messageId: lastMessage.id,
+              code: firstFile?.diff || "",
+              filename: firstFile?.path ?? "patch.diff",
+              title: codeWorkspaceName || firstFile?.path || "Workspace",
+            });
+        nextFilePath = nextFilePath && hydrated.workingFiles[nextFilePath]
+          ? nextFilePath
+          : Object.keys(hydrated.workingFiles)[0] ?? null;
+        setPatchSession(hydrated);
+      }
+
+      const targetTab: WorkspacePaneTab = hasDiffContent
+        ? "diff"
+        : streamedHarnessMeta?.suggestedPaneTab === "terminal"
+          ? "terminal"
+          : "files";
+      dispatchWorkspacePane({
+        type: "open_workspace",
+        tab: targetTab,
+        filePath: nextFilePath,
+        conversationId: currentConversationIdRef.current,
+        focusReason: "code",
+      });
+      return;
+    }
+
+    const targetTab: WorkspacePaneTab =
+      streamedHarnessMeta?.suggestedPaneTab === "preview" ? "preview" : "terminal";
+    dispatchWorkspacePane({
+      type: "open_workspace",
+      tab: targetTab,
+      conversationId: currentConversationIdRef.current,
+      focusReason: "code",
+    });
+  }, [
+    codeWorkspaceName,
+    conversationId,
+    foldedTechnical.patches,
+    foldedTechnical.verifications,
+    lastMessage,
+    liveTaskCount,
+    openArtifact,
+    openDocument,
+    patchSession,
+    privateMode,
+    streamedHarnessMeta,
+    thoughtOpenId,
+    voiceOpen,
+  ]);
 
   const closeWorkspacePane = React.useCallback(() => {
     dispatchWorkspacePane({ type: "close" });
@@ -3007,6 +3163,57 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
    * always true, and the portal never ran. Deleted rather than left as a seam
    * the next reader has to prove dead a second time. */
   const topActionsSlotOwner = pathname === "/" || !!pathname?.startsWith("/chat");
+  const headerConversation = currentConversationId ? conversations.find((c) => c.id === currentConversationId) : undefined;
+  const headerTitle = headerConversation?.title ?? "";
+
+  // Subtle, calm Auto-Mode capability pill — shown ONLY when Code or Work/Orbit
+  // auto-engages (zero noisy mode switcher in plain chat).
+  const unifiedModePillNode = !privateMode && unifiedModePill ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {hasWorkspacePaneContent ? (
+          <button
+            type="button"
+            data-unified-mode-pill={unifiedModePill.mode}
+            onClick={() =>
+              dispatchWorkspacePane({
+                type: "open_workspace",
+                tab: unifiedModePill.suggestedPaneTab ?? (patchSession ? "diff" : "terminal"),
+                conversationId: currentConversationId,
+                focusReason: "code",
+              })
+            }
+            className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-secondary/70 px-2.5 text-caption font-medium text-muted-foreground transition-colors duration-fast hover:border-border hover:text-foreground"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 rounded-full",
+                unifiedModePill.mode === "code" ? "bg-primary" : "bg-emerald-500"
+              )}
+            />
+            <span>{unifiedModePill.label}</span>
+          </button>
+        ) : (
+          <span
+            data-unified-mode-pill={unifiedModePill.mode}
+            className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-secondary/60 px-2.5 text-caption font-medium text-muted-foreground"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 rounded-full",
+                unifiedModePill.mode === "code" ? "bg-primary" : "bg-emerald-500"
+              )}
+            />
+            <span>{unifiedModePill.label}</span>
+          </span>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>{unifiedModePill.detail}</TooltipContent>
+    </Tooltip>
+  ) : null;
+
   const actionsContent = (
     <div
       className={cn(
@@ -3017,6 +3224,8 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
         (sidePanelOpen || thoughtOpenId) && "hidden"
       )}
     >
+      {/* When a brand-new thread has no title yet, keep the auto-mode pill quiet here. */}
+      {!headerTitle && unifiedModePillNode}
       {/* "Memory off for this chat", said quietly in the cluster that holds
           its switch (the More menu). First, as a fact about the chat rather
           than something in it. */}
@@ -3037,7 +3246,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
         />
       )}
 
-      {patchSession && (
+      {hasWorkspacePaneContent && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Pressable
@@ -3047,6 +3256,7 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
               onClick={() =>
                 dispatchWorkspacePane({
                   type: "open_workspace",
+                  tab: unifiedModePill?.suggestedPaneTab ?? (patchSession ? "files" : "terminal"),
                   conversationId: currentConversationId,
                   focusReason: "code",
                 })
@@ -3081,18 +3291,18 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
           <TooltipContent>Share chat</TooltipContent>
         </Tooltip>
       )}
-      {/* Continue on iPhone / Mac — the same saved, non-private chats as Share. */}
-      {!privateMode && currentConversationId && hasMessages && (
-        <ContinueOnMenu
-          conversationId={currentConversationId}
-          title={conversations.find((c) => c.id === currentConversationId)?.title ?? undefined}
-        />
-      )}
       {/* The conversation's own menu: Export (Copy as Markdown, Download,
-          Print). Before the incognito toggle, so the toggle keeps its place
-          at the edge whether or not the chat has anything in it yet. */}
+          Print), Continue on iPhone / Mac, and Memory off — keeping the active
+          chat top bar calm (3–4 controls max). */}
       {!privateMode && currentConversationId && hasMessages && (
-        <ConversationMoreMenu onExport={(kind) => void exportChat(kind)} memory={chatMemory} />
+        <ConversationMoreMenu
+          onExport={(kind) => void exportChat(kind)}
+          memory={chatMemory}
+          continueOn={{
+            conversationId: currentConversationId,
+            title: headerTitle || undefined,
+          }}
+        />
       )}
       <PrivateChatToggle
         active={privateMode}
@@ -3112,8 +3322,6 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
 
   currentConversationIdRef.current = currentConversationId;
   privateModeRef.current = privateMode;
-  const headerConversation = currentConversationId ? conversations.find((c) => c.id === currentConversationId) : undefined;
-  const headerTitle = headerConversation?.title ?? "";
   const showProjectCrumb = Boolean(activeProjectId && !privateMode && currentConversationId && projectMeta?.id === activeProjectId);
   const headerTitleSource = headerConversation?.titleSource;
 
@@ -3184,9 +3392,16 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
                   )}
                 </>
               ) : undefined}
-              project={showProjectCrumb && projectMeta ? (
-                <Link href={`/projects/${projectMeta.id}`} className={threadProjectClass}>{projectMeta.name}</Link>
-              ) : undefined}
+              project={
+                showProjectCrumb && projectMeta ? (
+                  <>
+                    <Link href={`/projects/${projectMeta.id}`} className={threadProjectClass}>{projectMeta.name}</Link>
+                    {unifiedModePillNode}
+                  </>
+                ) : (
+                  unifiedModePillNode
+                )
+              }
               actions={actionsContent}
             />
           )}
@@ -3744,12 +3959,24 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
         </div>
       )}
 
-      {/* Unified Split/Canvas Patch Session Workspace Pane (Phase 2) */}
-      {workspacePane.open && patchSession && !openArtifact && !openDocument && (
+      {/* Unified Split/Canvas Patch Session & Orbit Telemetry Workspace Pane */}
+      {workspacePane.open && hasWorkspacePaneContent && !openArtifact && !openDocument && (
         <WorkspaceRightPane
           open={workspacePane.open}
-          title={patchSession.title}
-          subtitle={`v${patchSession.currentVersion} · ${Object.keys(patchSession.workingFiles).length} ${Object.keys(patchSession.workingFiles).length === 1 ? "file" : "files"}`}
+          title={
+            patchSession
+              ? patchSession.title
+              : unifiedModePill?.mode === "work"
+                ? "Orbit workspace"
+                : codeWorkspaceName || "Workspace"
+          }
+          subtitle={
+            patchSession
+              ? `v${patchSession.currentVersion} · ${Object.keys(patchSession.workingFiles).length} ${Object.keys(patchSession.workingFiles).length === 1 ? "file" : "files"}`
+              : unifiedModePill?.mode === "work"
+                ? "Isolated sandbox & live telemetry"
+                : "Unified harness"
+          }
           mode={splitEngaged(layoutRef.current) ? "column" : "sheet"}
           fullscreen={fullscreen}
           onToggleFullscreen={() => setFullscreen((f) => !f)}
@@ -3764,17 +3991,17 @@ export function ChatView({ conversationId, initialMessages, initialHistory, init
           patchSession={patchSession}
           selectedFilePath={workspacePane.activeFilePath}
           onSelectFilePath={(filePath) => dispatchWorkspacePane({ type: "select_file", filePath })}
-          onEditFile={handleEditPatchFile}
-          onAddFile={handleAddPatchFile}
-          onSavePatchVersion={handleSavePatchVersion}
-          onDiscardPatchWorking={handleDiscardPatchWorking}
-          onToggleHunk={handleTogglePatchHunk}
-          onRollbackPatch={handleRollbackPatch}
+          onEditFile={patchSession ? handleEditPatchFile : undefined}
+          onAddFile={patchSession ? handleAddPatchFile : undefined}
+          onSavePatchVersion={patchSession ? handleSavePatchVersion : undefined}
+          onDiscardPatchWorking={patchSession ? handleDiscardPatchWorking : undefined}
+          onToggleHunk={patchSession ? handleTogglePatchHunk : undefined}
+          onRollbackPatch={patchSession ? handleRollbackPatch : undefined}
           savingPatch={savingPatch}
           rollingBackPatch={rollingBackPatch}
-          technicalState={foldActivityStreamEvents(lastMessage?.activity)}
+          technicalState={foldedTechnical}
           previewNode={
-            patchSession.artifactId
+            patchSession?.artifactId
               ? (() => {
                   const backed = openableArtifacts.find((a) => a.id === patchSession.artifactId);
                   return backed ? (

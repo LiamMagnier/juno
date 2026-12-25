@@ -77,7 +77,7 @@ function wireContract(model: ModelInfo, caps: ReasoningCaps) {
   // GLM-5.3 always thinks and takes only the effort enum; the `thinking`
   // object's off state is exactly what makes its requests fail.
   const zhipuEffortOnly = model.provider === "zhipu" && caps.tiers.length > 0 && !caps.canDisable;
-  const minimaxEffort = model.provider === "minimax" && id.includes("m3.1");
+  const minimaxEffort = model.provider === "minimax" && (id.includes("m3.1") || id.includes("m4"));
   const objectToggle = (["zhipu", "minimax", "mimo", "longcat"].includes(model.provider) && !zhipuEffortOnly && !minimaxEffort)
     || (model.provider === "moonshot" && !id.includes("k3"));
   // The surface the request actually goes out on: every OpenAI model and
@@ -100,6 +100,14 @@ function wireContract(model: ModelInfo, caps: ReasoningCaps) {
 }
 
 const MODEL_DOCS: Record<string, { url: string; verifiedAt: string }> = {
+  "anthropic:claude-opus-5-6": { url: "https://platform.claude.com/docs/en/models/overview", verifiedAt: "2026-12-25" },
+  "anthropic:claude-sonnet-5-6": { url: "https://platform.claude.com/docs/en/models/overview", verifiedAt: "2026-12-25" },
+  "openai:gpt-6.3-astra": { url: "https://developers.openai.com/api/docs/models/gpt-6.3-astra", verifiedAt: "2026-12-25" },
+  "google:gemini-helium": { url: "https://ai.google.dev/gemini-api/docs/models/gemini-helium", verifiedAt: "2026-12-25" },
+  "zhipu:glm-5.4": { url: "https://docs.z.ai/guides/llm/glm-5.4", verifiedAt: "2026-12-25" },
+  "minimax:MiniMax-M4": { url: "https://platform.minimax.io/docs/api-reference/text-chat-openai", verifiedAt: "2026-12-25" },
+  "moonshot:kimi-k3.2-flash": { url: "https://platform.kimi.ai/docs/guide/use-reasoning-effort", verifiedAt: "2026-12-25" },
+  "meta:muse-ember-1.1": { url: "https://dev.meta.ai/docs/muse-ember", verifiedAt: "2026-12-25" },
   "google:gemini-4-neon": { url: "https://aistudio.google.com/docs/models/gemini-4-neon", verifiedAt: "2026-11-21" },
   "openai:gpt-6.2-astra": { url: "https://developers.openai.com/api/docs/models/gpt-6.2-astra", verifiedAt: "2026-11-21" },
   "openai:gpt-6.2-sol": { url: "https://developers.openai.com/api/docs/models/gpt-6.2-sol", verifiedAt: "2026-11-21" },

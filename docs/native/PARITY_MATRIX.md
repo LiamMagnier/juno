@@ -22,13 +22,13 @@ Pages (`src/app/(app)/**/page.tsx`), per app (Mac, iPhone and iPad):
 
 ## Summary
 
-404 routes: 230 native, 96 planned, 58 web only, 20 internal. 52 pages: on the Mac 38 native, 2 partial, 3 planned, 9 web only; on iOS 25 native, 9 partial, 9 planned, 9 web only.
+405 routes: 230 native, 97 planned, 58 web only, 20 internal. 52 pages: on the Mac 38 native, 2 partial, 3 planned, 9 web only; on iOS 25 native, 9 partial, 9 planned, 9 web only.
 
 | Feature | Pages (Mac) | Pages (iOS) | Routes native | Planned | Web only | Internal |
 |---|---|---|---|---|---|---|
 | [Sign-in and account security](#auth) | – | – | 16 | 3 | 6 | 0 |
 | [Sync and bootstrap](#sync) | – | – | 9 | 0 | 2 | 0 |
-| [Chat and streaming](#chat) | 2/2 | 2/2 | 14 | 5 | 1 | 0 |
+| [Chat and streaming](#chat) | 2/2 | 2/2 | 14 | 6 | 1 | 0 |
 | [Conversations, messages and sharing](#conversations) | – | – | 9 | 5 | 4 | 0 |
 | [Search and recents](#search) | – | – | 2 | 0 | 0 | 0 |
 | [Projects](#projects) | 2/2 | 2/2 | 2 | 5 | 0 | 0 |
@@ -137,6 +137,7 @@ POST /api/chat's body and frames are classified field by field in the chat wire 
 | `/api/code/console` | POST | Native | JunoChatKit | The console document a chat code block or a Live UI exercise answer runs in (JavaScript, TypeScript, Python, SQL), built from the web's own builder; the apps load it in a WKWebView for Run. |
 | `/api/code/run` | GET, POST | Planned |  | Run a chat code block or a Live UI exercise answer in the hosted sandbox (C, C++, Java, Go, Rust, Ruby, PHP, Lua, Perl, Bash); the web's Run button. The apps have no Run button yet. |
 | `/api/generate` | POST | Native | JunoChatKit, JunoCodeBridge |  |
+| `/api/live-ui/state` | GET, PUT | Planned |  | Persisted state for interactive Intelligent Live UI blocks (GET/PUT, encrypted per user and message); the web syncs Live UI state here and the native apps do not call it yet. |
 | `/api/models` | GET | Web only |  | The web's model list. The apps read /api/v1/models. |
 | `/api/models/registry` | GET | Planned |  | Dynamic model registry snapshot with capabilities, pricing, and freshness metadata; the apps still read /api/v1/models. |
 | `/api/v1/models` | GET | Native | JunoChatKit |  |

@@ -32,7 +32,6 @@ const taskEvents = read("src/lib/code-task-events.ts");
 const route = read("src/app/api/code/tasks/[id]/steer/route.ts");
 const cancel = read("src/app/api/code/tasks/[id]/cancel/route.ts");
 const hook = read("src/hooks/use-code-session.ts");
-const composer = read("src/components/code/code-session-composer.tsx");
 const driver = read("scripts/cloud-code-runner.mjs");
 const controls = read("src/app/api/code/tasks/[id]/controls/route.ts");
 const context = read("src/app/api/code/tasks/[id]/runner-context/route.ts");
@@ -170,18 +169,6 @@ test("the verb is offered for the one runtime that acts on it", async () => {
   // thing that should be read again — until then the switch must stay as it is.
   const host = read("native/macOS/JunoDesktop/App/DesktopCodeHost.swift");
   assert.doesNotMatch(host, /case "steer"/, "a host that handles the verb should be offered it");
-
-  // And the copy follows the capability: no device branch invites words that
-  // would go nowhere.
-  const view = read("src/components/code/code-session-view.tsx");
-  const queued = /const queuedNote =[\s\S]*?;\n/.exec(view)?.[0] ?? "";
-  assert.match(queued, /Queued — starting a cloud machine[^"]*goes in with the first instruction/);
-  assert.match(queued, /"Queued — runs when your Mac reconnects\."/);
-  assert.doesNotMatch(
-    queued.replace(/"Queued — starting a cloud machine[^"]*"/, ""),
-    /goes in with the first instruction/,
-    "a device queue note must not promise a fold no Mac performs",
-  );
 });
 
 test("the web moves an instruction to delivered only on the host's ack", () => {
@@ -190,8 +177,6 @@ test("the web moves an instruction to delivered only on the host's ack", () => {
   for (const phase of ['"sending"', '"queued"', '"delivered"']) {
     assert.ok(hook.includes(phase), `the hook has no ${phase} phase`);
   }
-  // The composer stays live while a cloud run is going and names the verb.
-  assert.match(composer, /Send to running task/);
 });
 
 test("a pull request URL is accepted only from github.com", () => {

@@ -33,16 +33,15 @@ function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 }
 
-test("Library is shared, tools stay in Code, and Artifacts has no separate sidebar row", () => {
+test("Library is shared and Artifacts/Design have no separate sidebar row", () => {
   const sidebar = withoutComments(SIDEBAR);
-  const destinations = sidebar.slice(sidebar.indexOf("const primaryDestinations = "), sidebar.indexOf("const primaryDestinations = ") + 2100);
-  const [code, chat] = destinations.split("] as const) : ([");
-  assert.match(code, /href: "\/library\?surface=code"/);
-  assert.match(code, /href: "\/connections\?surface=code"/);
-  assert.match(code, /href: "\/skills\?surface=code"/);
-  assert.match(chat, /href: "\/library"/);
-  assert.doesNotMatch(chat.split("] as const)")[0], /href: "\/(?:connections|skills|artifacts|design)/);
-  assert.doesNotMatch(code, /href: "\/(?:artifacts|design)/);
+  const start = sidebar.indexOf("const primaryDestinations = ");
+  const destinations = sidebar.slice(start, sidebar.indexOf("] as const;", start));
+  assert.match(destinations, /href: "\/activity"/);
+  assert.match(destinations, /href: "\/projects"/);
+  assert.match(destinations, /href: "\/library"/);
+  assert.match(destinations, /href: "\/customize"/);
+  assert.doesNotMatch(destinations, /href: "\/(?:connections|skills|artifacts|design)/);
 });
 
 type PaletteRow = { id: string; label: string; keywords: string; href: string };

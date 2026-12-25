@@ -194,7 +194,6 @@ test("the run's working mark is the galaxy, still until it owns the loop", async
   const React = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { RunGalaxy, galaxyPhaseFor, isTurningPhase } = await import("@/components/chat/run/run-galaxy");
-  const { RunLabel } = await import("@/components/chat/run/run-label");
   resetRunStoreForTests();
   const html = renderToStaticMarkup(React.createElement(RunGalaxy, { phase: "thinking", loopId: "line:x" }));
   assert.match(html, /class="alevr-galaxy-mark/);
@@ -214,16 +213,6 @@ test("the run's working mark is the galaxy, still until it owns the loop", async
     (["queued", "thinking", "searching", "reading", "tool", "writing", "waiting", "answering", "done", "paused"] as const).filter(isTurningPhase),
     ["queued", "thinking", "searching", "reading", "tool", "writing"],
   );
-
-  const label = renderToStaticMarkup(
-    React.createElement(RunLabel, { line: [{ parts: [{ phrase: "Thinking" }] }], motionKey: "thinking|", live: true }),
-  );
-  assert.match(label, /class="run-label__item text-reading text-muted-foreground leading-6"/, "leading pinned in both states");
-  assert.doesNotMatch(label, /run-sweep|shimmer/, "the live words stay still: the galaxy is the one moving thing");
-  const settled = renderToStaticMarkup(
-    React.createElement(RunLabel, { line: [{ parts: [{ phrase: "Thought for" }] }], motionKey: "summary:done", live: false }),
-  );
-  assert.match(settled, /text-ui font-medium text-muted-foreground leading-6/);
 });
 
 test("the favicon stack: one icon per site, first three by appearance, then a count", async () => {

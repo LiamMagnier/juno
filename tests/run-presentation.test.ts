@@ -19,9 +19,7 @@ import {
   toolIconKind,
   toolLine,
 } from "@/lib/run/presentation";
-import { announcementFor, lineAccessibleName, phaseLine, summaryLine } from "@/lib/run/summary";
-import { buildRunView } from "@/lib/run/timeline";
-import type { PhraseLine, PhraseSpec, RunView } from "@/lib/run/types";
+import type { PhraseLine, PhraseSpec } from "@/lib/run/types";
 import {
   RUN_NOTICE_CODES,
   TOOL_CALL_STATUSES,
@@ -31,7 +29,7 @@ import {
   type ToolFigure,
 } from "@/types/run";
 
-import { call, message, toolRow } from "./fixtures/run-events";
+import { call } from "./fixtures/run-events";
 
 /*
  * The presentation registry (SPEC §7.6): every tool id × status reads as
@@ -250,42 +248,6 @@ test("approval receipts", () => {
   assert.equal(receipt({ status: "superseded" }), "Cancelled");
   for (const status of ["pending", "allowed", "denied", "executing", "executed", "failed", "expired", "superseded", "blocked"] as const) {
     assertWellFormed(approvalReceiptLine({ ...base, status, decidedAt: "2026-09-23T14:02:00Z" }), `receipt ${status}`);
-  }
-});
-
-test("the summary, phase lines, accessible names and announcements are well formed", () => {
-  const views: RunView[] = [
-    buildRunView(message([])),
-    buildRunView(message([], { reasoning: "**Heading here**\n\nThinking." })),
-    buildRunView(
-      message(
-        [
-          toolRow(1, 0, call({ callId: "s", tool: "web_search", args: { query: "q" }, figure: { kind: "results", n: 3 } })),
-          toolRow(2, 10, call({ callId: "c1", tool: "run_code", figure: { kind: "files", n: 2 } })),
-          toolRow(3, 20, call({ callId: "c2", tool: "run_code" })),
-          toolRow(4, 30, call({ callId: "m", tool: "mcp", connectorLabel: "GitHub" })),
-          toolRow(5, 40, call({ callId: "m2", tool: "mcp", connectorLabel: "Linear" })),
-          toolRow(6, 50, call({ callId: "d", tool: "read_document", args: { file: "brief.pdf" } })),
-          toolRow(7, 60, call({ callId: "f", tool: "web_fetch", status: "failed", error: { code: "timeout" } })),
-        ],
-        { sources: [{ title: "A", url: "https://a.example/1", snippet: "" }] },
-      ),
-    ),
-  ];
-  for (const view of views) {
-    for (const outcome of ["done", "stopped", "failed"] as const) {
-      assertWellFormed(summaryLine(view, { workedMs: 12_000, outcome }), `summary ${outcome}`);
-      assertWellFormed(summaryLine(view, { workedMs: null, outcome }), `summary ${outcome} with no time`);
-    }
-    for (const phase of ["queued", "thinking", "searching", "reading", "tool", "waiting", "writing", "answering", "done", "stopped", "failed"] as const) {
-      for (const subjectKey of [undefined, "s", "m", "reasoning:all"]) {
-        assertWellFormed(phaseLine({ phase, subjectKey, coalesced: 3 }, view, { locale: "en", workedMs: 5_000 }), `phase ${phase}`);
-        assertWellFormed(phaseLine({ phase, subjectKey }, view, { locale: "de", workedMs: 5_000 }), `phase ${phase} de`);
-      }
-      assert.doesNotMatch(lineAccessibleName(view, { phase, workedMs: 5_000, locale: "en" }), RAW_IDS);
-      const said = announcementFor({ phase, subjectKey: "s", stalled: false }, view, { locale: "en", workedMs: 5_000, panelCoversChat: false, words: 12 });
-      if (said) assert.doesNotMatch(said, RAW_IDS);
-    }
   }
 });
 

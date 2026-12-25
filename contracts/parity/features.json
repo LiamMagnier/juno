@@ -157,6 +157,10 @@
           "note": "Run a chat code block or a Live UI exercise answer in the hosted sandbox (C, C++, Java, Go, Rust, Ruby, PHP, Lua, Perl, Bash); the web's Run button. The apps have no Run button yet."
         },
         "/api/generate": "native",
+        "/api/live-ui/state": {
+          "status": "planned",
+          "note": "Persisted state for interactive Intelligent Live UI blocks (GET/PUT, encrypted per user and message); the web syncs Live UI state here and the native apps do not call it yet."
+        },
         "/api/models": {
           "status": "web-only",
           "note": "The web's model list. The apps read /api/v1/models."

@@ -50,6 +50,7 @@ const PINNED_SUITES = [
   "tests/model-catalog-fidelity.test.ts",
   "tests/native-model-catalog.test.ts",
   "tests/september-22-models.test.ts",
+  "tests/december-2026-models.test.ts",
   "tests/free-default-model.test.ts",
   "tests/auto-model.test.ts",
   "tests/work-models.test.ts",

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Collapse } from "@/components/ui/collapse";
-import { Icon } from "@/components/ui/juno-icons";
+import { Check, Hand, Minus } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import type { ActivityLine } from "@/lib/agents/activity-words";
 
@@ -35,11 +35,11 @@ export function ActivityLines({ lines, label, className }: { lines: readonly Act
           >
             <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
               {line.tone === "attention" ? (
-                <Icon name="hand" size={14} />
+                <Hand className="size-3.5" aria-hidden />
               ) : line.tone === "done" ? (
-                <Icon name="check" size={14} className="text-muted-foreground" />
+                <Check className="size-3.5 text-muted-foreground" aria-hidden />
               ) : line.tone === "missed" ? (
-                <Icon name="minus" size={14} className="text-muted-foreground" />
+                <Minus className="size-3.5 text-muted-foreground" aria-hidden />
               ) : (
                 <span className="block h-px w-2 bg-border" />
               )}

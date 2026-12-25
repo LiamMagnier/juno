@@ -4,6 +4,7 @@ import * as React from "react";
 import { Bell, Check, ChevronRight, Pause, Play, RotateCcw } from "@/components/ui/icons";
 import type { LiveComponent } from "@/lib/live-ui/spec";
 import { useLiveReport } from "@/components/chat/live-ui/report";
+import type { TimerPersistedState } from "@/lib/live-ui/state-store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -71,18 +72,40 @@ interface TimerState {
  * interval ends on a chime and a soft pulse of the ring (reduced motion
  * keeps the chime and drops the pulse).
  */
-export function LiveTimer({ timer }: { timer: Of<"timer"> }) {
+export function LiveTimer({
+  timer,
+  saved,
+  onSave,
+}: {
+  timer: Of<"timer">;
+  saved?: TimerPersistedState;
+  onSave?: (state: TimerPersistedState) => void;
+}) {
   const run = React.useMemo(() => {
     const out: { label: string; seconds: number; round: number; index: number }[] = [];
     for (let r = 0; r < timer.rounds; r++) timer.intervals.forEach((iv, i) => out.push({ ...iv, round: r + 1, index: i }));
     return out;
   }, [timer]);
-  const [s, setS] = React.useState<TimerState>(() => ({ at: 0, running: false, left: run[0]?.seconds ?? 0, finished: false }));
+  const [s, setS] = React.useState<TimerState>(() => {
+    if (saved && saved.at < run.length) {
+      return { at: saved.at, running: false, left: saved.left, finished: saved.finished };
+    }
+    return { at: 0, running: false, left: run[0]?.seconds ?? 0, finished: false };
+  });
+  React.useEffect(() => {
+    if (!saved || saved.at >= run.length) return;
+    setS((prev) => (prev.running ? prev : { at: saved.at, running: false, left: saved.left, finished: saved.finished }));
+  }, [saved, run.length]);
   const [now, setNow] = React.useState(() => Date.now());
   const [sound, setSound] = React.useState(true);
   const [pulse, setPulse] = React.useState(0);
   const soundRef = React.useRef(sound);
   soundRef.current = sound;
+
+  const onSaveRef = React.useRef(onSave);
+  React.useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
 
   React.useEffect(() => {
     if (!s.running) return;
@@ -98,6 +121,7 @@ export function LiveTimer({ timer }: { timer: Of<"timer"> }) {
       if (soundRef.current) chime(true);
       setPulse((p) => p + 1);
       setS({ at: run.length - 1, running: false, left: 0, finished: true });
+      onSaveRef.current?.({ at: run.length - 1, left: 0, finished: true });
       return;
     }
     if (soundRef.current) chime(false);
@@ -115,7 +139,11 @@ export function LiveTimer({ timer }: { timer: Of<"timer"> }) {
     setNow(Date.now());
     setS((p) => {
       if (p.finished) return { at: 0, running: true, left: run[0].seconds, endsAt: Date.now() + run[0].seconds * 1000, finished: false };
-      if (p.running) return { ...p, running: false, left: Math.max(0, ((p.endsAt ?? Date.now()) - Date.now()) / 1000), endsAt: undefined };
+      if (p.running) {
+        const pausedLeft = Math.max(0, ((p.endsAt ?? Date.now()) - Date.now()) / 1000);
+        onSaveRef.current?.({ at: p.at, left: pausedLeft, finished: false });
+        return { ...p, running: false, left: pausedLeft, endsAt: undefined };
+      }
       return { ...p, running: true, endsAt: Date.now() + p.left * 1000 };
     });
   }, [run]);

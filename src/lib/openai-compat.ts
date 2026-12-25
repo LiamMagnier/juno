@@ -389,16 +389,16 @@ export async function* streamOpenAICompat(
     // provider default. Meta has no "none", so the Instant branch below can
     // never fire for it — canDisable is false in reasoningCaps to match.
     model.provider === "meta" ||
-    // GLM-5.2 (high|max) and GLM-5.3 (low|high|max, always on): docs.z.ai
-    // guides/capabilities/thinking, read 2026-10-04.
-    (model.provider === "zhipu" && (modelId.includes("glm-5.2") || modelId.includes("glm-5.3"))) ||
+    // GLM-5.2 (high|max) and GLM-5.3/5.4 (low|high|max, always on): docs.z.ai
+    // guides/capabilities/thinking.
+    (model.provider === "zhipu" && (modelId.includes("glm-5.2") || modelId.includes("glm-5.3") || modelId.includes("glm-5.4"))) ||
     // Kimi K3 introduced a top-level reasoning_effort enum (low|high|max),
     // replacing the K2.x `thinking` object. Only K3 speaks it on Moonshot; the
     // K2.x line stays on the usesThinkingObject path below (and is canDisable:
     // false, so it never actually emits `thinking` either).
     (model.provider === "moonshot" && modelId.includes("k3")) ||
-    // MiniMax M3.1 Flash (GA and Preview): the one MiniMax line with reasoning_effort.
-    (model.provider === "minimax" && modelId.includes("m3.1"));
+    // MiniMax M3.1 Flash and M4 speak top-level reasoning_effort.
+    (model.provider === "minimax" && (modelId.includes("m3.1") || modelId.includes("m4")));
 
   const params: OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming & Record<string, unknown> = {
     model: providerRequestModel(model),
@@ -453,11 +453,11 @@ export async function* streamOpenAICompat(
       ];
     }
   }
-  if (isZhipuThinking && !modelId.includes("glm-5.3")) {
+  if (isZhipuThinking && !modelId.includes("glm-5.3") && !modelId.includes("glm-5.4")) {
     // Instant (no effort) turns GLM thinking off; any effort turns it on.
-    // GLM-5.2 additionally takes reasoning_effort (handled above). GLM-5.3
-    // always thinks and its depth is the effort enum alone (docs.z.ai
-    // guides/llm/glm-5.3: disabling "will cause an error"), so it gets no
+    // GLM-5.2 additionally takes reasoning_effort (handled above). GLM-5.3 and
+    // GLM-5.4 always think and their depth is the effort enum alone (docs.z.ai
+    // guides/llm/glm-5.3: disabling "will cause an error"), so they get no
     // `thinking` object at all — the same body llm/compat-loop.ts sends.
     params.thinking = { type: effectiveReasoningEffort ? "enabled" : "disabled" };
   }

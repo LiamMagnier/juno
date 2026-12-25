@@ -177,8 +177,6 @@ test("the chat hook asks for the library, and the flat fallback states the route
   const hook = readFileSync(new URL("../src/components/chat/use-chat-skills.ts", import.meta.url), "utf8");
   assert.match(hook, /fetch\("\/api\/skills"\)/);
   assert.match(hook, /\/api\/work\/skills\?enabled=true&limit=200/);
-  const work = readFileSync(new URL("../src/components/work/composer-home/use-work-skills.ts", import.meta.url), "utf8");
-  assert.match(work, /\/api\/work\/skills\?enabled=true&limit=200/);
 });
 
 test("an update check with only new upstream skills still has something to offer", () => {

@@ -121,6 +121,8 @@ interface AppContextValue {
   folders: ClientFolder[];
   models: EnrichedModelInfo[];
   registry: RegistrySummaryMeta | null;
+  setUser: (patch: Partial<AppUser>) => void;
+  setSpend: (patch: Partial<ClientSpend>) => void;
   setQuota: (q: ClientQuota) => void;
   setSettings: (patch: Partial<ClientSettings>) => void;
   upsertConversation: (c: ClientConversation) => void;
@@ -153,8 +155,10 @@ export function useOptionalApp(): AppContextValue | null {
 
 export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; children: React.ReactNode }) {
   const router = useRouter();
+  const [user, setUserState] = React.useState(bootstrap.user);
   const [settings, setSettingsState] = React.useState(bootstrap.settings);
   const [quota, setQuota] = React.useState(bootstrap.quota);
+  const [spend, setSpendState] = React.useState(bootstrap.spend);
   const [conversations, setConversations] = React.useState(bootstrap.conversations);
   const [folders, setFolders] = React.useState(bootstrap.folders);
   const [activeConversationId, setActiveConversationId] = React.useState<string | null>(null);
@@ -181,12 +185,14 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
   // shell, so open drawers, composer state, and the current route stay put.
   React.useEffect(() => {
     React.startTransition(() => {
+      setUserState(bootstrap.user);
       setSettingsState(bootstrap.settings);
       setQuota(bootstrap.quota);
+      setSpendState(bootstrap.spend);
       setConversations(bootstrap.conversations);
       setFolders(bootstrap.folders);
     });
-  }, [bootstrap.settings, bootstrap.quota, bootstrap.conversations, bootstrap.folders]);
+  }, [bootstrap.user, bootstrap.settings, bootstrap.quota, bootstrap.spend, bootstrap.conversations, bootstrap.folders]);
 
   // The native clients already publish into the account change feed. Keep the
   // website on that same path: a cursor advance refreshes the server bootstrap,
@@ -321,6 +327,14 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
     });
   }, []);
 
+  const setUser = React.useCallback((patch: Partial<AppUser>) => {
+    setUserState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const setSpend = React.useCallback((patch: Partial<ClientSpend>) => {
+    setSpendState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
   const setSettings = React.useCallback((patch: Partial<ClientSettings>) => {
     setSettingsState((prev) => ({ ...prev, ...patch }));
   }, []);
@@ -342,15 +356,17 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
 
   const value = React.useMemo<AppContextValue>(
     () => ({
-      user: bootstrap.user,
+      user,
       settings,
       features: bootstrap.features,
       quota,
-      spend: bootstrap.spend,
+      spend,
       conversations,
       folders,
       models,
       registry,
+      setUser,
+      setSpend,
       setQuota,
       setSettings,
       upsertConversation,
@@ -368,8 +384,10 @@ export function AppProvider({ bootstrap, children }: { bootstrap: AppBootstrap; 
     [
       activeConversationId,
       bootstrap.features,
-      bootstrap.spend,
-      bootstrap.user,
+      spend,
+      user,
+      setUser,
+      setSpend,
       composerPrefs,
       setComposerPrefs,
       conversations,

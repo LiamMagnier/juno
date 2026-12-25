@@ -195,9 +195,9 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
     case "anthropic":
       if (pm.includes("fable") || pm.includes("mythos")) return { input: 10, output: 50 };
       if (pm.includes("opus-4-1")) return { input: 15, output: 75 }; // pre-4.5 Opus pricing
-      // BEFORE the generic opus row, which this id also matches: Opus 5.5 is
-      // the first Opus since 4.5 to move off $5/$25.
-      if (pm.includes("opus-5-5")) return { input: 4, output: 20 };
+      // BEFORE the generic opus row, which this id also matches: Opus 5.5 and
+      // Opus 5.6 move off $5/$25 to $4/$20.
+      if (pm.includes("opus-5-5") || pm.includes("opus-5-6")) return { input: 4, output: 20 };
       if (pm.includes("opus")) return { input: 5, output: 25 };
       if (pm.includes("haiku")) return { input: 1, output: 5 };
       // Sonnet 5 and 5.5. $2/$10 became Sonnet 5's standard price; the
@@ -209,6 +209,8 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
       if (pm.includes("o3-mini")) return { input: 1.1, output: 4.4 };
       if (/^o3(?:$|-)/.test(pm)) return { input: 2, output: 8 };
       if (/^o\d/.test(pm) || pm.includes("-o1") || pm.includes("-o3")) return { input: 15, output: 60 };
+      if (pm.includes("gpt-6.3-astra") || pm.includes("gpt-6.2-astra")) return { input: 8, output: 40 };
+      if (pm.includes("gpt-6.2-sol")) return { input: 2, output: 10 };
       if (pm.includes("gpt-6-astra")) return { input: 10, output: 50 };
       if (pm.includes("gpt-6.1-sol")) return { input: 2, output: 10 };
       if (pm.includes("gpt-6.1-terra")) return { input: 1, output: 5 };
@@ -240,7 +242,7 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
     case "google":
       // $2/$10 through 2026-11-30, $4/$20 from 2026-12-01 UTC (scheduled-prices.ts).
       if (isGeminiPromoFrontier(pm)) return { ...geminiFrontierRate(at) };
-      if (pm === "gemini-4-hydrogen") return { input: 1.5, output: 7.5 };
+      if (pm === "gemini-helium" || pm === "gemini-4-hydrogen") return { input: 1.5, output: 7.5 };
       if (pm.includes("3.1-flash-lite")) return { input: 0.25, output: 1.5 };
       // $0.75/$3.75 through 2026-12-31, $1.50/$7.50 from 2027-01-01 UTC
       // (scheduled-prices.ts), priced at the moment the tokens were used.
@@ -266,6 +268,7 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
       if (pm.includes("contributor")) return { input: 0.1, output: 0.2 };
       // Muse Wonder 1.0 (dev.meta.ai/docs/pricing-rate-limits, 2026-10-14):
       // $4 / $20, cached $0.20, no long-context premium, no contributor tier.
+      if (pm === "muse-ember-1.1") return { input: 0.07, output: 0.35 };
       if (pm === "muse-ember-1.0") return { input: 0.1, output: 0.5 };
       if (pm.includes("muse-wonder")) return { input: 4, output: 20 };
       if (pm.includes("muse-spark")) return { input: 1.25, output: 4.25 };
@@ -301,8 +304,8 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
       if (pm.includes("glm-4.5v")) return { input: 0.6, output: 1.8 };
       if (pm.includes("glm-4.6v")) return { input: 0.3, output: 0.9 };
       if (pm.includes("glm-4-32b")) return { input: 0.1, output: 0.1 };
-      // 5.3, 5.2 and 5.1 share one rate on Z.ai's price card.
-      if (pm.includes("glm-5.3") || pm.includes("glm-5.2") || pm.includes("glm-5.1")) return { input: 1.4, output: 4.4 };
+      // 5.4, 5.3, 5.2 and 5.1 share one rate on Z.ai's price card.
+      if (pm.includes("glm-5.4") || pm.includes("glm-5.3") || pm.includes("glm-5.2") || pm.includes("glm-5.1")) return { input: 1.4, output: 4.4 };
       if (pm.includes("turbo")) return { input: 1.2, output: 4.0 }; // delisted; last known rate
       if (/^glm-5(?:$|-)/.test(pm)) return { input: 1, output: 3.2 };
       return { input: 0.6, output: 2.2 }; // GLM-4.7 / 4.6 / 4.5
@@ -311,6 +314,7 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
       // through to $0.60/$2.50 — a fifth of its real rate.
       // K3.1 Pro $2/$10, Highspeed $4/$20 (2026-10-23 launch pricing; not yet
       // in model-rates.generated.ts). Matched before the K3 rule they contain.
+      if (pm.includes("kimi-k3.2-flash")) return { input: 0.3, output: 1.2 };
       if (pm.includes("kimi-k3.1") && pm.includes("highspeed")) return { input: 4, output: 20 };
       if (pm.includes("kimi-k3.1")) return { input: 2, output: 10 };
       if (pm.includes("kimi-k3")) return { input: 3, output: 15 };
@@ -338,6 +342,7 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
     case "minimax":
       // platform.minimax.io/docs/guides/pricing-paygo (2026-10-04): M3 ≤512K
       // input, M2.7 and M2.5 are $0.30/$1.20; the highspeed tiers double it.
+      if (pm.includes("m4")) return { input: 0.8, output: 3.1 };
       if (pm.includes("highspeed")) return { input: 0.6, output: 2.4 };
       // M3.1 Flash GA (2026-10-19): $0.15/$0.60, flat. The M Plan-only
       // Preview has no pay-as-you-go rate and stays priced as M3.
@@ -430,7 +435,7 @@ export function fastModeMultiplier(model: ModelInfo): number | null {
     return official.fast ? Math.round((official.fast.input / official.input) * 100) / 100 : null;
   }
   const pm = model.providerModel.toLowerCase();
-  if (model.provider === "anthropic") return pm.includes("opus-4-8") || pm.includes("opus-5-5") ? 2 : null;
+  if (model.provider === "anthropic") return pm.includes("opus-4-8") || pm.includes("opus-5-5") || pm.includes("opus-5-6") ? 2 : null;
   if (model.provider === "openai") {
     if (pm.includes("-pro")) return null; // pro tiers aren't priority-eligible
     if (/gpt-6(?:\.\d+)?-(astra|sol|terra|luna)/.test(pm)) return 2;
@@ -552,8 +557,8 @@ function computedRate(model: ModelInfo, input: number, output: number): TokenRat
     // it; Pro, Flash-Lite and 3 Flash fell through to the 0.25x default and a
     // reader was billed 2.5x the real price on every implicit-cache hit.
     // Implicit caching has no storage fee, so writes cost plain input.
-    // Gemini 4 Argon, Carbon, and Hydrogen price cache reads at 5%.
-    const cacheRatio = isGeminiPromoFrontier(pm) || pm === "gemini-4-hydrogen" ? 0.05 : 0.1;
+    // Gemini 4 Argon, Carbon, Hydrogen and Gemini Helium price cache reads at 5%.
+    const cacheRatio = isGeminiPromoFrontier(pm) || pm === "gemini-4-hydrogen" || pm === "gemini-helium" ? 0.05 : 0.1;
     return { input, output, cacheRead: input * cacheRatio, cacheWrite: input, cacheWrite5m: input, cacheWrite1h: input };
   }
   if (model.provider === "deepseek") {
@@ -577,8 +582,8 @@ function computedRate(model: ModelInfo, input: number, output: number): TokenRat
     // K2.7 Code and its High-Speed tier 20% ($0.19 / $0.38), K2.6 $0.16 on
     // $0.95 (~17%). Older K2 rows keep the conservative 0.25x.
     const pm = model.providerModel.toLowerCase();
-    // K3.1 Pro $0.20 on $2 (10%); K3.1 Pro Highspeed $0.20 on $4 (5%).
-    const ratio = pm.includes("kimi-k3.1") && pm.includes("highspeed") ? 0.05 : pm.includes("kimi-k3") ? 0.1 : pm.includes("k2.7") ? 0.2 : pm.includes("k2.6") ? 0.168 : 0.25;
+    // K3.2 Flash $0.006 on $0.30 (2%); K3.1 Pro $0.20 on $2 (10%); K3.1 Pro Highspeed $0.20 on $4 (5%).
+    const ratio = pm.includes("kimi-k3.2-flash") ? 0.02 : pm.includes("kimi-k3.1") && pm.includes("highspeed") ? 0.05 : pm.includes("kimi-k3") ? 0.1 : pm.includes("k2.7") ? 0.2 : pm.includes("k2.6") ? 0.168 : 0.25;
     return { input, output, cacheRead: input * ratio, cacheWrite: input, cacheWrite5m: input, cacheWrite1h: input };
   }
   if (model.provider === "zhipu") {
@@ -603,7 +608,7 @@ function computedRate(model: ModelInfo, input: number, output: number): TokenRat
     return {
       input,
       output,
-      cacheRead: input * (/gpt-6\.1-(sol|terra)/.test(model.providerModel.toLowerCase()) ? 0.05 : 0.1),
+      cacheRead: input * (/gpt-6\.(?:1-(?:sol|terra)|2-(?:astra|sol)|3-astra)/.test(model.providerModel.toLowerCase()) ? 0.05 : 0.1),
       cacheWrite: input * 1.25,
       cacheWrite5m: input * 1.25,
       cacheWrite1h: input * 1.25,
@@ -640,7 +645,7 @@ function computedRate(model: ModelInfo, input: number, output: number): TokenRat
     return {
       input,
       output,
-      cacheRead: pm === "muse-ember-1.0" ? 0.004 : input * (pm.includes("contributor") ? 0.02 : pm.includes("muse-wonder") ? 0.05 : 0.12),
+      cacheRead: pm === "muse-ember-1.1" ? 0.002 : pm === "muse-ember-1.0" ? 0.004 : input * (pm.includes("contributor") ? 0.02 : pm.includes("muse-wonder") ? 0.05 : 0.12),
       cacheWrite: input,
       cacheWrite5m: input,
       cacheWrite1h: input,
@@ -688,9 +693,9 @@ function computedRate(model: ModelInfo, input: number, output: number): TokenRat
     const m3 = /^minimax-m3($|-)/.test(pm);
     const m27 = pm.includes("m2.7");
     const m25 = pm.includes("m2.5");
-    // M3.1 Flash GA: $0.015 on $0.15 (10%).
+    const m4 = pm.includes("m4");
     const m31 = pm.includes("m3.1") && !pm.includes("preview");
-    const ratio = m31 ? 0.1 : m3 ? 0.2 : m27 ? (highspeed ? 0.1 : 0.2) : m25 ? (highspeed ? 0.05 : 0.1) : 0.25;
+    const ratio = m4 ? 0.0625 : m31 ? 0.1 : m3 ? 0.2 : m27 ? (highspeed ? 0.1 : 0.2) : m25 ? (highspeed ? 0.05 : 0.1) : 0.25;
     const write = (m27 || m25) && !m3 ? (highspeed ? 0.625 : 1.25) : 1;
     return {
       input,
@@ -818,7 +823,7 @@ export function toolFeesUsd(
 function anthropicCacheReadRatio(providerModel: string): number {
   const pm = providerModel.toLowerCase();
   if (/(fable|mythos)-5-[12]/.test(pm)) return 0.025;
-  if (pm.includes("opus-5-5") || pm.includes("sonnet-5-5")) return 0.05;
+  if (/(opus|sonnet)-5-[56]/.test(pm)) return 0.05;
   return 0.1;
 }
 

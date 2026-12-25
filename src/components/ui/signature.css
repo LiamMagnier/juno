@@ -115,21 +115,13 @@
   box-shadow: var(--elev-2);
 }
 
-/* Sidebar destinations: 18px glyphs in full ink (owner, 16 Nov 2026: "make
-   them black"), the label's companion in the same ink rather than a grey
-   hint beside it (app-sidebar.tsx, NavRow). They were the second ink at rest. */
+/* Sidebar glyphs inherit their row/button ink smoothly so every control
+   shares one unified optical weight (muted at rest, foreground on hover/active). */
 .sidebar-nav-glyph {
-  color: hsl(var(--foreground));
+  color: inherit;
 }
-/* The sidebar's own controls draw in full ink too (owner, 18 Nov 2026:
-   "make them black"): Hide sidebar, the drawer's close, a row's overflow
-   dots, the rail's product marks. SidebarMotionIcon's box carries the ink, so
-   a control that paints its label in the second ink still draws a black
-   glyph. The bell keeps its control's ink, because unseen notifications
-   lifting it to full ink is the bell's only signal (icons.tsx, Bell). A
-   disabled control keeps its muted ink. */
-.sidebar-motion-icon:not(.sidebar-motion-icon--notifications) {
-  color: hsl(var(--foreground));
+.sidebar-motion-icon {
+  color: inherit;
 }
 :is(:disabled, [aria-disabled="true"], [data-disabled]) .sidebar-motion-icon {
   color: inherit;
@@ -499,8 +491,8 @@ button[role="switch"][data-state="checked"] > span > span,
   45% { transform: scale(calc(1 + 0.14 * var(--motion-shift, 1))); }
 }
 @keyframes alv-blink {
-  0%, 100% { transform: scaleY(1); }
-  45% { transform: scaleY(calc(1 - 0.9 * var(--motion-shift, 1))); }
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(calc(1 - 0.08 * var(--motion-shift, 1))); }
 }
 /* A waveform's bars: down, then a little past rest, in turn. */
 @keyframes alv-wave {
@@ -564,7 +556,7 @@ button[role="switch"][data-state="checked"] > span > span,
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="u"] .gm { transform: translateY(-2px); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="d"] .gm { transform: translateY(1.75px); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="ne"] .gm { transform: translate(1.25px, -1.25px); }
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="rot"] .gm { transform: rotate(90deg); }
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="rot"] .gm { transform: rotate(15deg); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="turn"] .gm { transform: rotate(45deg); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="spin"] .gm { transform: rotate(180deg); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="ccw"] .gm { transform: rotate(-120deg); }
@@ -583,8 +575,8 @@ button[role="switch"][data-state="checked"] > span > span,
   /* The pen writes: it travels along its stroke while the ink draws in behind its tip. */
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="write"] .gm { transform: translateX(2.75px); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="write"] .gink { stroke-dashoffset: 0; opacity: 1; }
-  /* The folder's cover falls open from its bottom edge. */
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="open"] .gm { transform: skewX(-12deg) scale(0.94, 0.86); }
+  /* The folder's cover lifts gently instead of warping. */
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="open"] .gm { transform: translateY(-1px); }
   /* The leaning volume straightens up. */
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="lean"] .gm { transform: rotate(10deg); }
   /* The sliders trade places: each knob travels and its track's gap goes with it. */
@@ -998,13 +990,8 @@ section[data-sidebar-section]:not(:first-child) {
   }
 }
 
-/* One screen-pixel weight for navigation, menus and toolbar glyphs. */
-svg[data-interface-icon] {
-  stroke-width: 1.5px;
-}
-svg[data-interface-icon] :is(path, circle, ellipse, line, polyline, polygon, rect):not(defs *, mask *, clipPath *) {
-  vector-effect: non-scaling-stroke;
-}
+/* Optical stroke widths are computed directly per rendered size in icons.tsx
+   (1.25px <=13px, 1.5px 14-20px, 1.75px 21-28px), without non-scaling-stroke distortion. */
 
 /* ── 14. Horizontal scroll fades (.scroll-fade-x) ─────────────────────────────
    A row that scrolls sideways with its scrollbar hidden (Customize's tabs,
@@ -1073,13 +1060,4 @@ svg[data-interface-icon] :is(path, circle, ellipse, line, polyline, polygon, rec
   }
 }
 
-/* ── 15. The product switch's track (product-switch.tsx, expanded) ────────
-   A tone a step off the sidebar's ground, no border: the flat thumb inside
-   it (globals.css, .product-switch-thumb) is the only edge, so the pair
-   reads as one small object in the header row (owner, 17 Nov 2026). */
-.product-switch-track {
-  background-color: hsl(var(--foreground) / 0.055);
-}
-.dark .product-switch-track {
-  background-color: hsl(var(--foreground) / 0.07);
-}
+

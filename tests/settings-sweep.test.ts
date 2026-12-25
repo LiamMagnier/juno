@@ -151,7 +151,7 @@ test("settings search finds a section by the words people type for it", () => {
   assert.deepEqual(find("pair"), ["devices"]);
   assert.deepEqual(find("capabilities"), ["general", "memory"]);
   for (const q of ["invite", "referral", "friend", "reward"]) assert.deepEqual(find(q), ["billing"], q);
-  for (const q of ["sound", "sounds", "chime"]) assert.deepEqual(find(q), ["notifications", "voice"], q);
+  for (const q of ["sound", "sounds", "chime"]) assert.deepEqual(find(q), ["general", "voice"], q);
   // "voice" no longer finds Plan & usage through "invoice".
   assert.deepEqual(find("voice"), ["voice"]);
 });

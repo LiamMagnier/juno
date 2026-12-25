@@ -11,7 +11,6 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Laptop,
-  Maximize2,
   MessageCircleQuestion,
   Pin,
   PinOff,
@@ -69,9 +68,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PopoverTrigger } from "@/components/ui/popover";
 import { ScrollFade } from "@/components/ui/scroll-fade";
 import { useApp } from "@/components/app/app-provider";
-import { ProductSwitch, type ProductSurface } from "@/components/app/product-switch";
 import { ShareDialog } from "@/components/share/share-dialog";
-import { CodeShellList } from "@/components/app/code-work-list";
 import { LIST_ROW_TRANSITION, Section, Disclosure, listRowClass } from "@/components/app/sidebar-section";
 import { useWorkRunsByConversation } from "@/components/work/inbox/use-needs-you-count";
 import { StatusDot, statusLabel, statusSentence, statusTone } from "@/components/work/work-vocabulary";
@@ -530,32 +527,23 @@ const TRAILING_MARK_YIELDS =
 export function AppSidebar({
   collapsed = false,
   onToggleCollapse,
-  onEnterFocus,
-  product,
+  product = "chat",
   drawer = false,
 }: {
   collapsed?: boolean;
   onToggleCollapse?: () => void;
-  onEnterFocus?: () => void;
   /**
    * This mount is the phone drawer (AppShell's Sheet), where the column
    * scrolls as ONE list under its header: see THE DRAWER SCROLLS AS ONE.
    */
   drawer?: boolean;
-  /**
-   * Which product's column this is. Derived once in `AppShell` — where the
-   * route and the open conversation's kind both already live — and passed down,
-   * rather than each of the two mounts (the aside and the phone drawer) working
-   * it out again and being able to disagree.
-   */
-  product: ProductSurface;
+  /** Retained for shell metadata; the web sidebar is one unified workspace. */
+  product?: string;
 }) {
-  const isCode = product === "code";
   const router = useRouter();
-  /* The roster the Agents fold draws. Polled only in Chat, where the fold
-     is; the Code column has no agents in it. Sorted waiting-first, so the
-     teammate that needs you is the first face in the fold. */
-  const { agents: roster } = useAgents({ enabled: product !== "code" });
+  /* The roster the Orbit section draws. Sorted waiting-first, so the
+     teammate that needs you is the first face in the list. */
+  const { agents: roster } = useAgents({ enabled: true });
   const agents = React.useMemo(
     () =>
       (roster ?? [])
@@ -815,21 +803,13 @@ export function AppSidebar({
     root.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
   }, [activeConversationId, collapsed, mounted, reduceMotion]);
 
-  // The shared shell destinations keep their cross-platform order. Direct
-  // tools and Library access from Code are shortcuts specific to the web.
-  const primaryDestinations = isCode ? ([
-    { href: "/projects?surface=code", kind: "projects", label: FEATURE_NAMES.projects.label, active: pathname?.startsWith("/projects") },
-    { href: "/library?surface=code", kind: "library", label: FEATURE_NAMES.library.label, active: pathname === "/library" },
-    { href: "/connections?surface=code", kind: "connections", label: "Apps & plugins", active: pathname?.startsWith("/connections") },
-    { href: "/skills?surface=code", kind: "skills", label: "Skills", active: pathname?.startsWith("/skills") },
-    { href: "/code/pulls", kind: "pulls", label: "Pull requests", active: pathname === "/code/pulls" },
-    { href: "/code/customize", kind: "customize", label: FEATURE_NAMES.customize.label, active: pathname === "/code/customize" },
-  ] as const) : ([
+  // Unified workspace destinations in their cross-platform order.
+  const primaryDestinations = [
     { href: "/activity", kind: "activity", label: FEATURE_NAMES.activity.label, active: pathname === "/activity" },
     { href: "/projects", kind: "projects", label: FEATURE_NAMES.projects.label, active: pathname?.startsWith("/projects") },
     { href: "/library", kind: "library", label: FEATURE_NAMES.library.label, active: pathname === "/library" },
     { href: "/customize", kind: "customize", label: FEATURE_NAMES.customize.label, active: pathname?.startsWith("/customize") || pathname?.startsWith("/automations") },
-  ] as const);
+  ] as const;
 
   const sidebarProjects = React.useMemo(
     () =>
@@ -928,10 +908,8 @@ export function AppSidebar({
         },
       });
       if (c.id === activeConversationId) {
-        // The product the row belonged to, not always Chat — archiving the Code
-        // session you are reading should not move you to another product.
-        router.push(c.kind === "code" ? "/code" : "/chat");
-        if (c.kind !== "code") window.dispatchEvent(new CustomEvent("juno:new-chat"));
+        router.push("/chat");
+        window.dispatchEvent(new CustomEvent("juno:new-chat"));
       }
     },
     [activeConversationId, removeConversation, router, upsertConversation]
@@ -948,11 +926,11 @@ export function AppSidebar({
    * a finished task leaves the conversation a conversation, and a permanent
    * green tick on every chat that ever delegated something is decoration.
    */
-  const workRuns = useWorkRunsByConversation({ enabled: !isCode });
+  const workRuns = useWorkRunsByConversation({ enabled: true });
 
   // Activity's Needs you count, across Work, Code and research (G70), for the
   // badge on its row. One small GET on the sidebar's 30s visible-only cadence.
-  const activityCounts = useActivityCounts(!isCode);
+  const activityCounts = useActivityCounts(true);
   const activityNeedsYou = activityCounts?.needs_you ?? 0;
 
   // Conversations messaging each other: unread titles, and the replies owed
@@ -982,12 +960,11 @@ export function AppSidebar({
   /* ── Lists ───────────────────────────────────────────────────────────── */
 
   /*
-   * The panel holds ONE product's conversations. It used to hold Chat's and
-   * filter `kind === "code"` out unconditionally, which is why an open Code
-   * session had no row anywhere in the shell.
+   * Unified workspace history: Chat, Code, and Work conversations all live
+   * together in one list without switching surfaces.
    */
   const live = React.useMemo(
-    () => conversations.filter((c) => !c.archivedAt && c.kind !== "code"),
+    () => conversations.filter((c) => !c.archivedAt),
     [conversations]
   );
   /*
@@ -1327,16 +1304,15 @@ export function AppSidebar({
       <div className={cn(collapsed ? "flex flex-col items-center gap-0.5 px-2 pt-1" : "px-2 pt-1")}>
         <NavRow
           collapsed={collapsed}
-          href={isCode ? "/code" : undefined}
-          onClick={isCode ? () => setSidebarOpen(false) : newChat}
+          onClick={newChat}
           /* Plain, like every sibling. The 22px tinted tile that used to sit
              behind this glyph was the only chip in the panel, and it is what
              made the one row people press most read as the chunkiest. */
-          icon={<SidebarMotionIcon kind={isCode ? "new-session" : "new"} />}
-          label={isCode ? "New session" : FEATURE_NAMES.newChat.label}
-          newChatTrigger={!isCode}
+          icon={<SidebarMotionIcon kind="new" />}
+          label={FEATURE_NAMES.newChat.label}
+          newChatTrigger
           moves
-          trailing={isCode ? undefined : <Kbd>{chordLabel(`${mod}⇧O`, mod)}</Kbd>}
+          trailing={<Kbd>{chordLabel(`${mod}⇧O`, mod)}</Kbd>}
           layoutId="nav-new"
           transition={layoutTransition}
           reveal={revealOnMount}
@@ -1506,29 +1482,16 @@ export function AppSidebar({
               </Tooltip>
             ) : (
             <Link
-              href={isCode ? "/code" : "/chat"}
+              href="/chat"
               onClick={() => setSidebarOpen(false)}
-              aria-label={isCode ? `${BRAND.code.title} home` : `${PRODUCT_NAME} home`}
+              aria-label={`${PRODUCT_NAME} home`}
               className={cn(
                 "grid shrink-0 place-items-center rounded-control text-foreground outline-offset-2 transition-colors duration-fast ease-out-soft hover:bg-sidebar-hover",
                 collapsed ? "size-9" : "size-8 coarse:size-11"
               )}
             >
-              {/* The mark alone (owner, 17 Nov 2026: the 20px lockup beside
-                  the switch was "the big logo"). The name is the page's, the
-                  tab's and the home page's to say; the column's head is the
-                  way home and the switch. */}
               <ContinuumMark size={collapsed ? 14 : 16} tight tone="current" />
             </Link>
-            )}
-            {/* Chat · Code, in the header row (product-switch.tsx). */}
-            {!collapsed && (
-              <ProductSwitch
-                active={product}
-                plan={quota.plan}
-                codeOpen={features.codeOpen}
-                onNavigate={() => setSidebarOpen(false)}
-              />
             )}
           </motion.div>
           {!collapsed && (
@@ -1544,34 +1507,10 @@ export function AppSidebar({
                   (inbox.count?.unreadCount ?? 0) > 0 ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <SidebarMotionIcon kind="notifications" className="size-[18px]" />
+                <SidebarMotionIcon kind="notifications" className="size-4" />
               </Button>
             </PopoverTrigger>
           </NotificationsPopover>
-          )}
-          {/* Only while expanded: the collapsed rail has its own Show sidebar. */}
-          {onEnterFocus && !collapsed && (
-            <motion.div layout="position" transition={layoutTransition} className="hidden shrink-0 md:flex">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    className={cn("jicon-trigger hidden shrink-0 text-muted-foreground hover:text-foreground md:inline-flex", "size-8 coarse:size-11")}
-                    onClick={onEnterFocus}
-                    aria-label="Focus mode"
-                    aria-keyshortcuts={mod === "⌘" ? "Meta+Shift+F" : "Control+Shift+F"}
-                    data-focus-trigger=""
-                  >
-                    <Maximize2 className="size-4" aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" className="flex items-center gap-1.5">
-                  Focus mode
-                  <Kbd>{chordLabel(`${mod}⇧F`, mod)}</Kbd>
-                </TooltipContent>
-              </Tooltip>
-            </motion.div>
           )}
           {onToggleCollapse && !collapsed && (
             <motion.div layout="position" transition={layoutTransition} className="hidden shrink-0 md:flex">
@@ -1585,7 +1524,7 @@ export function AppSidebar({
                     aria-label="Hide sidebar"
                     aria-keyshortcuts={mod === "⌘" ? "Meta+Shift+S" : "Control+Shift+S"}
                   >
-                    <SidebarMotionIcon kind="panel-close" className="size-[18px]" />
+                    <SidebarMotionIcon kind="panel-close" className="size-4" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="flex items-center gap-1.5">
@@ -1606,40 +1545,10 @@ export function AppSidebar({
               onClick={() => setSidebarOpen(false)}
               aria-label="Close menu"
             >
-              <SidebarMotionIcon kind="close" className="size-[18px]" />
+              <SidebarMotionIcon kind="close" className="size-4" />
             </Button>
           )}
         </motion.div>
-
-        {/* The rail keeps the stacked icon column: see the note above.
-            It FADES in and out rather than cutting, on the same collapse the
-            rows below slide through — the header's 28px pair is clipped away
-            by the closing frame, and this column arrives as the rows make
-            room for it, so the switch never blinks between its two shapes.
-            `popLayout`, so a leaving column stops holding its 100px while it
-            fades — the rows under it start closing the gap on the same frame
-            instead of waiting out the exit. Under reduced motion the travel
-            collapses and the fade keeps its timing, as everywhere else. */}
-        <AnimatePresence initial={false} mode="popLayout">
-          {collapsed && (
-            <motion.div
-              key="rail-switch"
-              layout="position"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ ...layoutTransition, opacity: transition.base }}
-            >
-              <ProductSwitch
-                collapsed
-                active={product}
-                plan={quota.plan}
-                codeOpen={features.codeOpen}
-                onNavigate={() => setSidebarOpen(false)}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
 
         {/* The actions and destinations stand here, above the well, except in
             the phone drawer, where they open the well instead (see THE DRAWER
@@ -1715,10 +1624,6 @@ export function AppSidebar({
                       ))}
                     </div>
                   </div>
-                ) : isCode ? (
-                  /* Code's list of work, in this column's recipes (see
-                     code-work-list.tsx): the same headings, rows and fills. */
-                  <CodeShellList onNavigate={() => setSidebarOpen(false)} />
                 ) : (
                   <>
                     {/* NEEDS YOU — above everything, and only when there is
@@ -1839,27 +1744,6 @@ export function AppSidebar({
                                 onNavigate={() => setSidebarOpen(false)}
                               />
                             ))}
-                          </div>
-                        )}
-                        {/* No agents yet: one row that says what to do, in the
-                            nav rows' recipe and the muted ink, rather than a
-                            heading and a floating + over nothing (owner, 16 Nov
-                            2026: the sidebar's elements should look finished).
-                            Once there are agents, idle ones live behind the
-                            heading, as before. */}
-                        {roster && agents.length === 0 && (
-                          <div className="pt-1">
-                            <Link
-                              href="/agents/new"
-                              prefetch={false}
-                              onClick={() => setSidebarOpen(false)}
-                              className={cn(navRowClass(false, false), "text-muted-foreground hover:text-foreground")}
-                            >
-                              <span className="sidebar-nav-glyph relative flex size-5 shrink-0 items-center justify-center [&_svg]:size-[18px]">
-                                <SidebarMotionIcon kind="agents" />
-                              </span>
-                              <span className="min-w-0 flex-1 truncate text-nav">Start your first agent</span>
-                            </Link>
                           </div>
                         )}
                       </section>
@@ -2022,7 +1906,7 @@ export function AppSidebar({
                         (inbox.count?.unreadCount ?? 0) > 0 ? "text-foreground" : "text-sidebar-foreground hover:text-foreground"
                       )}
                     >
-                      <SidebarMotionIcon kind="notifications" className="size-[18px]" />
+                      <SidebarMotionIcon kind="notifications" className="size-4" />
                     </Button>
                   </PopoverTrigger>
                 </TooltipTrigger>
@@ -2046,7 +1930,7 @@ export function AppSidebar({
             </Tooltip>
           )}
           {collapsed ? (
-            <UserMenu compact onOpenArchived={() => setArchivedOpen(true)} archivedLabel={isCode ? "Archived sessions" : "Archived chats"} />
+            <UserMenu compact onOpenArchived={() => setArchivedOpen(true)} archivedLabel="Archived chats" />
           ) : (
             <div className="flex min-w-0 flex-col gap-1">
             {nudge && (
@@ -2068,7 +1952,7 @@ export function AppSidebar({
             <div className="min-w-0">
             <UserMenu
               onOpenArchived={() => setArchivedOpen(true)}
-              archivedLabel={isCode ? "Archived sessions" : "Archived chats"}
+              archivedLabel="Archived chats"
               trigger={
                 <button
                   type="button"
@@ -2168,7 +2052,6 @@ export function AppSidebar({
 
         <ArchivedChatsDialog
           open={archivedOpen}
-          product={product}
           onOpenChange={setArchivedOpen}
           onNavigate={() => setSidebarOpen(false)}
           onRestored={(c) => upsertConversation({ ...c, archivedAt: null })}
@@ -2528,7 +2411,7 @@ function NavRow({
           on, cross-faded on the `fast` rung. The ink change and the glyph's
           one gesture (sidebar-motion-icon.tsx) are the whole of the row's
           hover, with the fill behind them. */}
-      <span className="sidebar-nav-glyph relative flex size-5 shrink-0 items-center justify-center transition-colors duration-fast ease-out-soft group-hover:text-foreground group-focus-visible:text-foreground group-data-[active]:text-foreground group-data-[state=open]:text-foreground [&_svg]:size-[18px]">
+      <span className="sidebar-nav-glyph relative flex size-5 shrink-0 items-center justify-center transition-colors duration-fast ease-out-soft group-hover:text-foreground group-focus-visible:text-foreground group-data-[active]:text-foreground group-data-[state=open]:text-foreground [&_svg]:size-4">
         {icon}
         {/* The rail's signal, on the glyph's top-right corner, where the bell
             and the other marks leave the box empty. Later in the tree than
@@ -2933,7 +2816,7 @@ function ConversationRow({
          finding is the one that is ABOUT to be active. */
       data-conversation-row={conversation.id}
       className={cn(
-        "group relative flex h-8 items-center rounded-full coarse:h-11",
+        "group relative flex h-8 items-center rounded-control coarse:h-11",
         LIST_ROW_TRANSITION,
         nested && "ml-4",
         listRowClass(!!active)
@@ -3504,16 +3387,12 @@ function DialogListState({
 
 function ArchivedChatsDialog({
   open,
-  product,
   onOpenChange,
   onNavigate,
   onRestored,
   onRequestConfirm,
 }: {
   open: boolean;
-  /** Archived rows are filtered to the product whose panel opened this, so the
-   *  Code column's "Archived sessions" cannot answer with a year of chats. */
-  product: ProductSurface;
   onOpenChange: (o: boolean) => void;
   /** Opening a row leaves the panel the way a row in it does: on a phone the
    *  dialog lives inside the drawer, and the drawer stayed open over the chat
@@ -3523,7 +3402,6 @@ function ArchivedChatsDialog({
   onRequestConfirm: (c: ConfirmState) => void;
 }) {
   const router = useRouter();
-  const isCode = product === "code";
   const [items, setItems] = React.useState<ClientConversation[] | null>(null);
   const [failed, setFailed] = React.useState(false);
 
@@ -3537,10 +3415,7 @@ function ArchivedChatsDialog({
       .then((data: { conversations?: ClientConversation[] }) => {
         if (!cancelled) {
           const rows = Array.isArray(data.conversations) ? data.conversations : [];
-          // Filtered here rather than in the route: the payload is one page of
-          // archived rows and both products read it, so a `kind` parameter
-          // would be a second query shape for a dialog that opens rarely.
-          setItems(rows.filter((c) => (c.kind === "code") === isCode));
+          setItems(rows);
         }
       })
       .catch(() => {
@@ -3549,7 +3424,7 @@ function ArchivedChatsDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, isCode]);
+  }, [open]);
 
   const restore = async (c: ClientConversation) => {
     setItems((prev) => prev?.filter((x) => x.id !== c.id) ?? prev);
@@ -3560,20 +3435,18 @@ function ArchivedChatsDialog({
     }).catch(() => null);
     if (!r?.ok) {
       setItems((prev) => (prev ? [c, ...prev] : prev));
-      toast.error(isCode ? "Couldn’t restore the session." : "Couldn’t restore the chat.");
+      toast.error("Couldn’t restore the chat.");
       return;
     }
     onRestored(c);
-    toast.success(isCode ? "Session restored." : "Chat restored.");
+    toast.success("Chat restored.");
   };
 
   const destroy = (c: ClientConversation) => {
     onRequestConfirm({
-      title: isCode ? "Delete this session?" : "Delete this conversation?",
-      description: isCode
-        ? "This permanently removes the session and its transcript. Anything it already changed on a machine or in a pull request stays where it is. This can't be undone."
-        : `This permanently removes the conversation and its messages. Anything ${PRODUCT_NAME} made in it stays in your Library. This can't be undone.`,
-      confirmLabel: isCode ? "Delete session" : "Delete chat",
+      title: "Delete this conversation?",
+      description: `This permanently removes the conversation and its messages. Anything ${PRODUCT_NAME} made in it stays in your Library. This can't be undone.`,
+      confirmLabel: "Delete chat",
       onConfirm: async () => {
         setItems((prev) => prev?.filter((x) => x.id !== c.id) ?? prev);
         const r = await fetch(`/api/conversations/${c.id}`, { method: "DELETE" }).catch(() => null);
@@ -3591,17 +3464,15 @@ function ArchivedChatsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-dialog-sm">
         <DialogHeader>
-          <DialogTitle>{isCode ? "Archived sessions" : "Archived chats"}</DialogTitle>
+          <DialogTitle>Archived chats</DialogTitle>
           <DialogDescription>
-            {isCode
-              ? "Archived sessions stay searchable. Restore one to bring it back to the list."
-              : "Archived chats stay searchable. Restore one to bring it back to Recent."}
+            Archived chats stay searchable. Restore one to bring it back to Recent.
           </DialogDescription>
         </DialogHeader>
         <div className="-mx-1 max-h-[50vh] overflow-y-auto">
           {failed ? (
             <DialogListState icon={StatusIcons.error} tone="error">
-              {isCode ? "Couldn’t load archived sessions." : "Couldn’t load archived chats."}
+              Couldn’t load archived chats.
             </DialogListState>
           ) : items == null ? (
             <div className="space-y-0.5 px-1">
@@ -3637,7 +3508,7 @@ function ArchivedChatsDialog({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-ui font-medium">
-                        {c.title || (isCode ? "Untitled session" : "New chat")}
+                        {c.title || "New chat"}
                       </span>
                       <span className="block truncate font-mono text-label font-normal text-muted-foreground">
                         Archived {c.archivedAt ? new Date(c.archivedAt).toLocaleDateString() : ""}

@@ -1,40 +1,45 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, RotateCcw, Undo2, ArrowUpRight, Eye, EyeOff, Maximize2 } from "@/components/ui/icons";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  EyeOff,
+  Maximize2,
+  MoreHorizontal,
+  RotateCcw,
+  Save,
+  Search,
+  Undo2,
+} from "@/components/ui/icons";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LiveScope, interpolate, valueToString, type LiveValue } from "@/lib/live-ui/expr";
+import { detectLiveFormat } from "@/lib/live-ui/fence";
 import { LIVE_NULL_TEXT, platformFormatter, type LiveFormatter } from "@/lib/live-ui/format";
+import { createLiveHostBridge } from "@/lib/live-ui/runtime/host-bridge";
 import { liveInputs, parseLiveUI, settleLiveSpec, type LiveComponent, type LiveInput, type LiveSpec } from "@/lib/live-ui/spec";
+import { liveUISummaryLines } from "@/lib/live-ui/summary";
 import { publishLiveView } from "@/lib/live-ui/view-state";
 import { LiveInputControl, formatInputValue } from "@/components/chat/live-ui/live-ui-controls";
 import { LiveChart } from "@/components/chat/live-ui/live-ui-chart";
 import { LiveChecklist, LiveExplorer, LiveStops } from "@/components/chat/live-ui/live-ui-parts";
 import { LiveCallout, LiveExercise, LiveQuiz, LiveSteps, LiveTimeline } from "@/components/chat/live-ui/live-ui-learning";
 import { LiveCards, LiveChoices, LiveCompare, LiveFlashcards, LiveRecipe, LiveTabs } from "@/components/chat/live-ui/live-ui-intelligent";
+import { IntelligentUIRenderer, csvEscapeCell } from "@/components/chat/live-ui/intelligent-ui-renderer";
 import { useLiveUIHost } from "@/components/chat/live-ui/host";
 import { LiveReportContext } from "@/components/chat/live-ui/report";
 import { LiveSchedule, LiveTimer } from "@/components/chat/live-ui/live-ui-doing";
 import { useLiveState, type LiveState } from "@/components/chat/live-ui/use-live-state";
 import { useTweenedNumber } from "@/components/chat/live-ui/use-tweened-number";
 import { cn } from "@/lib/utils";
-
-/**
- * Live UI — an interactive view inside an answer (docs/design/LIVE_UI.md).
- *
- * Rendered from a ```live-ui fence by markdown.tsx's CodeBlock, whose identity
- * is stable across stream deltas, so the reader can drag a slider while the
- * rest of the view is still arriving and keep what they set.
- *
- * Chrome (2026-11 rework): a flat card (radius 16, 20 px inset, hairline
- * edge, no shadow) with nothing inside it rounder than 10, no "Interactive"
- * badge, and one ink: every part that responds (slider fill, ticks, the
- * recommended option, chart marks) is the foreground at steps of strength,
- * not a brand blue. Reset and Expand are quiet icon buttons on the title's
- * line. Results count to their new value (useTweenedNumber) so a change
- * reads as movement, not a swap.
- */
 
 const INPUT_TYPES = new Set(["slider", "number", "stepper", "select", "toggle", "date", "input"]);
 
@@ -45,18 +50,50 @@ function useLocale(): string | undefined {
   }, []);
 }
 
-export function LiveUIBlock({ source, streaming = false }: { source: string; streaming?: boolean }) {
+function downloadFile(filename: string, content: string, mime: string): void {
+  if (typeof document === "undefined" || typeof URL === "undefined") return;
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function LiveUIBlock({
+  source,
+  streaming = false,
+  storageScope,
+}: {
+  source: string;
+  streaming?: boolean;
+  /** Optional explicit persistence scope (e.g. `doc:<artifactId>:<blockId>`). */
+  storageScope?: string;
+}) {
+  if (detectLiveFormat(source) === "mdx") {
+    return <IntelligentUIRenderer source={source} streaming={streaming} storageScope={storageScope} />;
+  }
+  return <ClassicLiveUIBlock source={source} streaming={streaming} storageScope={storageScope} />;
+}
+
+function ClassicLiveUIBlock({
+  source,
+  streaming = false,
+  storageScope,
+}: {
+  source: string;
+  streaming?: boolean;
+  storageScope?: string;
+}) {
   const host = useLiveUIHost();
   const parsed = React.useMemo(() => parseLiveUI(source), [source]);
-  // While streaming, a delta that briefly fails to parse keeps the last good
-  // view on screen instead of flashing an error.
   const lastGood = React.useRef<LiveSpec | null>(null);
   if (parsed.spec) lastGood.current = parsed.spec;
   const spec = parsed.spec ?? (streaming ? lastGood.current : null);
-  // A fence the stream finished is final even if its JSON never closed.
   const view = React.useMemo(() => (spec && !streaming ? settleLiveSpec(spec) : spec), [spec, streaming]);
 
-  const state = useLiveState(view, source, host.messageId);
+  const state = useLiveState(view, source, host.messageId, storageScope);
   const locale = useLocale();
   const formatter = React.useMemo(() => platformFormatter(locale), [locale]);
 
@@ -75,6 +112,7 @@ export function LiveUIBlock({ source, streaming = false }: { source: string; str
   return (
     <LiveView
       view={view}
+      source={source}
       scope={scope}
       state={state}
       formatter={formatter}
@@ -85,11 +123,6 @@ export function LiveUIBlock({ source, streaming = false }: { source: string; str
   );
 }
 
-/**
- * Reset is one tap and clears everything the reader set, so it offers Undo in
- * its place for a few seconds. Focus moves to it, so a keyboard reader who
- * pressed Reset by mistake is one Enter away from getting their values back.
- */
 function UndoReset({ onUndo }: { onUndo: () => void }) {
   const ref = React.useRef<HTMLButtonElement>(null);
   const [gone, setGone] = React.useState(false);
@@ -107,13 +140,9 @@ function UndoReset({ onUndo }: { onUndo: () => void }) {
   );
 }
 
-/**
- * The card around a parsed view. Split from `LiveUIBlock` so the hooks below
- * (reports, the shared snapshot, the expanded dialog) run only once there is
- * a view to describe.
- */
 function LiveView({
   view,
+  source,
   scope,
   state,
   formatter,
@@ -122,6 +151,7 @@ function LiveView({
   onPrompt,
 }: {
   view: LiveSpec;
+  source: string;
   scope: LiveScope;
   state: LiveState;
   formatter: LiveFormatter;
@@ -129,9 +159,10 @@ function LiveView({
   messageId?: string;
   onPrompt?: (text: string) => void;
 }) {
+  const cardRef = React.useRef<HTMLElement>(null);
   const [expanded, setExpanded] = React.useState(false);
-  // The reader can keep a view to themselves: nothing is published while off.
   const [keepPrivate, setKeepPrivate] = React.useState(false);
+  const [savedToast, setSavedToast] = React.useState(false);
   const [reports, setReports] = React.useState<Record<string, string>>({});
   const report = React.useCallback((key: string, line: string | null) => {
     setReports((r) => {
@@ -145,8 +176,8 @@ function LiveView({
     });
   }, []);
 
-  // What the reader did here, as lines the next message carries
-  // (src/lib/live-ui/view-state.ts). Nothing while streaming or untouched.
+  const bridge = React.useMemo(() => createLiveHostBridge({ onPrompt }), [onPrompt]);
+
   const lines = React.useMemo(
     () => (live ? [] : describeLiveView(view, state, scope, formatter, reports)),
     [live, view, state, scope, formatter, reports],
@@ -158,9 +189,39 @@ function LiveView({
     publishLiveView(`${messageId}:${viewId}`, linesKey && !keepPrivate ? { messageId, title: view.title, lines: linesKey.split("\n") } : null);
   }, [messageId, viewId, view.title, linesKey, keepPrivate]);
   React.useEffect(() => () => publishLiveView(`${messageId}:${viewId}`, null), [messageId, viewId]);
-  const shared = !!messageId && !!onPrompt && lines.length > 0;
 
+  React.useEffect(() => {
+    if (!savedToast) return;
+    const t = window.setTimeout(() => setSavedToast(false), 2400);
+    return () => window.clearTimeout(t);
+  }, [savedToast]);
+
+  const shared = !!messageId && !!onPrompt && lines.length > 0;
   const empty = view.ui.length === 0;
+  const titleSlug = (view.title ?? "interactive-view").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "view";
+
+  const exportSvgSnapshot = () => {
+    const svg = cardRef.current?.querySelector("svg[role='img']");
+    if (!svg) return;
+    const xml = new XMLSerializer().serializeToString(svg);
+    downloadFile(`${titleSlug}.svg`, xml, "image/svg+xml;charset=utf-8");
+  };
+
+  const handleSaveArtifact = async () => {
+    const md = `${view.title ? `# ${view.title}\n\n` : ""}\`\`\`live-ui\n${source}\n\`\`\`\n`;
+    const res = await bridge.saveArtifact(
+      {
+        title: view.title ?? "Interactive view",
+        content: md,
+        artifactType: "MARKDOWN",
+        language: "markdown",
+        messageId,
+      },
+      { userGesture: true },
+    );
+    if (res.ok) setSavedToast(true);
+  };
+
   const body = (
     <div className="flex min-w-0 flex-col gap-6">
       {empty && live ? <PendingRows /> : null}
@@ -171,6 +232,7 @@ function LiveView({
   return (
     <LiveReportContext.Provider value={report}>
       <section
+        ref={cardRef}
         className={cn(
           "juno-visual live-card @container relative my-6 p-5 text-foreground",
           "motion-safe:animate-rise-in",
@@ -180,11 +242,9 @@ function LiveView({
         data-live-ui=""
         data-live-building={live ? "" : undefined}
       >
-        {/* No badge: the controls say the view can be touched. The actions sit
-            on the title's line, quiet until wanted. */}
         <header className="mb-4 flex min-h-7 items-center justify-between gap-3">
           {view.title ? (
-            <h4 className="min-w-0 font-sans text-[0.9375rem] font-semibold leading-snug tracking-[-0.01em]">{view.title}</h4>
+            <h4 className="live-display-title min-w-0">{view.title}</h4>
           ) : live ? (
             <Skeleton className="h-4 w-44" />
           ) : (
@@ -199,9 +259,44 @@ function LiveView({
               <UndoReset onUndo={state.undoReset} />
             ) : null}
             {!live && !empty ? (
-              <button type="button" className="live-icon-btn" onClick={() => setExpanded(true)} aria-label="Expand view" title="Expand">
-                <Maximize2 className="size-3.5" aria-hidden />
-              </button>
+              <>
+                <button type="button" className="live-icon-btn" onClick={() => setExpanded(true)} aria-label="Expand view" title="Expand">
+                  <Maximize2 className="size-3.5" aria-hidden />
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="live-icon-btn" aria-label="View options" title="Export & options">
+                      <MoreHorizontal className="size-3.5" aria-hidden />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const text = [view.title ? `**${view.title}**` : "", ...liveUISummaryLines(view), ...lines].filter(Boolean).join("\n");
+                        void bridge.copy(text);
+                      }}
+                    >
+                      <Copy className="mr-2 size-3.5" aria-hidden />
+                      Copy as text
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => downloadFile(`${titleSlug}.json`, source, "application/json;charset=utf-8")}>
+                      <Download className="mr-2 size-3.5" aria-hidden />
+                      Download JSON
+                    </DropdownMenuItem>
+                    {view.ui.some((c) => c.type === "chart") ? (
+                      <DropdownMenuItem onClick={exportSvgSnapshot}>
+                        <Download className="mr-2 size-3.5" aria-hidden />
+                        Download chart SVG
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => void handleSaveArtifact()}>
+                      {savedToast ? <Check className="mr-2 size-3.5 text-success-ink" aria-hidden /> : <Save className="mr-2 size-3.5" aria-hidden />}
+                      {savedToast ? "Saved to artifacts" : "Save as artifact"}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
             ) : null}
           </div>
         </header>
@@ -235,10 +330,10 @@ function LiveView({
         ) : null}
       </section>
       <Dialog open={expanded} onOpenChange={setExpanded}>
-        <DialogContent bare className="w-[min(64rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)] overflow-y-auto p-0">
+        <DialogContent bare className="w-[min(64rem,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface-2 p-0">
           <div data-live-ui="" className="@container flex min-w-0 flex-col gap-5 p-6 sm:p-8">
             <div className="flex min-w-0 flex-col pr-10">
-              <DialogTitle className="min-w-0 font-sans text-[1.25rem] font-semibold leading-snug tracking-[-0.02em]">
+              <DialogTitle className="live-display-title text-[1.25rem]">
                 {view.title ?? "Interactive view"}
               </DialogTitle>
             </div>
@@ -250,7 +345,6 @@ function LiveView({
   );
 }
 
-/** The value an input shows, for the lines the next message carries. */
 function describeInputValue(input: LiveInput, v: LiveValue, formatter: LiveFormatter, currency: string): string {
   if (input.type === "select") {
     const o = input.options.find((opt) => opt.value === v);
@@ -265,7 +359,6 @@ function describeInputValue(input: LiveInput, v: LiveValue, formatter: LiveForma
   return v === null ? "empty" : valueToString(v);
 }
 
-/** Every component in the tree, depth-first, through layouts, steps and tabs. */
 function walkLive(ui: readonly LiveComponent[], visit: (c: LiveComponent) => void): void {
   for (const c of ui) {
     visit(c);
@@ -275,12 +368,6 @@ function walkLive(ui: readonly LiveComponent[], visit: (c: LiveComponent) => voi
   }
 }
 
-/**
- * The reader's state of one view as plain lines: each input they moved (with
- * the value the reply set), the results those inputs now produce, what they
- * ticked, and whatever the parts with their own state reported (a quiz
- * score, the servings). Empty while the view is as the reply left it.
- */
 export function describeLiveView(
   view: LiveSpec,
   state: Pick<LiveState, "values" | "checks">,
@@ -357,8 +444,6 @@ function Components({ list, ...props }: RenderProps & { list: readonly LiveCompo
   return (
     <>
       {list.map((c) => (
-        // Keyed by type too, so a skeleton that becomes its component is a
-        // new node and the arrival motion plays for it (live-ui.css).
         <div key={`${c.key}:${c.type}`} className="live-node">
           <LiveNode component={c} {...props} />
         </div>
@@ -373,7 +458,6 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
     case "pending":
       return <Skeleton className="h-9 w-full" aria-hidden />;
     case "row":
-      // A row of actions is a toolbar, not columns: buttons sit at their own width.
       if (!c.pending && c.children.every((k) => k.type === "button")) {
         return (
           <div className="flex min-w-0 flex-wrap gap-2">
@@ -395,7 +479,7 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
       );
     case "section":
       return (
-        <div className="flex min-w-0 flex-col gap-4 border-t border-border/50 pt-5 [.live-node:first-child>&]:border-t-0 [.live-node:first-child>&]:pt-0">
+        <div className="flex min-w-0 flex-col gap-4 border-t border-hairline pt-5 [.live-node:first-child>&]:border-t-0 [.live-node:first-child>&]:pt-0">
           {c.title ? <p className="text-ui font-medium text-foreground">{interpolate(c.title, scope)}</p> : null}
           <Components list={c.children} {...props} />
         </div>
@@ -414,7 +498,7 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-ui text-muted-foreground">{label}</span>
-            <span className="text-ui font-medium tabular-nums">{shown}</span>
+            <span className="live-value">{shown}</span>
           </div>
           <div
             role="meter"
@@ -422,7 +506,7 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(ratio * 100)}
-            className="h-2 overflow-hidden rounded-full bg-foreground/[0.07]"
+            className="h-2 overflow-hidden rounded-full bg-surface-3"
           >
             <div
               className="live-fill h-full origin-left rounded-full transition-transform duration-slow ease-out-soft motion-reduce:transition-none"
@@ -437,7 +521,7 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
     case "table":
       return <LiveTable table={c} scope={scope} formatter={formatter} currency={spec.currency} />;
     case "explorer":
-      return <LiveExplorer explorer={c} />;
+      return <LiveExplorer explorer={c} savedSelected={state.explorers[c.key]} onSelectSave={(id) => state.setExplorer(c.key, id)} />;
     case "stops":
       return <LiveStops stops={c} />;
     case "checklist":
@@ -450,18 +534,28 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
           steps={c}
           interp={(t) => interpolate(t, scope)}
           renderUI={(list) => <Components list={list} {...props} />}
+          saved={state.steps[c.key]}
+          onSave={(s) => state.setSteps(c.key, s)}
         />
       );
     case "quiz":
-      return <LiveQuiz quiz={c} interp={(t) => interpolate(t, scope)} />;
+      return <LiveQuiz quiz={c} interp={(t) => interpolate(t, scope)} saved={state.quizzes[c.key]} onSave={(q) => state.setQuiz(c.key, q)} />;
     case "exercise":
-      return <LiveExercise exercise={c} interp={(t) => interpolate(t, scope)} onPrompt={onPrompt} />;
+      return (
+        <LiveExercise
+          exercise={c}
+          interp={(t) => interpolate(t, scope)}
+          onPrompt={onPrompt}
+          saved={state.exercises[c.key]}
+          onSave={(x) => state.setExercise(c.key, x)}
+        />
+      );
     case "callout":
       return <LiveCallout callout={c} interp={(t) => interpolate(t, scope)} />;
     case "timeline":
       return <LiveTimeline timeline={c} interp={(t) => interpolate(t, scope)} />;
     case "recipe":
-      return <LiveRecipe recipe={c} />;
+      return <LiveRecipe recipe={c} saved={state.recipes[c.key]} onSave={(r) => state.setRecipe(c.key, r)} />;
     case "choices":
       return <LiveChoices choices={c} onPrompt={onPrompt} locked={state.picks[c.key]} onLock={(picked) => state.pick(c.key, picked)} />;
     case "compare":
@@ -469,11 +563,11 @@ const LiveNode = React.memo(function LiveNode({ component: c, ...props }: Render
     case "cards":
       return <LiveCards cards={c} onPrompt={onPrompt} />;
     case "tabs":
-      return <LiveTabs tabs={c} render={(list) => <Components list={list} {...props} />} />;
+      return <LiveTabs tabs={c} render={(list) => <Components list={list} {...props} />} savedActive={state.tabs[c.key]} onSaveActive={(i) => state.setTab(c.key, i)} />;
     case "flashcards":
-      return <LiveFlashcards deck={c} />;
+      return <LiveFlashcards deck={c} saved={state.flashcards[c.key]} onSave={(f) => state.setFlashcards(c.key, f)} />;
     case "timer":
-      return <LiveTimer timer={c} />;
+      return <LiveTimer timer={c} saved={state.timers[c.key]} onSave={(tm) => state.setTimer(c.key, tm)} />;
     case "schedule":
       return <LiveSchedule schedule={c} checked={state.checks[c.id] ?? []} onToggle={(i) => state.toggleCheck(c.id, i)} />;
     default:
@@ -506,8 +600,6 @@ function Metric({
 }) {
   const { value } = scope.evaluate(metric.value);
   const tweened = useTweenedNumber(typeof value === "number" ? value : 0);
-  // Format the glide with the target's shape: a figure that lands whole never
-  // shows cents mid-flight, and one that lands with cents keeps them.
   const glide = typeof value === "number" && Number.isInteger(value) ? Math.round(tweened) : tweened;
   const text =
     typeof value === "number"
@@ -515,9 +607,16 @@ function Metric({
       : value === null || (Array.isArray(value) && value.length === 0)
         ? LIVE_NULL_TEXT
         : valueToString(value);
+  const label = metric.label ? interpolate(metric.label, scope) : "";
+  const [announced, setAnnounced] = React.useState(text);
+  React.useEffect(() => {
+    const t = window.setTimeout(() => setAnnounced(text), 500);
+    return () => window.clearTimeout(t);
+  }, [text]);
+
   return (
     <div className={cn("live-metric flex min-w-0 flex-col gap-1", metric.emphasis && "live-metric-hero")}>
-      {metric.label ? <span className="text-ui text-muted-foreground">{interpolate(metric.label, scope)}</span> : null}
+      {label ? <span className="text-ui text-muted-foreground">{label}</span> : null}
       <span
         className={cn(
           "min-w-0 break-words font-semibold tabular-nums leading-[1.1] tracking-[-0.025em] text-foreground",
@@ -527,18 +626,22 @@ function Metric({
         {text}
       </span>
       {metric.hint ? <span className="text-ui text-muted-foreground">{interpolate(metric.hint, scope)}</span> : null}
+      {metric.emphasis ? (
+        <span className="sr-only" aria-live="polite">
+          {label ? `${label}: ${announced}` : announced}
+        </span>
+      ) : null}
     </div>
   );
 }
 
-/** `**bold**` and `*italic*` only; everything else is literal text. */
 function LiveText({ text, tone }: { text: string; tone: "body" | "muted" | "heading" }) {
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g);
   return (
     <p
       className={cn(
         "min-w-0 whitespace-pre-line",
-        tone === "heading" ? "text-body font-medium" : tone === "muted" ? "text-ui text-muted-foreground" : "text-ui leading-relaxed text-foreground",
+        tone === "heading" ? "live-display-title" : tone === "muted" ? "text-ui text-muted-foreground" : "text-ui leading-relaxed text-foreground",
       )}
     >
       {parts.map((p, i) =>
@@ -567,77 +670,147 @@ function LiveTable({
   formatter: LiveFormatter;
   currency: string;
 }) {
+  const [sortCol, setSortCol] = React.useState<number | null>(null);
+  const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc");
+  const [filterText, setFilterText] = React.useState("");
+
   const rows = scope.evaluate(table.rows).value;
   if (!Array.isArray(rows) || rows.length === 0) return <p className="text-ui text-muted-foreground">No rows.</p>;
   const shown = rows.slice(0, 100);
-  const cells = shown.map((row, index) => {
+  const rawCells = shown.map((row, index) => {
     const locals: Record<string, LiveValue> =
       row !== null && typeof row === "object" && !Array.isArray(row) ? { ...row, row, index } : { value: row, row, index };
     return table.columns.map((col) => scope.evaluate(col.value, locals).value);
   });
-  const numeric = table.columns.map((_, ci) => cells.every((r) => typeof r[ci] === "number" || r[ci] === null));
+  const numeric = table.columns.map((_, ci) => rawCells.every((r) => typeof r[ci] === "number" || r[ci] === null));
+  const formatCell = (v: LiveValue, ci: number) =>
+    typeof v === "number"
+      ? formatInputValue(v, table.columns[ci].format, table.columns[ci].unit, formatter, currency)
+      : v === null
+        ? LIVE_NULL_TEXT
+        : valueToString(v);
+
+  const q = filterText.trim().toLowerCase();
+  let cells = q
+    ? rawCells.filter((r) => r.some((v, ci) => formatCell(v, ci).toLowerCase().includes(q)))
+    : rawCells;
+
+  if (sortCol !== null && sortCol < table.columns.length) {
+    const ci = sortCol;
+    cells = [...cells].sort((a, b) => {
+      const va = a[ci];
+      const vb = b[ci];
+      let cmp = 0;
+      if (typeof va === "number" && typeof vb === "number") cmp = va - vb;
+      else cmp = formatCell(va, ci).localeCompare(formatCell(vb, ci));
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  }
+
   const lead = (ci: number) => table.rowHeader === true && ci === 0;
   const hi = (ci: number) => table.highlight === ci;
+  const sortable = shown.length > 3;
+  const showToolbar = shown.length > 8;
+
+  const exportCsv = () => {
+    const head = table.columns.map((c) => csvEscapeCell(c.label)).join(",");
+    const body = cells.map((r) => r.map((v, ci) => csvEscapeCell(formatCell(v, ci))).join(","));
+    downloadFile("table.csv", [head, ...body].join("\n"), "text/csv;charset=utf-8");
+  };
+
   return (
-    // A wide table scrolls sideways on a phone, so the scroller is a tab
-    // stop: without one a keyboard cannot reach the columns past the edge
-    // (SC 2.1.1). Named by its columns, as the code block's region is by its
-    // language, so the stop is announced rather than an unlabelled group.
-    <div
-      className="live-table overflow-x-auto"
-      tabIndex={0}
-      role="region"
-      aria-label={table.columns.map((col) => col.label).join(", ")}
-    >
-      <table className="w-full min-w-0 border-collapse text-ui">
-        <thead>
-          <tr>
-            {table.columns.map((col, ci) => (
-              <th
-                key={ci}
-                scope="col"
-                style={{ textAlign: numeric[ci] ? "right" : "left" }}
-                className={cn(
-                  "border-b border-border px-3.5 py-2 align-bottom text-caption font-medium text-muted-foreground",
-                  hi(ci) && "font-medium text-foreground",
-                )}
-              >
-                {col.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {cells.map((r, ri) => (
-            <tr key={ri} className="border-b border-border/40 transition-colors duration-fast last:border-b-0 hover:bg-foreground/[0.025]">
-              {r.map((v, ci) => {
-                const Cell = lead(ci) ? "th" : "td";
+    <div className="live-table overflow-hidden">
+      {showToolbar ? (
+        <div className="live-table-controls">
+          <div className="relative min-w-[10rem] flex-1 max-w-xs">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="Filter rows…"
+              aria-label="Filter table rows"
+              className="h-7 pl-8 text-caption"
+            />
+          </div>
+          <button type="button" onClick={exportCsv} className="live-chip h-7 px-2.5 text-caption">
+            <Download className="size-3" aria-hidden />
+            CSV
+          </button>
+        </div>
+      ) : null}
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={table.columns.map((col) => col.label).join(", ")}
+      >
+        <table className="w-full min-w-0 border-collapse text-ui">
+          <thead>
+            <tr>
+              {table.columns.map((col, ci) => {
+                const active = sortCol === ci;
                 return (
-                  <Cell
+                  <th
                     key={ci}
-                    scope={lead(ci) ? "row" : undefined}
+                    scope="col"
+                    aria-sort={sortable ? (active ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
                     style={{ textAlign: numeric[ci] ? "right" : "left" }}
                     className={cn(
-                      "px-3.5 py-2.5 align-baseline",
-                      numeric[ci] && "tabular-nums",
-                      lead(ci) && "pr-2 font-medium text-foreground",
-                      table.rowHeader && !lead(ci) && "leading-relaxed text-foreground",
-                      hi(ci) && "bg-foreground/[0.03] font-medium text-foreground",
+                      "border-b border-hairline px-3.5 py-2 align-bottom font-mono text-caption font-medium text-muted-foreground",
+                      hi(ci) && "font-medium text-foreground",
                     )}
                   >
-                    {typeof v === "number"
-                      ? formatInputValue(v, table.columns[ci].format, table.columns[ci].unit, formatter, currency)
-                      : v === null
-                        ? LIVE_NULL_TEXT
-                        : valueToString(v)}
-                  </Cell>
+                    {sortable && col.label ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (sortCol === ci) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+                          else {
+                            setSortCol(ci);
+                            setSortDir("asc");
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 hover:text-foreground"
+                      >
+                        <span>{col.label}</span>
+                        {active ? (sortDir === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />) : null}
+                      </button>
+                    ) : (
+                      col.label
+                    )}
+                  </th>
                 );
               })}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length > shown.length ? <p className="px-3.5 py-2 text-ui text-muted-foreground">Showing the first 100 rows.</p> : null}
+          </thead>
+          <tbody>
+            {cells.map((r, ri) => (
+              <tr key={ri} className="border-b border-hairline transition-colors duration-fast last:border-b-0 hover:bg-surface-3/60">
+                {r.map((v, ci) => {
+                  const Cell = lead(ci) ? "th" : "td";
+                  return (
+                    <Cell
+                      key={ci}
+                      scope={lead(ci) ? "row" : undefined}
+                      style={{ textAlign: numeric[ci] ? "right" : "left" }}
+                      className={cn(
+                        "px-3.5 py-2.5 align-baseline",
+                        numeric[ci] && "font-mono text-caption tabular-nums",
+                        lead(ci) && "pr-2 font-medium text-foreground",
+                        table.rowHeader && !lead(ci) && "leading-relaxed text-foreground",
+                        hi(ci) && "bg-surface-3/70 font-medium text-foreground",
+                      )}
+                    >
+                      {formatCell(v, ci)}
+                    </Cell>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length > shown.length ? <p className="px-3.5 py-2 text-ui text-muted-foreground">Showing the first 100 rows.</p> : null}
+      </div>
     </div>
   );
 }
@@ -696,7 +869,7 @@ function LiveUIFallback({ source, error }: { source: string; error?: string }) {
       </p>
       <details className="text-ui text-muted-foreground">
         <summary className="w-fit cursor-pointer select-none hover:text-foreground">Show its source</summary>
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-control bg-muted/40 p-3 font-mono text-caption">{source}</pre>
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-all rounded-control bg-surface-3 p-3 font-mono text-caption">{source}</pre>
       </details>
     </div>
   );

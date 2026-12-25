@@ -5,7 +5,7 @@ import { Markdown } from "@/components/chat/markdown";
 import { LiveUIHostProvider } from "@/components/chat/live-ui/host";
 import { splitMessageContent } from "@/lib/message-content";
 import { collectLiveViews, liveViewsSection } from "@/lib/live-ui/view-state";
-import { INTELLIGENT_SAMPLES, LEGACY_REPLY, LIVE_UI_SAMPLES, MERMAID_REPLY, PRACTICE_REPLY, type LiveUISample } from "./samples";
+import { INTELLIGENT_SAMPLES, LEGACY_REPLY, LIVE_UI_SAMPLES, MDX_INTELLIGENT_SAMPLES, MERMAID_REPLY, PRACTICE_REPLY, type LiveUISample } from "./samples";
 
 function Reply({ sample }: { sample: LiveUISample }) {
   const [carried, setCarried] = React.useState<string | null>(null);
@@ -139,6 +139,10 @@ export function LiveUIGallery() {
             </p>
           ) : null}
         </header>
+        {MDX_INTELLIGENT_SAMPLES.map((sample) => (
+          <Reply key={sample.id} sample={sample} />
+        ))}
+        <StreamingReplay sample={MDX_INTELLIGENT_SAMPLES[0]} />
         {INTELLIGENT_SAMPLES.map((sample) => (
           <Reply key={sample.id} sample={sample} />
         ))}

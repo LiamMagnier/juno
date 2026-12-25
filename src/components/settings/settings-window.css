@@ -1,31 +1,18 @@
 /*
- * Settings as a window over the app (src/app/(app)/settings/page.tsx).
+ * Settings standalone page & rail tokens (src/app/(app)/settings/page.tsx).
  *
- * The scrim is the shared dim, a touch deeper than a dialog's: the window is
- * the size of a page, so the app behind it should step further back.
- * The window draws a hairline and a tight two-part shadow (a contact shadow
- * and one soft ambient), never a big blurry halo.
+ * When visited directly (URL bookmark, Stripe billing return, email link),
+ * Settings renders cleanly in flow inside <main> rather than as a detached
+ * floating dialog over an empty scrim.
  */
-.settings-scrim {
-  background: hsl(var(--scrim));
-}
-
-.settings-window {
-  --sw-hair: hsl(var(--border));
-  background: hsl(var(--background));
+.settings-page {
+  --sw-hair: hsl(var(--hairline, var(--border)));
+  background: hsl(var(--surface-1, var(--background)));
   color: hsl(var(--foreground));
 }
-@media (min-width: 768px) {
-  .settings-window {
-    border: 1px solid var(--sw-hair);
-    box-shadow: 0 12px 36px -16px hsl(var(--shadow-ink) / .35);
-  }
-}
 
-/* The rail is the window's own sidebar: the sidebar fill, cut from the pane
-   by one hairline. Stacked on a phone, the hairline runs under it instead. */
 .settings-rail-col {
-  background: hsl(var(--sidebar));
+  background: hsl(var(--surface-0, var(--sidebar)));
   border-bottom: 1px solid var(--sw-hair);
 }
 @media (min-width: 768px) {
@@ -35,7 +22,7 @@
   }
 }
 
-.settings-window .segmented-thumb {
+.settings-page .segmented-thumb {
   background: hsl(var(--card));
   box-shadow: inset 0 0 0 1px hsl(var(--border) / .7);
 }

@@ -1,5 +1,3 @@
-import { BRAND } from "@/lib/brand/names";
-
 /** Every shortcut the product answers to, grouped the way the hand finds
  *  them. Kept in step with use-global-shortcuts.ts, settings-modal.tsx and
  *  composer.tsx.
@@ -16,19 +14,11 @@ export const shortcutGroups = (mod: string): { title: string; items: { keys: str
       { keys: [mod, "K"], label: "Command menu" },
       { keys: [mod, "⇧", "O"], label: "New chat" },
       { keys: [mod, "⇧", "S"], label: "Toggle sidebar" },
+      { keys: [mod, "⇧", "F"], label: "Focus mode" },
       { keys: [mod, "⇧", "L"], label: "Toggle theme" },
       // Bound in settings-modal.tsx and missing from this sheet entirely.
       { keys: [mod, ","], label: "Settings" },
       { keys: [mod, "/"], label: "Keyboard shortcuts" },
-    ],
-  },
-  {
-    // The product switch landed these (use-global-shortcuts.ts) and the sheet
-    // never learned them.
-    title: "Products",
-    items: [
-      { keys: [mod, "⇧", "1"], label: BRAND.chat.label },
-      { keys: [mod, "⇧", "2"], label: BRAND.code.label },
     ],
   },
   {

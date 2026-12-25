@@ -141,7 +141,7 @@ test("AppShell, AppSidebar, global shortcuts, and command palette wire Focus Mod
   assert.match(shell, /data-focus-exit=""/);
   assert.match(shell, /data-focus-mode=\{inFocus \? "" : undefined\}/);
 
-  assert.match(sidebar, /data-focus-trigger=""/);
+  assert.doesNotMatch(sidebar, /data-focus-trigger=""/);
   assert.match(shortcuts, /key === "f"/);
   assert.match(shortcuts, /juno:toggle-focus/);
   assert.match(palette, /id: "toggle-focus"/);

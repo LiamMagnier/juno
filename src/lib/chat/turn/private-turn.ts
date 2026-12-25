@@ -28,6 +28,8 @@ import { promptChars } from "@/lib/chat/context-assembly";
 import { privateModeFeatureRefusal } from "@/lib/chat/entitlements";
 import { postGenerationPlan } from "@/lib/chat/post-processing";
 import { appendSkillBlock, composeSystemPrompt } from "@/lib/chat/prompt-sections";
+import { appendVolatileTail, buildTurnContextTail } from "@/lib/chat/turn-context-tail";
+import { liveViewsSection } from "@/lib/live-ui/view-state";
 import { loadChatSkill } from "@/lib/chat/skill-runtime";
 import { CHAT_SKILL_REFUSAL_MESSAGES, scopeTurnToSkill, skillAppliedActivity } from "@/lib/chat/skills";
 import { detectTeachIntent } from "@/lib/chat/skill-draft-tool";
@@ -365,13 +367,26 @@ export async function runPrivateTurn({
         });
         const enforceStreamBudget = () => budgetGuard.enforce();
 
+        const privateLiveViews = input.regenerate ? "" : liveViewsSection(input.liveViews);
+        const privateTurnTail = privateLiveViews
+          ? buildTurnContextTail({
+              memoryNotes: [],
+              memoryScope: "account",
+              hasMemorySummary: false,
+              retrieved: "",
+              references: "",
+              liveViews: privateLiveViews,
+            })
+          : "";
+        const privateHistoryForModel = appendVolatileTail(privateHistory, privateTurnTail);
+
         await pumpTurnStream(
           streamChat({
             model: modelInfo,
             onRequestUsage: (usage) => acc.recordRequestUsage(usage),
             system,
             systemStablePrefix: baseSystemSections.stable,
-            history: privateHistory,
+            history: privateHistoryForModel,
             maxTokens: PLANS[plan].maxOutputTokens,
             signal: generationController.signal,
             reasoningEffort,

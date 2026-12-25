@@ -16,3 +16,5 @@ export * from "./compactor";
 export * from "./verifier";
 export * from "./protocol-bridge";
 export * from "./engine";
+export * from "./intent-router";
+export * from "./unified-runtime";

@@ -1,9 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SegmentedControl, type SegmentedOption } from "@/components/ui/segmented-control";
@@ -58,8 +55,7 @@ const LEVEL_OPTIONS: readonly SegmentedOption<CharacteristicLevel>[] = [
  * personalities as cards) rather than as settings rows.
  */
 export function PersonalizationSection({ variant = "settings" }: { variant?: "settings" | "page" } = {}) {
-  const router = useRouter();
-  const { user, settings, features } = useApp();
+  const { settings, features } = useApp();
   // The tone characteristics are drawn only while the server has them on
   // (TONE_CHARACTERISTICS_ENABLED, src/lib/env.ts).
   const toneOn = features.toneCharacteristics === true;
@@ -80,36 +76,6 @@ export function PersonalizationSection({ variant = "settings" }: { variant?: "se
     const patch: Partial<Pick<ClientSettings, CharacteristicKey>> = {};
     patch[key] = level;
     void saves.track(key, () => save(patch));
-  };
-
-  const [name, setName] = React.useState(user.name ?? "");
-  // The name last sent, so the unmount flush below does not send it again
-  // while the refresh that brings `user.name` up to date is still on its way.
-  const nameSent = React.useRef<string | null>(null);
-  React.useEffect(() => {
-    nameSent.current = null;
-  }, [user.name]);
-  const saveName = () => {
-    const value = name.trim();
-    if (value === (user.name ?? "") || value === nameSent.current) return;
-    nameSent.current = value;
-    void saves.track("name", async () => {
-      // Not through useSettingsSave: the name is a User column, not a
-      // Settings one, and it is server-rendered into the bootstrap (sidebar,
-      // greeting), so a refresh is what makes every surface agree.
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: value }),
-      }).catch(() => null);
-      if (!res?.ok) {
-        if (nameSent.current === value) nameSent.current = null;
-        toast.error("Couldn’t save your name.");
-        return false;
-      }
-      router.refresh();
-      return true;
-    });
   };
 
   // A language set elsewhere (a native app, an older build) still shows as
@@ -133,7 +99,6 @@ export function PersonalizationSection({ variant = "settings" }: { variant?: "se
   const flushDrafts = React.useRef<() => void>(() => {});
   React.useLayoutEffect(() => {
     flushDrafts.current = () => {
-      saveName();
       saveInstructions();
     };
   });
@@ -142,41 +107,9 @@ export function PersonalizationSection({ variant = "settings" }: { variant?: "se
     return () => flush.current();
   }, []);
 
-  /*
-   * ONE DRAWING FOR BOTH PLACES (owner, 17 Nov 2026: "rework memory,
-   * instructions and all those pages"). The Customize page drew these same
-   * settings a second way: sections with a mono side-note, a word counter, and
-   * six bordered radio cards with a lift under the pointer. It now draws the
-   * Settings pane's groups (rows on hairlines, a title and one sentence per
-   * group, the personality as one menu with its description under the label),
-   * inside the page's container, so a setting looks the same wherever it is
-   * changed. The page keeps a taller field for the instructions.
-   */
   const body = (
     <>
       <SettingsGroup>
-        <SettingRow
-          label={`What ${PRODUCT_NAME} calls you`}
-          htmlFor="personal-name"
-          description="Used in greetings, and shown in the sidebar."
-          wide
-          status={saves.status("name")}
-          control={
-            <Input
-              id="personal-name"
-              value={name}
-              maxLength={80}
-              placeholder="Your name"
-              autoComplete="given-name"
-              onChange={(e) => setName(e.target.value)}
-              onBlur={saveName}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-              }}
-              className="w-full @[34rem]/pane:w-56"
-            />
-          }
-        />
         <SettingBlock
           label="Custom instructions"
           description={`${PRODUCT_NAME} keeps these in mind in every conversation.`}

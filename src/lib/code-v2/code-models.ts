@@ -27,25 +27,27 @@ import { tiersFor } from "@/lib/code-v2/context-tiers";
  * live today).
  */
 export const CODE_MODEL_RANKING: readonly string[] = [
-  "anthropic:claude-opus-5-5",
+  "anthropic:claude-opus-5-6",
   "openai:gpt-6.2-sol",
+  "openai:gpt-6.3-astra",
   "anthropic:claude-fable-5-2",
-  "openai:gpt-6.2-astra",
-  "anthropic:claude-sonnet-5-5",
+  "anthropic:claude-sonnet-5-6",
+  "google:gemini-helium",
   "google:gemini-3.8-flash",
   "xai:grok-4.7",
   "openai:gpt-6.1-terra",
-  "zhipu:glm-5.3",
+  "zhipu:glm-5.4",
+  "minimax:MiniMax-M4",
   "moonshot:kimi-k3.1-pro",
   "deepseek:deepseek-v4-pro",
   "qwen:qwen4-max",
+  "moonshot:kimi-k3.2-flash",
   "moonshot:kimi-k2.7-code",
   "xai:grok-build-0.1",
   "openai:gpt-6-luna",
   "openai:gpt-5.4-mini",
-  "minimax:MiniMax-M3",
   "deepseek:deepseek-flash",
-  "anthropic:claude-haiku-4-5",
+  "anthropic:claude-haiku-5-5",
 ];
 
 const RANK = new Map(CODE_MODEL_RANKING.map((id, i) => [id, i]));

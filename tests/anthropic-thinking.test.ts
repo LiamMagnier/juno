@@ -8,7 +8,11 @@ import {
 /** Every Anthropic model currently selectable in Juno. */
 const JUNO_ANTHROPIC_MODELS = [
   "claude-fable-5",
+  "claude-opus-5-6",
+  "claude-opus-5-5",
   "claude-opus-4-8",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
   "claude-sonnet-5",
   "claude-haiku-4-5",
   "claude-sonnet-4-6",
@@ -20,7 +24,11 @@ const JUNO_ANTHROPIC_MODELS = [
 
 const ADAPTIVE = new Set([
   "claude-fable-5",
+  "claude-opus-5-6",
+  "claude-opus-5-5",
   "claude-opus-4-8",
+  "claude-sonnet-5-6",
+  "claude-sonnet-5-5",
   "claude-sonnet-5",
   "claude-sonnet-4-6",
   "claude-opus-4-7",
@@ -125,10 +133,13 @@ test("Instant switches thinking off with the value each default-on model accepts
   assert.deepEqual(buildAnthropicThinkingBits("claude-sonnet-5-5", 8192, undefined).thinking, { type: "between_tools" });
   assert.deepEqual(buildAnthropicThinkingBits("claude-opus-5", 8192, undefined).thinking, { type: "disabled" });
   assert.deepEqual(buildAnthropicThinkingBits("claude-sonnet-5", 8192, undefined).thinking, { type: "disabled" });
-  // Opus 5.5 is always-on: never an off switch, its own default effort.
-  const opus55 = buildAnthropicThinkingBits("claude-opus-5-5", 8192, undefined);
-  assert.equal(opus55.thinking?.type, "adaptive");
-  assert.equal(opus55.outputConfig?.effort, "medium");
+  // Opus 5.5, Opus 5.6 and Sonnet 5.6 are always-on: never an off switch, default medium.
+  for (const id of ["claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6"]) {
+    const bits = buildAnthropicThinkingBits(id, 8192, undefined);
+    assert.equal(bits.thinking?.type, "adaptive", id);
+    assert.equal(bits.outputConfig?.effort, "medium", id);
+    if (bits.thinking?.type === "adaptive") assert.equal(bits.thinking.display, "summarized", id);
+  }
   // Sonnet 5.5 with a tier is plain adaptive + effort.
   const tiered = buildAnthropicThinkingBits("claude-sonnet-5-5", 8192, "xhigh");
   assert.equal(tiered.thinking?.type, "adaptive");

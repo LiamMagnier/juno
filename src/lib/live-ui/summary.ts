@@ -1,4 +1,6 @@
 import type { LiveComponent, LiveSpec } from "@/lib/live-ui/spec";
+import { detectLiveFormat, isLiveHtmlFence, isLiveUIFence } from "@/lib/live-ui/fence";
+import { compileIntelligentUI, extractMdxSummaryLines } from "@/lib/live-ui/compiler";
 
 /**
  * A Live UI view as plain lines of text, for the places that cannot run it:
@@ -144,12 +146,31 @@ export function readableLiveUIText(markdown: string, parse: (source: string) => 
     let end = i + 1;
     while (end < lines.length && !new RegExp(`^ {0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}\\s*$`).test(lines[end])) end++;
     const body = lines.slice(i + 1, end);
-    if (!["live-ui", "live", "juno-live"].includes(lang)) {
+    if (isLiveHtmlFence(lang)) {
+      out.push("**Interactive visual**");
+      i = end;
+      continue;
+    }
+    if (!isLiveUIFence(lang)) {
       out.push(...lines.slice(i, Math.min(end + 1, lines.length)));
       i = end;
       continue;
     }
-    const spec = parse(body.join("\n"));
+    const rawBody = body.join("\n");
+    if (detectLiveFormat(rawBody) === "mdx") {
+      const { program } = compileIntelligentUI(rawBody, { streaming: false });
+      if (program) {
+        if (program.title) out.push(`**${program.title}**`);
+        const summary = extractMdxSummaryLines(program);
+        if (summary.length) {
+          if (program.title) out.push("");
+          out.push(...summary.map((l) => `- ${l}`));
+        }
+      }
+      i = end;
+      continue;
+    }
+    const spec = parse(rawBody);
     if (spec) {
       if (spec.title) out.push(`**${spec.title}**`);
       const summary = liveUISummaryLines(spec);

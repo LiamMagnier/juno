@@ -6,6 +6,7 @@ import type { LiveCalloutTone, LiveComponent } from "@/lib/live-ui/spec";
 import { CodeRunOutput, useCodeRun } from "@/components/chat/code-run";
 import { cn } from "@/lib/utils";
 import { useLiveReport } from "@/components/chat/live-ui/report";
+import type { ExercisePersistedState, QuizPersistedState, StepsPersistedState } from "@/lib/live-ui/state-store";
 
 /*
  * The Live UI components that teach rather than calculate: a guided
@@ -124,14 +125,23 @@ export function LiveSteps({
   steps,
   interp,
   renderUI,
+  saved,
+  onSave,
 }: {
   steps: Steps;
   interp: Interp;
   renderUI: (list: readonly LiveComponent[]) => React.ReactNode;
+  saved?: StepsPersistedState;
+  onSave?: (state: StepsPersistedState) => void;
 }) {
   const total = steps.steps.length;
-  const [active, setActive] = React.useState(0);
-  const [reached, setReached] = React.useState(0);
+  const [active, setActive] = React.useState(() => Math.min(saved?.a ?? 0, Math.max(0, total - 1)));
+  const [reached, setReached] = React.useState(() => Math.min(saved?.r ?? 0, Math.max(0, total - 1)));
+  React.useEffect(() => {
+    if (!saved) return;
+    setActive(Math.min(saved.a, Math.max(0, total - 1)));
+    setReached(Math.min(saved.r, Math.max(0, total - 1)));
+  }, [saved, total]);
   const dir = React.useRef(1);
   const step = steps.steps[Math.min(active, total - 1)];
   const last = active === total - 1;
@@ -141,10 +151,12 @@ export function LiveSteps({
     (next: number) => {
       const clamped = Math.max(0, Math.min(total - 1, next));
       dir.current = clamped >= active ? 1 : -1;
+      const nextReached = Math.max(reached, clamped);
       setActive(clamped);
-      setReached((r) => Math.max(r, clamped));
+      setReached(nextReached);
+      onSave?.({ a: clamped, r: nextReached });
     },
-    [active, total],
+    [active, reached, total, onSave],
   );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -289,11 +301,29 @@ const LETTERS = "ABCDEF";
  * a time; choosing locks the answer, marks it, and explains. The end is a
  * score with the questions it came from, and a way to go again.
  */
-export function LiveQuiz({ quiz, interp }: { quiz: Quiz; interp: Interp }) {
+export function LiveQuiz({
+  quiz,
+  interp,
+  saved,
+  onSave,
+}: {
+  quiz: Quiz;
+  interp: Interp;
+  saved?: QuizPersistedState;
+  onSave?: (state: QuizPersistedState) => void;
+}) {
   const total = quiz.questions.length;
-  const [current, setCurrent] = React.useState(0);
-  const [answers, setAnswers] = React.useState<(number | null)[]>(() => quiz.questions.map(() => null));
-  const [done, setDone] = React.useState(false);
+  const [current, setCurrent] = React.useState(() => Math.min(saved?.i ?? 0, Math.max(0, total - 1)));
+  const [answers, setAnswers] = React.useState<(number | null)[]>(() =>
+    quiz.questions.map((_, idx) => (saved?.a?.[idx] !== undefined ? saved.a[idx] : null)),
+  );
+  const [done, setDone] = React.useState(() => Boolean(saved?.d));
+  React.useEffect(() => {
+    if (!saved) return;
+    setCurrent(Math.min(saved.i, Math.max(0, total - 1)));
+    setAnswers(quiz.questions.map((_, idx) => (saved.a?.[idx] !== undefined ? saved.a[idx] : null)));
+    setDone(Boolean(saved.d));
+  }, [saved, total, quiz.questions]);
   const q = quiz.questions[Math.min(current, total - 1)];
   const chosen = answers[current];
   const answered = chosen !== null && chosen !== undefined;
@@ -311,9 +341,11 @@ export function LiveQuiz({ quiz, interp }: { quiz: Quiz; interp: Interp }) {
   );
 
   const reset = () => {
-    setAnswers(quiz.questions.map(() => null));
+    const fresh = quiz.questions.map(() => null);
+    setAnswers(fresh);
     setCurrent(0);
     setDone(false);
+    onSave?.({ i: 0, a: fresh, d: false });
   };
 
   if (done) {
@@ -370,7 +402,7 @@ export function LiveQuiz({ quiz, interp }: { quiz: Quiz; interp: Interp }) {
         ) : null}
       </div>
 
-      <p key={current} className="text-body font-medium leading-snug tracking-[-0.01em] text-foreground motion-safe:animate-fade-in">
+      <p key={current} className="live-display-title motion-safe:animate-fade-in">
         {interp(q.question)}
       </p>
 
@@ -385,7 +417,9 @@ export function LiveQuiz({ quiz, interp }: { quiz: Quiz; interp: Interp }) {
               aria-pressed={i === chosen}
               onClick={() => {
                 if (answered) return;
-                setAnswers((prev) => prev.map((a, k) => (k === current ? i : a)));
+                const nextAnswers = answers.map((a, k) => (k === current ? i : a));
+                setAnswers(nextAnswers);
+                onSave?.({ i: current, a: nextAnswers, d: done });
               }}
               className={cn(
                 "group/opt grid w-full grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-3 rounded-card border px-3 py-3 text-left transition-[background-color,border-color,opacity,transform,box-shadow] duration-base ease-out-soft active:scale-[0.99] motion-reduce:transition-[background-color,border-color,opacity,box-shadow] coarse:min-h-11",
@@ -425,12 +459,27 @@ export function LiveQuiz({ quiz, interp }: { quiz: Quiz; interp: Interp }) {
           </p>
           <div className="flex justify-end">
             {current < total - 1 ? (
-              <button type="button" onClick={() => setCurrent((c) => c + 1)} className={cn(navButton, "bg-foreground text-background hover:bg-foreground/85")}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = current + 1;
+                  setCurrent(next);
+                  onSave?.({ i: next, a: answers, d: done });
+                }}
+                className={cn(navButton, "bg-foreground text-background hover:bg-foreground/85")}
+              >
                 Next question
                 <ArrowRight aria-hidden className="size-3.5" />
               </button>
             ) : total > 1 ? (
-              <button type="button" onClick={() => setDone(true)} className={cn(navButton, "bg-foreground text-background hover:bg-foreground/85")}>
+              <button
+                type="button"
+                onClick={() => {
+                  setDone(true);
+                  onSave?.({ i: current, a: answers, d: true });
+                }}
+                className={cn(navButton, "bg-foreground text-background hover:bg-foreground/85")}
+              >
                 See your score
                 <ArrowRight aria-hidden className="size-3.5" />
               </button>
@@ -465,7 +514,7 @@ export function LiveCallout({ callout, interp }: { callout: Callout; interp: Int
         <tone.Icon aria-hidden className="size-3.5" />
         {callout.title ? interp(callout.title) : tone.label}
       </p>
-      <p className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-foreground">{interp(callout.text)}</p>
+      <p className="live-callout-body whitespace-pre-line">{interp(callout.text)}</p>
       {callout.more ? (
         <Disclosure label="Read more">
           <p className="whitespace-pre-line pt-1 text-ui leading-relaxed text-foreground">{interp(callout.more)}</p>
@@ -546,10 +595,28 @@ function Statement({ text }: { text: string }) {
  * and Send, which posts the answer as the user's next message so the model
  * corrects it in the conversation. The view never holds the solution.
  */
-export function LiveExercise({ exercise, interp, onPrompt }: { exercise: Exercise; interp: Interp; onPrompt?: (text: string) => void }) {
-  const [answer, setAnswer] = React.useState("");
-  const [shown, setShown] = React.useState(0);
-  const [sent, setSent] = React.useState(false);
+export function LiveExercise({
+  exercise,
+  interp,
+  onPrompt,
+  saved,
+  onSave,
+}: {
+  exercise: Exercise;
+  interp: Interp;
+  onPrompt?: (text: string) => void;
+  saved?: ExercisePersistedState;
+  onSave?: (state: ExercisePersistedState) => void;
+}) {
+  const [answer, setAnswer] = React.useState(() => saved?.draft ?? "");
+  const [shown, setShown] = React.useState(() => saved?.shown ?? 0);
+  const [sent, setSent] = React.useState(() => Boolean(saved?.sent));
+  React.useEffect(() => {
+    if (!saved) return;
+    setAnswer(saved.draft);
+    setShown(saved.shown);
+    setSent(saved.sent);
+  }, [saved]);
   const code = Boolean(exercise.language);
   const title = interp(exercise.title);
   // Try the answer before sending it: the same Run as a chat code block.
@@ -562,6 +629,7 @@ export function LiveExercise({ exercise, interp, onPrompt }: { exercise: Exercis
     const body = code ? `\`\`\`${exercise.language}\n${answer.trim()}\n\`\`\`` : answer.trim();
     onPrompt?.(`**${title}**\n\n${body}`);
     setSent(true);
+    onSave?.({ draft: answer, shown, sent: true });
   };
 
   return (
@@ -575,7 +643,10 @@ export function LiveExercise({ exercise, interp, onPrompt }: { exercise: Exercis
       <div className="overflow-hidden rounded-field bg-secondary">
         <textarea
           value={answer}
-          onChange={(e) => setAnswer(e.target.value)}
+          onChange={(e) => {
+            setAnswer(e.target.value);
+            onSave?.({ draft: e.target.value, shown, sent });
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -612,7 +683,15 @@ export function LiveExercise({ exercise, interp, onPrompt }: { exercise: Exercis
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
         {shown < exercise.hints.length && !sent ? (
-          <button type="button" onClick={() => setShown((n) => n + 1)} className={cn(exerciseButton, "-ml-2.5 text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <button
+            type="button"
+            onClick={() => {
+              const next = shown + 1;
+              setShown(next);
+              onSave?.({ draft: answer, shown: next, sent });
+            }}
+            className={cn(exerciseButton, "-ml-2.5 text-muted-foreground hover:bg-accent hover:text-foreground")}
+          >
             <Eye aria-hidden className="size-3.5" />
             {shown === 0 ? "Show a hint" : "Another hint"}
           </button>

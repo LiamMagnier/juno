@@ -66,9 +66,17 @@ test("only chat models survive, one excluded field at a time", () => {
   assert.equal(isWorkCapableModel(chatModel({ modality: "image" })), false);
   assert.equal(isWorkCapableModel(chatModel({ modality: "video" })), false);
 
-  // The proxy provider speaks /chat/completions and /v1/messages. Nothing in
-  // the Work runtime speaks the Responses API.
+  // Non-OpenAI or pre-GPT-6 Responses-only models are excluded, while OpenAI
+  // GPT-6+ Responses models run through OpenAIResponsesAdapter in agent-core.
   assert.equal(isWorkCapableModel(chatModel({ api: "responses" })), false);
+  assert.equal(
+    isWorkCapableModel(chatModel({ id: "openai:gpt-5.5-pro", provider: "openai", providerModel: "gpt-5.5-pro", api: "responses" })),
+    false
+  );
+  assert.equal(
+    isWorkCapableModel(chatModel({ id: "openai:gpt-6.3-astra", provider: "openai", providerModel: "gpt-6.3-astra", api: "responses" })),
+    true
+  );
   assert.equal(isWorkCapableModel(chatModel({ api: "chat" })), true);
 
   // Listed but not yet callable. Offering it is offering a model that 404s.
@@ -87,7 +95,10 @@ test("nothing the real catalog offers for Work is undriveable", () => {
 
   for (const model of offered) {
     assert.equal(model.modality, "chat", `${model.id} is a ${model.modality} model`);
-    assert.notEqual(model.api, "responses", `${model.id} is Responses-only`);
+    if (model.api === "responses") {
+      assert.equal(model.provider, "openai", `${model.id} must be OpenAI to use Responses in Work`);
+      assert.match(model.providerModel, /^gpt-6(?:\.\d+)?-/i, `${model.id} is an unsupported Responses-only model`);
+    }
     assert.notEqual(model.comingSoon, true, `${model.id} is not callable yet`);
     assert.notEqual(model.status, "deprecated", `${model.id} is deprecated`);
   }
@@ -96,7 +107,9 @@ test("nothing the real catalog offers for Work is undriveable", () => {
   // reclassifies one of them shows up here rather than in a stuck run.
   const ids = new Set(offered.map((model) => model.id));
   assert.equal(ids.has("anthropic:claude-sonnet-5"), true);
-  assert.equal(ids.has("openai:gpt-5.5-pro"), false, "Responses API only");
+  assert.equal(ids.has("openai:gpt-6.3-astra"), true, "GPT-6 Responses models run via OpenAIResponsesAdapter");
+  assert.equal(ids.has("openai:gpt-6.2-sol"), true, "GPT-6 Responses models run via OpenAIResponsesAdapter");
+  assert.equal(ids.has("openai:gpt-5.5-pro"), false, "Pre-GPT-6 Responses API only");
   assert.equal(ids.has("openai:gpt-image-2"), false, "an image model");
 });
 

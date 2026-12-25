@@ -159,8 +159,8 @@ function RadioRows<T extends string>({
 
 const RUNTIME_OPTIONS = RUNTIME_MODES.map((m) => ({ value: m.mode, title: m.label, description: m.description }));
 
-/** The model Code uses when a run has to make an image, a video or music: one menu per kind. */
-function GenerationModels() {
+/** The model used when a run has to make an image, a video or music: one menu per kind. */
+export function GenerationModels() {
   const [chosen, setChosen] = useGenerationModels();
   const kinds = React.useMemo(
     () =>
@@ -192,7 +192,7 @@ function GenerationModels() {
   );
 }
 
-function SessionDefaults() {
+export function WorkLogDefaults() {
   const live = useLiveSession();
   const { prefs, loaded, update } = useCodePrefs();
   const [local, setLocal] = React.useState<DetailLevel | null>(null);
@@ -213,25 +213,31 @@ function SessionDefaults() {
     live?.onDetail(d);
   };
   return (
+    <SettingsGroup title="Work log" description={WORK_LOG_NOTE}>
+      {known ? (
+        <RadioRows
+          label="Work log"
+          value={shown}
+          options={DETAIL_LEVELS.map((d) => ({ value: d, title: DETAIL_LEVEL_LABELS[d].label, description: DETAIL_LEVEL_LABELS[d].description }))}
+          onChange={choose}
+        />
+      ) : (
+        <PendingRows count={DETAIL_LEVELS.length} />
+      )}
+    </SettingsGroup>
+  );
+}
+
+function SessionDefaults() {
+  return (
     <>
-      <SettingsGroup title="Work log" description={WORK_LOG_NOTE}>
-        {known ? (
-          <RadioRows
-            label="Work log"
-            value={shown}
-            options={DETAIL_LEVELS.map((d) => ({ value: d, title: DETAIL_LEVEL_LABELS[d].label, description: DETAIL_LEVEL_LABELS[d].description }))}
-            onChange={choose}
-          />
-        ) : (
-          <PendingRows count={DETAIL_LEVELS.length} />
-        )}
-      </SettingsGroup>
+      <WorkLogDefaults />
       <GenerationModels />
     </>
   );
 }
 
-function PermissionDefaults() {
+export function PermissionDefaults() {
   const live = useLiveSession();
   const { prefs, loaded, update } = useCodePrefs();
   const chosen = prefs.runtimeMode ?? "auto-edit";
@@ -275,7 +281,7 @@ function budgetDraft(usd: number | undefined): string {
   return formatBudget(usd).replace(/^\$/, "");
 }
 
-function AgentDefaults() {
+export function AgentDefaults() {
   const live = useLiveSession();
   const { prefs, loaded, update } = useCodePrefs();
   const preset: RolePreset = prefs.team?.preset ?? "solo";

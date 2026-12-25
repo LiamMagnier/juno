@@ -83,19 +83,21 @@ public enum CodeThinkingWire {
             || id.contains("haiku-5-5") // display defaults to "omitted" on Haiku 5.5 too
     }
 
-    /// Adaptive thinking is always on and `disabled` is a 400: Fable, Mythos
-    /// and Opus 5.5. Opus 5 still accepts `disabled`, hence the exact match.
+    /// Adaptive thinking is always on and `disabled` is a 400: Fable, Mythos,
+    /// Opus 5.5, Opus 5.6 and Sonnet 5.6. Opus 5 still accepts `disabled`.
     static func adaptiveAlwaysOn(_ providerModelID: String) -> Bool {
         let id = providerModelID.lowercased()
-        return id.contains("fable") || id.contains("mythos") || id.contains("opus-5-5")
+        return id.contains("fable") || id.contains("mythos")
+            || id.contains("opus-5-5") || id.contains("opus-5-6") || id.contains("sonnet-5-6")
     }
 
     /// The depth an always-on model runs at when no depth was asked for: the
     /// API's own default, so omitting a tier never costs more than the
-    /// provider would have charged. Opus 5.5 defaults to medium; Fable and
-    /// Mythos to high (`alwaysOnDefaultEffort` on the website).
+    /// provider would have charged. Opus 5.5/5.6 and Sonnet 5.6 default to
+    /// medium; Fable and Mythos to high (`alwaysOnDefaultEffort` on the website).
     static func alwaysOnDefaultEffort(_ providerModelID: String) -> ReasoningEffort {
-        providerModelID.lowercased().contains("opus-5-5") ? .medium : .high
+        let id = providerModelID.lowercased()
+        return id.contains("opus-5-5") || id.contains("opus-5-6") || id.contains("sonnet-5-6") ? .medium : .high
     }
 
     /// The `thinking` type that switches thinking off on a default-on model.
@@ -261,9 +263,9 @@ public enum CodeThinkingWire {
         // does not reason at all). Unknown is false — see above.
         let canDisable = caps.map { $0.supported && $0.canDisable }
 
-        // GLM-5.3 always thinks: its depth is the effort enum, and the
-        // `thinking` object's off state is exactly what makes its requests fail.
-        let glmEffortOnly = provider == "zhipu" && id.contains("glm-5.3")
+        // GLM-5.3 and GLM-5.4 always think: their depth is the effort enum, and the
+        // `thinking` object's off state is exactly what makes their requests fail.
+        let glmEffortOnly = provider == "zhipu" && (id.contains("glm-5.3") || id.contains("glm-5.4"))
 
         if usesReasoningEffort(provider: provider, id: id) {
             if let effort {
@@ -286,7 +288,7 @@ public enum CodeThinkingWire {
             let qwenEffort: ReasoningEffort? = effort ?? (alwaysThinks ? .high : nil)
             out["enable_thinking"] = .bool(alwaysThinks ? true : qwenEffort != nil)
             if let qwenEffort {
-                if id.contains("qwen3.8") {
+                if id.contains("qwen3.8") || id == "qwen4-max" {
                     // The 3.8 line takes reasoning_effort (low|medium|xhigh),
                     // and a thinking_budget alongside it is an error.
                     out["reasoning_effort"] = .string(qwenEffort.rawValue)
@@ -342,16 +344,16 @@ public enum CodeThinkingWire {
         case "openai", "google", "deepseek", "xai", "mistral", "meta":
             return true
         case "zhipu":
-            // GLM-5.2 takes it beside the thinking object; GLM-5.3 takes only it.
-            return id.contains("glm-5.2") || id.contains("glm-5.3")
+            // GLM-5.2 takes it beside the thinking object; GLM-5.3/5.4 take only it.
+            return id.contains("glm-5.2") || id.contains("glm-5.3") || id.contains("glm-5.4")
         case "moonshot":
             // Kimi K3 introduced a top-level reasoning_effort enum
             // (low|high|max) replacing the K2.x thinking object. Only K3 speaks
             // it; the K2.x line stays on the thinking-object path.
             return id.contains("k3")
         case "minimax":
-            // MiniMax M3.1: the one MiniMax with reasoning_effort.
-            return id.contains("m3.1")
+            // MiniMax M3.1 and M4 speak reasoning_effort.
+            return id.contains("m3.1") || id.contains("m4")
         default:
             return false
         }

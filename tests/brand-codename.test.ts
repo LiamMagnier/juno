@@ -6,8 +6,6 @@ import { Linter, RuleTester } from "eslint";
 import * as tsParser from "@typescript-eslint/parser";
 import noCodename from "../eslint-rules/no-codename.js";
 import { detectFormat, findConversationsEntry } from "@/lib/history-import";
-import { PANEL_COPY } from "@/components/chat/panel/copy";
-import { PANEL_COPY_DE } from "@/components/chat/panel/copy-de";
 import { FINAL_ROUND_NOTE } from "@/lib/llm/loop.prompt";
 import { senderAddress } from "@/lib/email-sender";
 
@@ -139,13 +137,6 @@ test("no user-visible string in the product names the codename", () => {
 });
 
 /* ——— What changed for readers ————————————————————————————————————————— */
-
-test("the Activity panel's copy names Alevr, and its German fixture still covers every phrase", () => {
-  assert.equal(PANEL_COPY.timeline.emptyDetail, "Steps appear here as Alevr works.");
-  assert.equal(PANEL_COPY.approval.risk.external_write, "Leaves Alevr");
-  assert.ok(PANEL_COPY_DE[PANEL_COPY.timeline.emptyDetail], "the German fixture is keyed by the new English");
-  assert.ok(!Object.values(PANEL_COPY_DE).some((value) => /\bJuno\b/.test(value)));
-});
 
 test("the model is never told it is anything but Alevr", () => {
   assert.match(FINAL_ROUND_NOTE, /^\[Alevr: /);

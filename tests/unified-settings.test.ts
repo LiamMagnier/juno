@@ -7,9 +7,17 @@ test("unified settings includes every section once and resolves Remote and Codin
   const ids = SETTINGS_GROUPS.flatMap(group => group.ids);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(new Set(ids), new Set(ALL_SETTINGS_SECTIONS.map(section => section.id)));
-  // Appearance is General's now (the contract's alias), Remote is Devices',
-  // and Connections, Agents and Permissions are the one Code section's.
-  for (const [input, expected] of [["appearance", "general"], ["remote", "devices"], ["connections", "code"], ["code", "code"], ["code-agent", "code"], ["code-permissions", "code"]]) {
+  // Appearance and Notifications live in General, Remote and Code access/agents
+  // live in Devices, and Connections/Code keys live in Models.
+  for (const [input, expected] of [
+    ["appearance", "general"],
+    ["notifications", "general"],
+    ["remote", "devices"],
+    ["connections", "models"],
+    ["code", "models"],
+    ["code-agent", "devices"],
+    ["code-permissions", "devices"],
+  ]) {
     assert.equal(resolveSettingsSection(input), expected);
   }
 });

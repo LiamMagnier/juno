@@ -78,36 +78,8 @@ test("every @[…]/split: step in the chat surfaces is the split's own number", 
   }
 });
 
-test("the code session's docks each derive their step from their width plus the floor", () => {
-  const src = read("src/components/code/code-session-view.tsx");
-  const canvasStep = CHAT_MIN_WIDTH + 34 * ROOT_PX;
-  // The review dock is the third column, and it is sized by the same equation
-  // rather than by eye: 32rem of unified diff on top of the transcript's floor.
-  // If someone widens the pane without moving its step, the transcript goes
-  // under 320px while both are on screen — which is the whole failure this
-  // derivation exists to make impossible.
-  const reviewStep = CHAT_MIN_WIDTH + 32 * ROOT_PX;
-  assert.deepEqual(
-    containerSteps(src, "split"),
-    [remOf(SPLIT_MIN_WIDTH), remOf(reviewStep), remOf(canvasStep)].sort(),
-  );
-  assert.match(src, /@\[54rem\]\/split:w-\[34rem\]/, "the 34rem canvas engages at its own step");
-  assert.match(src, /@\[52rem\]\/split:w-\[32rem\]/, "the 32rem review dock engages at its own step");
-  assert.match(src, /@\[50rem\]\/split:w-\[30rem\]/, "the 30rem dock engages at the shared one");
-  assert.ok(!/\blg:/.test(stripComments(src)));
-  assert.ok(!src.includes("(max-width: 1023px)"));
-});
-
 /*
- * THE WORK THREAD'S SPLIT IS NOT PINNED HERE ANY MORE, because there is no
- * longer a split to pin. `src/app/(app)/work/[id]/page.tsx` drew a conversation
- * beside a rail of run detail, and its four constants —
- * WORK_CONVERSATION_MIN_WIDTH, WORK_RAIL_DEFAULT_WIDTH, WORK_RAIL_CSS_WIDTH,
- * WORK_RAIL_SHARE — were the numbers this file checked the page's own
- * `@[...]/thread:` classes against. A delegated run is now drawn INSIDE the
- * transcript (docs/design/TWO_PRODUCTS.md §3): `WorkRunPanel` is a block in the
- * reading column, it has no second column and therefore no threshold at which
- * one appears, and the two splits that remain — the chat's docks and the code
- * session's — are covered by the tests above. The test was deleted rather than
- * retargeted because there is nothing left for it to be retargeted AT.
+ * THE LEGACY CODE SESSION AND WORK THREAD SPLITS ARE NOT PINNED HERE ANY MORE:
+ * `CodeSessionView` (`?surface=legacy`) has been retired in favor of the
+ * unified Chat + WorkspaceRightPane split pinned above.
  */

@@ -1,39 +1,55 @@
 /*
- * Live UI chrome (2026-10 premium pass). The interactive view inside an
- * answer is a contained card — the ChatGPT pattern — so the reader can tell at
- * a glance that this part of the reply responds to touch. Loaded from
- * globals.css (a component module carries no CSS import; see the note there).
+ * Live UI chrome (Phase 1 Editorial Design System pass).
+ * Loaded from globals.css (a component module carries no CSS import).
  *
- * --live is the one accent inside the card: presence ultramarine, the
- * product's colour for "this is reacting right now". It paints the slider's
- * range, the stepper's value, the first chart series, a highlighted column.
+ * Surface & border ladder:
+ *   --surface-2        card surface
+ *   --surface-3        recessed interactive wells (tracks, tabs, steppers, code)
+ *   --border-hairline  inner dividers and recessed boundaries
+ *   --border-subtle    card edge and primary outline controls
+ *   --border-sheen     subtle top edge specular sheen
+ *   --elev-1           restrained card elevation
+ *
+ * Typography voice:
+ *   Newsreader (font-serif)  editorial display headings & key callout moments
+ *   Inter (font-sans)        optical UI labels, prose, and controls
+ *   JetBrains Mono (font-mono tabular-nums) kickers, readouts, metadata, axes
  */
 
-/* 2026-11 rework: one ink. The accent was the product's ultramarine on every
-   part that responded (ticks, badges, glows, step numbers), which read as a
-   template. Inside a view the responding colour is now the foreground ink at
-   steps of strength, the way ChatGPT and Claude draw theirs; data marks
-   (series, slices, the timer ring) use the same ink. */
 [data-live-ui] {
   --live: var(--foreground);
 }
 
-/* The card: a flat surface, hairline edge, no drop shadow. Radius 16 (panel)
-   with a 20 px inset, so everything drawn inside uses 10 (field) for
-   surfaces and 8 (control) for controls: nothing inside competes with the
-   outer curve. */
+/* Primary interactive card: Phase 1 elevated surface-2 + subtle hairline edge. */
 .live-card {
   border-radius: theme("borderRadius.card");
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  box-shadow: 0 2px 8px hsl(var(--shadow-ink) / .035);
-}
-.dark .live-card {
-  border-color: hsl(0 0% 100% / 0.09);
+  background: hsl(var(--surface-2));
+  border: 1px solid hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
 }
 
-/* "Interactive" eyebrow: tells the reader the card can be touched. While the
-   view is still streaming it says "Building" and its spark breathes. */
+/* Editorial Newsreader title on Live UI cards & MDX <Heading>. */
+.live-display-title {
+  font-family: var(--font-serif), Newsreader, Georgia, serif;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: hsl(var(--foreground));
+}
+
+/* Monospace metadata / kickers / readouts. */
+.live-mono-meta {
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--muted-foreground));
+}
+
+/* "Interactive" / "Building" eyebrow pill. */
 .live-eyebrow {
   display: inline-flex;
   width: fit-content;
@@ -41,12 +57,14 @@
   gap: 0.375rem;
   border-radius: 7px;
   padding: 0.125rem 0.5rem 0.125rem 0.4375rem;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 500;
+  letter-spacing: 0.03em;
   line-height: 1.125rem;
   color: hsl(var(--live));
-  background: hsl(var(--live) / 0.08);
+  background: hsl(var(--surface-3));
+  border: 1px solid hsl(var(--border-hairline));
 }
 .live-eyebrow[data-live] svg {
   animation: live-breathe var(--loop-beat) var(--ease-breathe) infinite;
@@ -56,10 +74,10 @@
   50% { opacity: 1; transform: scale(1.05); }
 }
 
-/* The current value of an input, beside its label: a quiet tag that warms to
-   the accent, so the eye finds what the control is set to. */
+/* Current value of an input: crisp JetBrains Mono tabular figure. */
 .live-value {
-  font-size: 0.875rem;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: hsl(var(--foreground));
@@ -68,7 +86,7 @@ div:has(> .live-slider:active) > div > .live-value {
   color: hsl(var(--live));
 }
 
-/* Stepper: one pill, round buttons inside it, the value rolling in. */
+/* Stepper: recessed surface-3 track, surface-2 round buttons inside. */
 .live-stepper {
   display: inline-flex;
   width: fit-content;
@@ -76,7 +94,8 @@ div:has(> .live-slider:active) > div > .live-value {
   gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 999px;
-  background: hsl(var(--foreground) / 0.05);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
 }
 .live-stepper-btn {
   display: inline-flex;
@@ -86,12 +105,12 @@ div:has(> .live-slider:active) > div > .live-value {
   justify-content: center;
   border-radius: 999px;
   color: hsl(var(--foreground));
-  background: hsl(var(--card));
-  box-shadow: inset 0 0 0 1px hsl(var(--border));
+  background: hsl(var(--surface-2));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle)), inset 0 1px 0 hsl(var(--border-sheen));
   transition: transform var(--dur-press, 70ms) var(--ease-out-soft), background-color var(--dur-fast) var(--ease-out-soft), opacity var(--dur-fast);
 }
-.live-stepper-btn:hover:not(:disabled) { background: hsl(var(--foreground) / 0.05); }
-.live-stepper-btn:active:not(:disabled) { transform: scale(0.9); }
+.live-stepper-btn:hover:not(:disabled) { background: hsl(var(--accent)); }
+.live-stepper-btn:active:not(:disabled) { transform: scale(0.92); }
 .live-stepper-btn:disabled { opacity: 0.35; box-shadow: none; background: transparent; }
 @media (pointer: coarse) {
   .live-stepper-btn { width: 2.75rem; height: 2.75rem; }
@@ -100,7 +119,8 @@ div:has(> .live-slider:active) > div > .live-value {
   min-width: 3rem;
   padding: 0 0.25rem;
   text-align: center;
-  font-size: 0.9375rem;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -112,22 +132,32 @@ div:has(> .live-slider:active) > div > .live-value {
   to { opacity: 1; transform: none; }
 }
 
-/* Metrics: the hero figure is just larger; no tile, no tint. */
+/* Metrics: editorial proportion, zero card bloat. */
 .live-metric-hero { padding: 0; }
 
-/* Progress and other fills share the range's gradient. */
+/* Progress & range fills. */
 .live-fill {
   background: hsl(var(--live));
 }
 
-/* Tables sit in their own rounded well. */
+/* Tables sit in a recessed hairline-framed well on surface-2. */
 .live-table {
   border-radius: 10px;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid hsl(var(--border-hairline));
+  background: hsl(var(--surface-2));
+}
+.live-table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid hsl(var(--border-hairline));
+  background: hsl(var(--surface-3) / 0.6);
 }
 
-/* Chips: Reset, prompt and copy buttons. A pill with a quiet fill, an arrow
-   that leans toward where the prompt will go. */
+/* Chips: Reset, prompt, copy, and secondary view actions. */
 .live-chip {
   display: inline-flex;
   align-items: center;
@@ -138,10 +168,11 @@ div:has(> .live-slider:active) > div > .live-value {
   font-size: 0.8125rem;
   font-weight: 500;
   color: hsl(var(--muted-foreground));
-  background: hsl(var(--foreground) / 0.04);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   transition: background-color var(--dur-fast) var(--ease-out-soft), color var(--dur-fast) var(--ease-out-soft), transform var(--dur-press, 70ms) var(--ease-out-soft);
 }
-.live-chip:hover:not(:disabled) { color: hsl(var(--foreground)); background: hsl(var(--foreground) / 0.08); }
+.live-chip:hover:not(:disabled) { color: hsl(var(--foreground)); background: hsl(var(--accent)); }
 .live-chip:active:not(:disabled) { transform: scale(0.97); }
 .live-chip:disabled { opacity: 0.5; }
 .live-chip-lg {
@@ -149,10 +180,10 @@ div:has(> .live-slider:active) > div > .live-value {
   padding: 0 0.875rem;
   font-size: 0.8125rem;
   color: hsl(var(--foreground));
-  background: transparent;
-  box-shadow: inset 0 0 0 1px hsl(var(--border));
+  background: hsl(var(--surface-2));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle)), inset 0 1px 0 hsl(var(--border-sheen));
 }
-.live-chip-lg:hover:not(:disabled) { background: hsl(var(--foreground) / 0.04); }
+.live-chip-lg:hover:not(:disabled) { background: hsl(var(--surface-3)); }
 .live-chip-lg[data-copied] { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.35); }
 .live-chip-arrow { color: hsl(var(--muted-foreground)); transition: transform var(--dur-base) var(--ease-spring), color var(--dur-fast); }
 @media (hover: hover) and (pointer: fine) {
@@ -162,7 +193,37 @@ div:has(> .live-slider:active) > div > .live-value {
   .live-chip-lg { height: 2.75rem; }
 }
 
-/* Chart: the main line draws itself in on first paint; the hover dot pops. */
+/* Badges inside Intelligent UI MDX primitives. */
+.live-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+  background: hsl(var(--surface-3));
+  border: 1px solid hsl(var(--border-hairline));
+}
+.live-badge-pill[data-tone="success"] {
+  color: hsl(var(--success-ink));
+  background: hsl(var(--success) / 0.1);
+  border-color: hsl(var(--success) / 0.22);
+}
+.live-badge-pill[data-tone="warning"] {
+  color: hsl(var(--warning));
+  background: hsl(var(--warning) / 0.1);
+  border-color: hsl(var(--warning) / 0.22);
+}
+.live-badge-pill[data-tone="destructive"] {
+  color: hsl(var(--destructive-ink));
+  background: hsl(var(--destructive) / 0.1);
+  border-color: hsl(var(--destructive) / 0.22);
+}
+
+/* Chart animations. */
 @media (prefers-reduced-motion: no-preference) {
   .live-line {
     stroke-dasharray: 1;
@@ -178,21 +239,12 @@ div:has(> .live-slider:active) > div > .live-value {
   .live-eyebrow[data-live] svg { animation: none; }
 }
 
-/* The prose table rules flush the first and last cells to the article edge;
-   inside the table's own well they get the well's inset back. */
 .prose-juno .live-table :is(th, td):first-child { padding-left: 0.875rem; }
 .prose-juno .live-table :is(th, td):last-child { padding-right: 0.875rem; }
 .prose-juno .live-table th { white-space: nowrap; }
-/* The scroll-shadow covers and the sticky first column paint the table's
-   ground; inside a card that ground is the card, not the page. */
-.prose-juno .live-card .live-table { --table-ground: var(--card); }
+.prose-juno .live-card .live-table { --table-ground: var(--surface-2); }
 
-/* ———————————————————— Liquid Glass slider (2026-10) ————————————————————
- * After iOS 26's Liquid Glass slider: a white capsule rides the track at
- * rest; grabbed, it swells into a clear lens — the track and its fill show
- * through it, bent and brightened, with a specular rim — and settles back to
- * the solid capsule on release with a little overshoot. Used by every Slider
- * (ui/slider.tsx puts .glass-slider on the root) and by Live UI. */
+/* ———————————————————— Liquid Glass slider ———————————————————— */
 .glass-slider > span:first-child {
   height: 0.375rem;
   background: hsl(var(--foreground) / 0.09);
@@ -219,7 +271,6 @@ div:has(> .live-slider:active) > div > .live-value {
     box-shadow var(--dur-base) var(--ease-out-soft);
 }
 .glass-slider span[role="slider"]::after {
-  /* The specular rim: a light that sits on the top edge of the glass. */
   content: "";
   position: absolute;
   inset: 0;
@@ -272,15 +323,17 @@ div:has(> .live-slider:active) > div > .live-value {
 }
 [data-live-ui] .glass-slider { --glass-fill: var(--live); }
 
-/* ———————————————————— Intelligent views (2026-10) ———————————————————— */
+/* ———————————————————— Intelligent views ———————————————————— */
 
 .live-kicker {
-  font-size: 0.8125rem;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.6875rem;
   font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: hsl(var(--muted-foreground));
 }
 
-/* A checkable row (an ingredient you have, a choice) and its tick. */
 .live-row {
   display: flex;
   width: 100%;
@@ -292,7 +345,7 @@ div:has(> .live-slider:active) > div > .live-value {
   text-align: left;
   transition: background-color var(--dur-fast) var(--ease-out-soft);
 }
-.live-row:hover { background: hsl(var(--accent)); }
+.live-row:hover { background: hsl(var(--surface-3)); }
 .live-check {
   display: inline-flex;
   flex: none;
@@ -302,10 +355,7 @@ div:has(> .live-slider:active) > div > .live-value {
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  border: 2px solid hsl(var(--foreground) / 0.28);
-  /* Ink on the --live fill is the page ground, not white: dark mode's
-     presence is a light ultramarine that white reaches only 2.35:1 on.
-     --background clears it in both themes. */
+  border: 1.5px solid hsl(var(--foreground) / 0.3);
   color: hsl(var(--background));
   transition: background-color var(--dur-base) var(--ease-out-soft), border-color var(--dur-base) var(--ease-out-soft), scale var(--dur-base) var(--ease-out-back);
 }
@@ -320,7 +370,6 @@ div:has(> .live-slider:active) > div > .live-value {
   .live-qty { display: inline-block; animation: live-roll var(--dur-base) var(--ease-spring); }
 }
 
-/* Method steps with their own timers. */
 .live-step {
   display: flex;
   align-items: flex-start;
@@ -329,7 +378,7 @@ div:has(> .live-slider:active) > div > .live-value {
   border-radius: 10px;
   transition: background-color var(--dur-base) var(--ease-out-soft), opacity var(--dur-base);
 }
-.live-step:hover { background: hsl(var(--foreground) / 0.025); }
+.live-step:hover { background: hsl(var(--surface-3) / 0.65); }
 .live-step-num {
   display: inline-flex;
   flex: none;
@@ -338,15 +387,17 @@ div:has(> .live-slider:active) > div > .live-value {
   align-items: center;
   justify-content: center;
   border-radius: 999px;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.06);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   transition: background-color var(--dur-base) var(--ease-out-soft), color var(--dur-base), scale var(--dur-press) var(--ease-out-soft);
 }
 .live-step-num:active { scale: 0.92; }
-.live-step-done .live-step-num { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.live-step-done .live-step-num { background: hsl(var(--foreground)); color: hsl(var(--background)); box-shadow: none; }
 .live-timer {
   display: inline-flex;
   flex: none;
@@ -355,16 +406,18 @@ div:has(> .live-slider:active) > div > .live-value {
   height: 2rem;
   padding: 0 0.625rem 0 0.375rem;
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
   font-weight: 600;
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.05);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   transition: background-color var(--dur-fast) var(--ease-out-soft), color var(--dur-fast), scale var(--dur-press) var(--ease-out-soft);
 }
-.live-timer:hover { background: hsl(var(--foreground) / 0.09); }
+.live-timer:hover { background: hsl(var(--accent)); }
 .live-timer:active { scale: 0.96; }
 .live-timer svg { color: hsl(var(--muted-foreground)); }
-.live-timer[data-running] { color: hsl(var(--foreground)); background: hsl(var(--foreground) / 0.08); }
+.live-timer[data-running] { color: hsl(var(--foreground)); background: hsl(var(--accent)); }
 .live-timer[data-running] svg { color: hsl(var(--foreground)); }
 .live-timer[data-finished] { color: hsl(var(--success-ink)); background: hsl(var(--success) / 0.1); }
 .live-timer[data-finished] svg { color: hsl(var(--success)); }
@@ -378,8 +431,6 @@ div:has(> .live-slider:active) > div > .live-value {
   75% { rotate: 4deg; }
 }
 
-/* A tappable answer: a hairline row that darkens its edge under the pointer.
-   No lift, no glow. */
 .live-option {
   display: flex;
   min-width: 0;
@@ -387,20 +438,19 @@ div:has(> .live-slider:active) > div > .live-value {
   gap: 0.75rem;
   padding: 0.6875rem 0.875rem;
   border-radius: 10px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px hsl(var(--border));
+  background: hsl(var(--surface-2));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle));
   transition: box-shadow var(--dur-fast) var(--ease-out-soft), background-color var(--dur-fast), scale var(--dur-press) var(--ease-out-soft), opacity var(--dur-base);
 }
 @media (hover: hover) and (pointer: fine) {
-  .live-option:hover:not(:disabled) { background: hsl(var(--foreground) / 0.025); box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.22); }
+  .live-option:hover:not(:disabled) { background: hsl(var(--surface-3)); box-shadow: inset 0 0 0 1px hsl(var(--border-strong)); }
   .live-option:hover:not(:disabled) .live-chip-arrow { color: hsl(var(--foreground)); translate: 1.5px -1.5px; }
 }
 .live-option:active:not(:disabled) { scale: 0.985; }
-.live-option[data-on] { background: hsl(var(--foreground) / 0.04); box-shadow: inset 0 0 0 1.5px hsl(var(--foreground)); }
+.live-option[data-on] { background: hsl(var(--surface-3)); box-shadow: inset 0 0 0 1.5px hsl(var(--foreground)); }
 .live-option:disabled:not([data-on]) { opacity: 0.45; }
 .live-option:disabled { cursor: default; }
 
-/* The one strong action in a view. */
 .live-primary {
   display: inline-flex;
   align-items: center;
@@ -417,11 +467,9 @@ div:has(> .live-slider:active) > div > .live-value {
 .live-primary:hover:not(:disabled) { background: hsl(var(--foreground) / 0.86); }
 .live-primary:active:not(:disabled) { scale: 0.97; }
 .live-primary:disabled { opacity: 0.4; }
-.live-option-card:not([data-best]) .live-primary { color: hsl(var(--foreground)); background: transparent; box-shadow: inset 0 0 0 1px hsl(var(--border)); }
-.live-option-card:not([data-best]) .live-primary:hover:not(:disabled) { background: hsl(var(--foreground) / 0.04); }
+.live-option-card:not([data-best]) .live-primary { color: hsl(var(--foreground)); background: hsl(var(--surface-2)); box-shadow: inset 0 0 0 1px hsl(var(--border-subtle)); }
+.live-option-card:not([data-best]) .live-primary:hover:not(:disabled) { background: hsl(var(--surface-3)); }
 
-/* Compare: one card per option; the recommended one has an ink edge and a
-   small ink tag. Flat: no lift, no tinted glow. */
 .live-option-card {
   position: relative;
   display: flex;
@@ -429,9 +477,9 @@ div:has(> .live-slider:active) > div > .live-value {
   flex-direction: column;
   gap: 0.875rem;
   padding: 1rem;
-  border-radius: 12px;
-  background: hsl(var(--card));
-  box-shadow: inset 0 0 0 1px hsl(var(--border));
+  border-radius: 10px;
+  background: hsl(var(--surface-2));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle)), inset 0 1px 0 hsl(var(--border-sheen));
   transition: box-shadow var(--dur-base) var(--ease-out-soft);
 }
 .live-option-card[data-best] { box-shadow: inset 0 0 0 1.5px hsl(var(--foreground)); }
@@ -442,16 +490,15 @@ div:has(> .live-slider:active) > div > .live-value {
   left: 0.875rem;
   padding: 0 0.4375rem;
   border-radius: 6px;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1.125rem;
   color: hsl(var(--background));
   background: hsl(var(--foreground));
 }
-.live-option-card:not([data-best]) .live-badge { color: hsl(var(--foreground)); background: hsl(var(--card)); box-shadow: inset 0 0 0 1px hsl(var(--border)); }
+.live-option-card:not([data-best]) .live-badge { color: hsl(var(--foreground)); background: hsl(var(--surface-2)); box-shadow: inset 0 0 0 1px hsl(var(--border-subtle)); }
 
-/* Cards: places, products, people. Hairline tiles; the mark is a quiet
-   monogram, not a gradient. */
 .live-tile {
   display: flex;
   width: 100%;
@@ -460,13 +507,13 @@ div:has(> .live-slider:active) > div > .live-value {
   gap: 0.75rem;
   padding: 0.75rem;
   border-radius: 10px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px hsl(var(--border));
+  background: hsl(var(--surface-2));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   text-align: left;
   transition: box-shadow var(--dur-fast) var(--ease-out-soft), background-color var(--dur-fast), scale var(--dur-press) var(--ease-out-soft);
 }
 @media (hover: hover) and (pointer: fine) {
-  .live-tile-action:hover { background: hsl(var(--foreground) / 0.025); box-shadow: inset 0 0 0 1px hsl(var(--foreground) / 0.22); }
+  .live-tile-action:hover { background: hsl(var(--surface-3)); box-shadow: inset 0 0 0 1px hsl(var(--border-subtle)); }
   .live-tile-action:hover .live-chip-arrow { color: hsl(var(--foreground)); translate: 1.5px -1.5px; }
 }
 .live-tile-action:active { scale: 0.99; }
@@ -478,22 +525,24 @@ div:has(> .live-slider:active) > div > .live-value {
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-family: var(--font-serif), Newsreader, Georgia, serif;
+  font-size: 1rem;
+  font-weight: 500;
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.06);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
 }
 .live-tag {
   padding: 0.0625rem 0.4375rem;
   border-radius: 999px;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
   font-size: 0.6875rem;
   font-weight: 500;
-  /* Quiet text on a fill: plain muted ink is 4.45:1 on this wash in dark. */
   color: hsl(var(--muted-foreground-on-fill));
-  background: hsl(var(--foreground) / 0.05);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
 }
 
-/* Tabs: a segmented track with a pill that slides to the current tab. */
 .live-tabs {
   position: relative;
   display: inline-flex;
@@ -503,7 +552,8 @@ div:has(> .live-slider:active) > div > .live-value {
   gap: 0.125rem;
   padding: 3px;
   border-radius: 10px;
-  background: hsl(var(--foreground) / 0.05);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   scrollbar-width: none;
 }
 .live-tabs-pill {
@@ -512,8 +562,8 @@ div:has(> .live-slider:active) > div > .live-value {
   bottom: 3px;
   left: 0;
   border-radius: 7px;
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 0.5px hsl(var(--foreground) / 0.08), 0 1px 3px hsl(var(--shadow-ink) / 0.14);
+  background: hsl(var(--surface-2));
+  box-shadow: var(--elev-1);
   transition: transform var(--dur-slow) var(--ease-spring), width var(--dur-slow) var(--ease-spring);
 }
 .live-tab {
@@ -529,13 +579,7 @@ div:has(> .live-slider:active) > div > .live-value {
   transition: color var(--dur-fast) var(--ease-out-soft);
 }
 .live-tab:hover, .live-tab[aria-selected="true"] { color: hsl(var(--foreground)); }
-.live-tab[aria-selected="true"] { font-weight: 500; }
 
-/* Touch: every control in a view reaches 44px under a finger (G54). The
-   checkable rows, the primary action and the tab track grow; the pills and
-   the step numbers keep their drawn size and take an invisible pad centred
-   on them, so a recipe's rhythm holds on a phone. A tab's pad stops at the
-   track's padding box, which is exactly 44 once the tab is 36. */
 @media (pointer: coarse) {
   .live-row { padding-top: 0.75rem; padding-bottom: 0.75rem; }
   .live-primary { height: 2.75rem; }
@@ -557,7 +601,7 @@ div:has(> .live-slider:active) > div > .live-value {
   }
 }
 
-/* Flashcards: a card that turns over. */
+/* Flashcards: concentric Phase 1 surface-2 card without gradient slop. */
 .live-flash {
   display: block;
   width: 100%;
@@ -579,31 +623,46 @@ div:has(> .live-slider:active) > div > .live-value {
   justify-content: center;
   gap: 0.5rem;
   padding: 1.25rem 1.375rem;
-  border-radius: 16px;
-  background:
-    radial-gradient(120% 120% at 0% 0%, hsl(var(--live) / 0.07), transparent 55%),
-    hsl(var(--card));
-  box-shadow: 0 0 0 1px hsl(var(--border) / 0.9), 0 10px 26px -18px hsl(var(--shadow-ink) / 0.4);
+  border-radius: 10px;
+  background: hsl(var(--surface-2));
+  border: 1px solid hsl(var(--border-subtle));
+  box-shadow: var(--elev-1);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
-.live-flash-back { transform: rotateY(180deg); }
-.live-flash:hover .live-flash-face { box-shadow: 0 0 0 1px hsl(var(--live) / 0.35), 0 12px 28px -18px hsl(var(--shadow-ink) / 0.45); }
+.live-flash-back { transform: rotateY(180deg); background: hsl(var(--surface-3)); }
+.live-flash:hover .live-flash-face { border-color: hsl(var(--border-strong)); }
 @media (prefers-reduced-motion: reduce) {
   .live-flash-inner { transition: none; }
 }
 
-/* Inline citation pill: ink flips to the reader's ink on hover so the target
-   is obvious without growing (source-chip.tsx). */
+/* Inline citation pill. */
 .prose-juno a.cite-pill { color: hsl(var(--muted-foreground)); }
 .prose-juno a.cite-pill:hover { color: hsl(var(--background)); }
 
-/* ————————————————————————— 2026-11: beyond ChatGPT ————————————————————————— */
+/* Async resolved image plate & sandboxed HTML viewport. */
+.live-img-plate {
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border-hairline));
+  background: hsl(var(--surface-3));
+}
+.live-html-frame {
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border-hairline));
+  background: hsl(var(--surface-2));
+}
 
-/* Arrival. While a view streams, each part rises into place the moment it
-   closes (an 8 px lift and fade), staggered by the order the
-   parts arrive, so the view assembles instead of popping in whole. Only
-   while building: a reload or a scroll back never replays it. */
+/* Editorial callout typography. */
+.live-callout-body {
+  font-family: var(--font-serif), Newsreader, Georgia, serif;
+  font-size: 0.96875rem;
+  line-height: 1.6;
+  color: hsl(var(--foreground));
+}
+
+/* ————————————————————————— Streaming arrival & sheen ————————————————————————— */
+
 @media (prefers-reduced-motion: no-preference) {
   [data-live-building] .live-node {
     animation: live-arrive var(--dur-slow) var(--ease-out-soft) both;
@@ -615,8 +674,6 @@ div:has(> .live-slider:active) > div > .live-value {
 }
 .live-node { min-width: 0; }
 
-/* While building, the card's hairline carries a slow sheen of the accent
-   round its edge: the view is being made, not loading. */
 @property --live-sweep {
   syntax: "<angle>";
   inherits: false;
@@ -628,7 +685,7 @@ div:has(> .live-slider:active) > div > .live-value {
   inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: conic-gradient(from var(--live-sweep), transparent 0deg, hsl(var(--foreground) / 0.28) 40deg, transparent 110deg, transparent 360deg);
+  background: conic-gradient(from var(--live-sweep), transparent 0deg, hsl(var(--presence) / 0.36) 40deg, transparent 110deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -640,7 +697,6 @@ div:has(> .live-slider:active) > div > .live-value {
   .live-card[data-live-building]::before { animation: none; background: none; }
 }
 
-/* Header actions: quiet icon buttons that appear at full strength on hover. */
 .live-icon-btn {
   display: inline-flex;
   width: 1.75rem;
@@ -651,14 +707,12 @@ div:has(> .live-slider:active) > div > .live-value {
   color: hsl(var(--muted-foreground));
   transition: background-color var(--dur-fast) var(--ease-out-soft), color var(--dur-fast) var(--ease-out-soft), scale var(--dur-press, 70ms) var(--ease-out-soft);
 }
-.live-icon-btn:hover { color: hsl(var(--foreground)); background: hsl(var(--foreground) / 0.06); }
+.live-icon-btn:hover { color: hsl(var(--foreground)); background: hsl(var(--surface-3)); }
 .live-icon-btn:active { scale: 0.92; }
 @media (pointer: coarse) {
   .live-icon-btn { width: 2.75rem; height: 2.75rem; }
 }
 
-/* Undo, in Reset's place for a few seconds after it. Same height as the
-   icon buttons so the title line does not move. */
 .live-undo {
   display: inline-flex;
   height: 1.75rem;
@@ -669,18 +723,16 @@ div:has(> .live-slider:active) > div > .live-value {
   font-size: 0.8125rem;
   font-weight: 500;
   color: hsl(var(--foreground));
-  background: hsl(var(--foreground) / 0.06);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   transition: background-color var(--dur-fast) var(--ease-out-soft), scale var(--dur-press, 70ms) var(--ease-out-soft);
 }
-.live-undo:hover { background: hsl(var(--foreground) / 0.1); }
+.live-undo:hover { background: hsl(var(--accent)); }
 .live-undo:active { scale: 0.96; }
 @media (pointer: coarse) {
   .live-undo { height: 2.75rem; padding: 0 0.875rem; }
 }
 
-/* "Shared with your next message": a footer that slides in under the view
-   once the reader has changed something, so it is never a surprise that the
-   model knows. */
 .live-shared {
   display: flex;
   flex-wrap: wrap;
@@ -688,9 +740,9 @@ div:has(> .live-slider:active) > div > .live-value {
   gap: 0.25rem 0.75rem;
   margin: 1.25rem -1.25rem -1.25rem;
   padding: 0.6875rem 1.25rem;
-  border-top: 1px solid hsl(var(--border));
+  border-top: 1px solid hsl(var(--border-hairline));
   border-radius: 0 0 15px 15px;
-  background: hsl(var(--foreground) / 0.02);
+  background: hsl(var(--surface-3) / 0.55);
   font-size: 0.8125rem;
   color: hsl(var(--muted-foreground));
 }
@@ -699,7 +751,7 @@ div:has(> .live-slider:active) > div > .live-value {
   .live-shared { animation: live-arrive var(--dur-base) var(--ease-out-soft) both; }
 }
 
-/* Donut slices glide to their new share when an input moves them. */
+/* Donut slices. */
 .live-donut-slice {
   transition:
     stroke-dasharray var(--dur-emphasis) var(--ease-out-soft),
@@ -714,8 +766,7 @@ div:has(> .live-slider:active) > div > .live-value {
   .live-donut-slice { transition: opacity var(--dur-fast); }
 }
 
-/* Interval timer: the ring empties smoothly between 100 ms ticks; each
-   interval change sends one soft ring outward from the dial. */
+/* Interval timer. */
 .live-timer-ring { transition: stroke-dashoffset var(--dur-slow) var(--ease-out-soft); }
 .live-timer-ring-running { transition: stroke-dashoffset var(--dur-fast) linear; }
 .live-timer-main {
@@ -744,13 +795,13 @@ div:has(> .live-slider:active) > div > .live-value {
   to { box-shadow: 0 0 0 16px hsl(var(--foreground) / 0); }
 }
 
-/* Schedule: the days as one segmented track (radius 10, 3 px inset, so each
-   day is 7: concentric), the chosen day lifted onto the card colour. */
+/* Schedule days track. */
 .live-days {
   gap: 2px;
   padding: 3px;
   border-radius: 10px;
-  background: hsl(var(--foreground) / 0.045);
+  background: hsl(var(--surface-3));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   scrollbar-width: none;
 }
 .live-days::-webkit-scrollbar { display: none; }
@@ -772,11 +823,9 @@ div:has(> .live-slider:active) > div > .live-value {
 .live-day:active { scale: 0.96; }
 .live-day[data-active] {
   color: hsl(var(--foreground));
-  background: hsl(var(--card));
-  box-shadow: 0 0 0 0.5px hsl(var(--foreground) / 0.08), 0 1px 2px hsl(var(--shadow-ink, 220 10% 10%) / 0.1);
+  background: hsl(var(--surface-2));
+  box-shadow: var(--elev-1);
 }
-.dark .live-day[data-active] { background: hsl(0 0% 100% / 0.1); box-shadow: none; }
 
-/* Links inside a view (Open in Maps) keep the view's ink, not the prose blue. */
 .prose-juno [data-live-ui] a:not(.cite-pill) { color: hsl(var(--muted-foreground)); text-decoration-color: hsl(var(--foreground) / 0.25); }
 .prose-juno [data-live-ui] a:not(.cite-pill):hover { color: hsl(var(--foreground)); }

@@ -706,7 +706,7 @@ function listFiles(dir, base = dir, out = new Map()) {
     if (entry === ".DS_Store") continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) listFiles(full, base, out);
-    else out.set(relative(base, full), full);
+    else out.set(relative(base, full).replace(/\\/g, "/"), full);
   }
   return out;
 }
@@ -726,7 +726,7 @@ function main() {
       const actual = listFiles(dir);
       for (const [file, contents] of expected) {
         if (!actual.has(file)) problems.push(`${where}: missing ${file}`);
-        else if (readFileSync(actual.get(file), "utf8") !== contents) problems.push(`${where}: stale ${file}`);
+        else if (readFileSync(actual.get(file), "utf8").replace(/\r\n/g, "\n") !== contents) problems.push(`${where}: stale ${file}`);
       }
       for (const file of actual.keys()) if (!expected.has(file)) problems.push(`${where}: unexpected ${file}`);
       if (existsSync(legacy)) problems.push(`${relative(root, legacy)}: the retired Lucide set is back — delete it`);

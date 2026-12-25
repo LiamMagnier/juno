@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Table2 } from "@/components/ui/icons";
 import type { LiveFormatter, LiveFormat } from "@/lib/live-ui/format";
 import { liveRange, type LiveScope, type LiveValue } from "@/lib/live-ui/expr";
 import type { LiveComponent } from "@/lib/live-ui/spec";
@@ -18,6 +19,30 @@ export interface ChartData {
   /** The marked x, when the chart has one and it evaluates. */
   mark?: number | null;
   error?: string;
+}
+
+/**
+ * Compute tight Y domain bounds: bars and areas always anchor at 0 so lengths
+ * remain honest; line charts zoom tightly onto `[min, max]` with ~6% breathing
+ * room when the data sits well above (or below) zero (e.g. 180–190).
+ */
+export function computeYDomain(all: readonly number[], kind: "line" | "area" | "bar" | "donut"): [number, number] {
+  if (all.length === 0) return [0, 1];
+  const minVal = Math.min(...all);
+  const maxVal = Math.max(...all);
+  if (kind === "bar" || kind === "area") {
+    return [Math.min(0, minVal), Math.max(0, maxVal)];
+  }
+  const span = maxVal - minVal;
+  if (span === 0) {
+    const pad = Math.abs(minVal) * 0.1 || 1;
+    return [minVal - pad, maxVal + pad];
+  }
+  // If data is within 15% of zero, anchor at 0 for clean baseline; otherwise zoom tightly.
+  const pad = span * 0.08;
+  const lo = minVal > 0 && minVal - pad <= span * 0.15 ? 0 : minVal - pad;
+  const hi = maxVal < 0 && maxVal + pad >= -span * 0.15 ? 0 : maxVal + pad;
+  return [lo, hi];
 }
 
 /** Evaluate a chart against the scope: x range or rows, then each series. */
@@ -87,19 +112,14 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   return ticks;
 }
 
-const SERIES_STROKE = ["hsl(var(--live, var(--primary)))", "hsl(var(--foreground) / 0.62)", "hsl(var(--foreground) / 0.42)", "hsl(var(--foreground) / 0.3)"];
+const SERIES_STROKE = [
+  "hsl(var(--live, var(--primary)))",
+  "hsl(var(--foreground) / 0.62)",
+  "hsl(var(--foreground) / 0.42)",
+  "hsl(var(--foreground) / 0.3)",
+];
 const SERIES_DASH = [undefined, undefined, "4 3", "1.5 3"];
 
-/**
- * A chart bound to formulas, drawn in SVG (the web has no chart library and a
- * 400-point line does not need one).
- *
- * One accent: the first series is the product's primary; the rest are the
- * ink at falling strengths, told apart by dash rather than by hue, so a chart
- * never brings a palette into a calm transcript. The readout above the plot is
- * the chart's voice: at rest it states the last point (where the plan ends),
- * under the pointer or the arrow keys it states the point under the rule.
- */
 interface ChartProps {
   chart: ChartSpec;
   scope: LiveScope;
@@ -111,11 +131,96 @@ export function LiveChart(props: ChartProps) {
   return props.chart.kind === "donut" ? <LiveDonut {...props} /> : <LiveCartesianChart {...props} />;
 }
 
+/**
+ * Direct-data chart surface shared by MDX `<Chart>` and classic JSON `LiveChart`:
+ * tight non-zero Y-axis on lines, interactive legend toggle, keyboard/hover
+ * crosshair readout, and a "View as table" accessibility toggle.
+ */
+export function LiveDirectChart({
+  kind,
+  title,
+  data,
+  format,
+  xFormat,
+  xLabel,
+  formatter,
+  currency,
+}: {
+  kind: "line" | "area" | "bar" | "donut";
+  title?: string;
+  data: ChartData;
+  format?: LiveFormat;
+  xFormat?: LiveFormat;
+  xLabel?: string;
+  formatter: LiveFormatter;
+  currency: string;
+}) {
+  if (kind === "donut") {
+    return (
+      <LiveDirectDonut
+        title={title}
+        data={data}
+        format={format}
+        xFormat={xFormat}
+        formatter={formatter}
+        currency={currency}
+      />
+    );
+  }
+  return (
+    <LiveDirectCartesian
+      kind={kind}
+      title={title}
+      data={data}
+      format={format}
+      xFormat={xFormat}
+      xLabel={xLabel}
+      formatter={formatter}
+      currency={currency}
+    />
+  );
+}
+
 function LiveCartesianChart({ chart, scope, formatter, currency }: ChartProps) {
   const data = React.useMemo(() => chartData(chart, scope), [chart, scope]);
+  return (
+    <LiveDirectCartesian
+      kind={chart.kind}
+      title={chart.title}
+      data={data}
+      format={chart.format}
+      xFormat={chart.xFormat}
+      xLabel={chart.x?.label}
+      formatter={formatter}
+      currency={currency}
+    />
+  );
+}
+
+function LiveDirectCartesian({
+  kind,
+  title,
+  data,
+  format,
+  xFormat,
+  xLabel,
+  formatter,
+  currency,
+}: {
+  kind: "line" | "area" | "bar" | "donut";
+  title?: string;
+  data: ChartData;
+  format?: LiveFormat;
+  xFormat?: LiveFormat;
+  xLabel?: string;
+  formatter: LiveFormatter;
+  currency: string;
+}) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(560);
   const [active, setActive] = React.useState<number | null>(null);
+  const [hiddenSeries, setHiddenSeries] = React.useState<ReadonlySet<number>>(() => new Set());
+  const [asTable, setAsTable] = React.useState(false);
   const clipId = `live-clip-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   React.useEffect(() => {
@@ -126,62 +231,80 @@ function LiveCartesianChart({ chart, scope, formatter, currency }: ChartProps) {
     return () => ro.disconnect();
   }, []);
 
-  /** The readout says the exact value; the axis says a short one. */
   const fmtY = (v: number, axis = false) => {
-    const format = chart.format ?? "number";
+    const fmtKind = format ?? "number";
     if (!axis) {
-      // Small plain numbers (densities, rates) need significant digits, not two decimals.
-      const small = format === "number" && v !== 0 && Math.abs(v) < 1;
-      // Cents on a four-figure sum are noise, and the metric above already drops them.
-      const whole = format === "currency" && Math.abs(v) >= 1000;
-      return formatter.number(v, format, { currency, digits: small ? Math.min(6, 2 - Math.floor(Math.log10(Math.abs(v)))) : whole ? 0 : undefined });
+      const small = fmtKind === "number" && v !== 0 && Math.abs(v) < 1;
+      const whole = fmtKind === "currency" && Math.abs(v) >= 1000;
+      return formatter.number(v, fmtKind, {
+        currency,
+        digits: small ? Math.min(6, 2 - Math.floor(Math.log10(Math.abs(v)))) : whole ? 0 : undefined,
+      });
     }
-    if (format === "percent") return formatter.number(v, "percent", { digits: 0 });
-    if (format === "currency" && Math.abs(v) < 10_000) return formatter.number(v, "currency", { currency, digits: 0 });
+    if (fmtKind === "percent") return formatter.number(v, "percent", { digits: 0 });
+    if (fmtKind === "currency" && Math.abs(v) < 10_000) return formatter.number(v, "currency", { currency, digits: 0 });
     return formatter.number(v, Math.abs(v) >= 10_000 ? "compact" : "number", { currency });
   };
-  const fmtX = (x: number | string) => (typeof x === "number" ? formatter.number(x, chart.xFormat ?? "number", { currency }) : x);
+  const fmtX = (x: number | string) => (typeof x === "number" ? formatter.number(x, xFormat ?? "number", { currency }) : x);
 
   if (data.error || data.xs.length === 0) {
     return (
       <figure className="flex flex-col gap-2">
-        {chart.title ? <figcaption className="text-ui font-medium">{chart.title}</figcaption> : null}
+        {title ? <figcaption className="text-ui font-medium">{title}</figcaption> : null}
         <p className="text-ui text-muted-foreground">{data.error ?? "Nothing to draw yet."}</p>
       </figure>
     );
   }
 
-  const all = data.series.flatMap((s) => s.ys.filter((v): v is number => v !== null));
-  const yMin = Math.min(0, ...all);
-  const yMax = Math.max(0, ...all);
+  const toggleSeries = (idx: number) => {
+    setHiddenSeries((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else if (next.size < data.series.length - 1) next.add(idx);
+      return next;
+    });
+  };
+
+  const visibleSeries = data.series.map((s, i) => ({ s, i })).filter(({ i }) => !hiddenSeries.has(i));
+  const all = visibleSeries.flatMap(({ s }) => s.ys.filter((v): v is number => v !== null));
+  const [yMin, yMax] = computeYDomain(all, kind);
   const ticks = niceTicks(yMin, yMax);
   const lo = ticks[0];
   const hi = ticks[ticks.length - 1];
-  const labelW = Math.max(28, Math.max(...ticks.map((t) => fmtY(t, true).length)) * 7.6 + 12); // caption digits are ~7.3px; the old 6.6 clipped "100%" at phone width
+  const labelW = Math.max(28, Math.max(...ticks.map((t) => fmtY(t, true).length)) * 7.6 + 12);
   const padL = labelW;
   const padR = 8;
   const padT = 8;
   const padB = 22;
   const plotW = width - padL - padR;
   const n = data.xs.length;
-  const band = chart.kind === "bar" || !data.numericX;
+  const band = kind === "bar" || !data.numericX;
   const x0 = data.numericX ? (data.xs[0] as number) : 0;
   const x1 = data.numericX ? (data.xs[n - 1] as number) : 0;
   const xPos = (x: number) => padL + (x1 === x0 ? plotW / 2 : (plotW * (x - x0)) / (x1 - x0));
   const xAt = (i: number) =>
     band ? padL + (plotW * (i + 0.5)) / n : data.numericX ? xPos(data.xs[i] as number) : padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1));
-  const markX = !band && data.numericX && typeof data.mark === "number" && data.mark >= Math.min(x0, x1) && data.mark <= Math.max(x0, x1) ? data.mark : null;
+  const markX =
+    !band && data.numericX && typeof data.mark === "number" && data.mark >= Math.min(x0, x1) && data.mark <= Math.max(x0, x1)
+      ? data.mark
+      : null;
   const yAt = (v: number) => padT + PLOT_HEIGHT * (1 - (v - lo) / (hi - lo || 1));
+  const baselineY = yAt(Math.max(lo, Math.min(hi, 0)));
   const restIndex =
     markX !== null
-      ? data.xs.reduce<number>((best, x, i) => (Math.abs((x as number) - markX) < Math.abs((data.xs[best] as number) - markX) ? i : best), 0)
+      ? data.xs.reduce<number>(
+          (best, x, i) => (Math.abs((x as number) - markX) < Math.abs((data.xs[best] as number) - markX) ? i : best),
+          0,
+        )
       : n - 1;
   const shown = active ?? restIndex;
-  // Numeric axes get round ticks (-4, -2, 0, 2, 4), not every k-th sample.
-  const xTicks = !band && data.numericX ? niceTicks(Math.min(x0, x1), Math.max(x0, x1), Math.max(3, Math.floor(plotW / 70))).filter((t) => t >= Math.min(x0, x1) - 1e-9 && t <= Math.max(x0, x1) + 1e-9) : null;
+  const xTicks =
+    !band && data.numericX
+      ? niceTicks(Math.min(x0, x1), Math.max(x0, x1), Math.max(3, Math.floor(plotW / 70))).filter(
+          (t) => t >= Math.min(x0, x1) - 1e-9 && t <= Math.max(x0, x1) + 1e-9,
+        )
+      : null;
 
-  const areaFor = (ys: (number | null)[]) =>
-    `${pathFor(ys)}L${xAt(lastIndex(ys)).toFixed(1)},${yAt(Math.max(lo, 0)).toFixed(1)}L${xAt(firstIndex(ys)).toFixed(1)},${yAt(Math.max(lo, 0)).toFixed(1)}Z`;
   const pathFor = (ys: (number | null)[]) => {
     let d = "";
     let pen = false;
@@ -195,8 +318,11 @@ function LiveCartesianChart({ chart, scope, formatter, currency }: ChartProps) {
     });
     return d;
   };
+  const areaFor = (ys: (number | null)[]) =>
+    `${pathFor(ys)}L${xAt(lastIndex(ys)).toFixed(1)},${baselineY.toFixed(1)}L${xAt(firstIndex(ys)).toFixed(1)},${baselineY.toFixed(1)}Z`;
 
   const xTickEvery = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 72))));
+  const maxLabelChars = Math.max(14, Math.min(24, Math.floor((plotW / Math.max(1, Math.ceil(n / xTickEvery))) / 6.5)));
   const onPointer = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left - padL;
@@ -204,169 +330,296 @@ function LiveCartesianChart({ chart, scope, formatter, currency }: ChartProps) {
     setActive(Math.max(0, Math.min(n - 1, i)));
   };
 
-  const barW = Math.max(2, Math.min(36, (plotW / n) * 0.62 / data.series.length));
+  const activeCount = Math.max(1, visibleSeries.length);
+  const barW = Math.max(2, Math.min(36, ((plotW / n) * 0.62) / activeCount));
 
   return (
     <figure className="flex min-w-0 flex-col gap-2.5" ref={ref}>
-      <figcaption className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        {chart.title ? <span className="text-ui font-medium text-foreground">{chart.title}</span> : <span />}
+      <figcaption className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          {title ? <span className="text-ui font-medium text-foreground">{title}</span> : null}
+          <button
+            type="button"
+            onClick={() => setAsTable((v) => !v)}
+            aria-pressed={asTable}
+            className="live-icon-btn"
+            aria-label={asTable ? "View as chart" : "View as table"}
+            title={asTable ? "View as chart" : "View as table"}
+          >
+            <Table2 className="size-3.5" aria-hidden />
+          </button>
+        </div>
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-ui tabular-nums" aria-live="polite">
-          <span className="text-muted-foreground">
-            {chart.x?.label ? `${chart.x.label} ` : ""}
+          <span className="font-mono text-caption text-muted-foreground">
+            {xLabel ? `${xLabel} ` : ""}
             {fmtX(data.xs[shown])}
           </span>
-          {data.series.map((s, i) => (
-            <span key={i} className="inline-flex items-baseline gap-1.5">
-              {data.series.length > 1 ? (
-                <svg width="14" height="6" aria-hidden className="self-center">
-                  <line x1="0" y1="3" x2="14" y2="3" stroke={SERIES_STROKE[i]} strokeWidth="2" strokeDasharray={SERIES_DASH[i]} />
-                </svg>
-              ) : null}
-              {s.label ? <span className="text-muted-foreground">{s.label}</span> : null}
-              <span className="font-medium text-foreground">{s.ys[shown] === null ? "–" : fmtY(s.ys[shown]!)}</span>
-            </span>
-          ))}
+          {data.series.map((s, i) => {
+            const hidden = hiddenSeries.has(i);
+            const interactive = data.series.length > 1;
+            const inner = (
+              <>
+                {interactive ? (
+                  <svg width="14" height="6" aria-hidden className="self-center">
+                    <line
+                      x1="0"
+                      y1="3"
+                      x2="14"
+                      y2="3"
+                      stroke={SERIES_STROKE[i % SERIES_STROKE.length]}
+                      strokeWidth="2"
+                      strokeDasharray={SERIES_DASH[i % SERIES_DASH.length]}
+                    />
+                  </svg>
+                ) : null}
+                {s.label ? <span className="text-muted-foreground">{s.label}</span> : null}
+                <span className="font-mono text-caption font-semibold text-foreground">
+                  {s.ys[shown] === null ? "–" : fmtY(s.ys[shown]!)}
+                </span>
+              </>
+            );
+            return interactive ? (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={!hidden}
+                onClick={() => toggleSeries(i)}
+                className={cn("inline-flex items-baseline gap-1.5 rounded-control px-1 transition-opacity hover:bg-surface-3", hidden && "opacity-35 line-through")}
+              >
+                {inner}
+              </button>
+            ) : (
+              <span key={i} className="inline-flex items-baseline gap-1.5">
+                {inner}
+              </span>
+            );
+          })}
         </span>
       </figcaption>
-      <svg
-        width={width}
-        height={PLOT_HEIGHT + padT + padB}
-        className="max-w-full touch-pan-y select-none overflow-visible outline-none"
-        role="img"
-        tabIndex={0}
-        aria-label={`${chart.title ?? "Chart"}: ${data.series.map((s) => s.label || "value").join(", ")} across ${n} points. Use the arrow keys to read values.`}
-        onPointerMove={onPointer}
-        onPointerDown={onPointer}
-        onPointerLeave={() => setActive(null)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault();
-            setActive((a) => Math.max(0, Math.min(n - 1, (a ?? n - 1) + (e.key === "ArrowRight" ? 1 : -1))));
-          } else if (e.key === "Home") setActive(0);
-          else if (e.key === "End") setActive(n - 1);
-        }}
-        onBlur={() => setActive(null)}
-      >
-        <defs>
-          <linearGradient id={`${clipId}-bar`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={1} />
-            <stop offset="100%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={0.62} />
-          </linearGradient>
-        </defs>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={padL} x2={width - padR} y1={yAt(t)} y2={yAt(t)} stroke="hsl(var(--border))" strokeOpacity={t === 0 ? 1 : 0.55} strokeWidth={1} strokeDasharray={t === 0 ? undefined : "2 4"} />
-            <text x={padL - 8} y={yAt(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-caption tabular-nums">
-              {fmtY(t, true)}
-            </text>
-          </g>
-        ))}
-        {xTicks
-          ? xTicks.map((t) => (
-              <text key={`t${t}`} x={xPos(t)} y={PLOT_HEIGHT + padT + 16} textAnchor="middle" className="fill-muted-foreground text-caption tabular-nums">
-                {fmtX(t)}
+
+      {asTable ? (
+        <div className="live-table overflow-x-auto" tabIndex={0} role="region" aria-label={`${title ?? "Chart"} data table`}>
+          <table className="w-full min-w-0 border-collapse text-ui">
+            <thead>
+              <tr>
+                <th scope="col" className="border-b border-hairline px-3.5 py-2 text-left font-mono text-caption font-medium text-muted-foreground">
+                  {xLabel || "Point"}
+                </th>
+                {data.series.map((s, i) => (
+                  <th key={i} scope="col" className="border-b border-hairline px-3.5 py-2 text-right font-mono text-caption font-medium text-muted-foreground">
+                    {s.label || `Series ${i + 1}`}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.xs.slice(0, 100).map((x, ri) => (
+                <tr key={ri} className="border-b border-hairline last:border-b-0">
+                  <td className="px-3.5 py-2 font-mono text-caption">{fmtX(x)}</td>
+                  {data.series.map((s, ci) => (
+                    <td key={ci} className="px-3.5 py-2 text-right font-mono text-caption tabular-nums">
+                      {s.ys[ri] === null ? "–" : fmtY(s.ys[ri]!)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <svg
+          width={width}
+          height={PLOT_HEIGHT + padT + padB}
+          className="max-w-full touch-pan-y select-none overflow-visible outline-none"
+          role="img"
+          tabIndex={0}
+          aria-label={`${title ?? "Chart"}: ${data.series.map((s) => s.label || "value").join(", ")} across ${n} points. Use the arrow keys to read values.`}
+          onPointerMove={onPointer}
+          onPointerDown={onPointer}
+          onPointerLeave={() => setActive(null)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              setActive((a) => Math.max(0, Math.min(n - 1, (a ?? n - 1) + (e.key === "ArrowRight" ? 1 : -1))));
+            } else if (e.key === "Home") setActive(0);
+            else if (e.key === "End") setActive(n - 1);
+          }}
+          onBlur={() => setActive(null)}
+        >
+          <defs>
+            <linearGradient id={`${clipId}-bar`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={1} />
+              <stop offset="100%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={0.62} />
+            </linearGradient>
+          </defs>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line
+                x1={padL}
+                x2={width - padR}
+                y1={yAt(t)}
+                y2={yAt(t)}
+                stroke="hsl(var(--border-subtle))"
+                strokeOpacity={t === 0 ? 1 : 0.7}
+                strokeWidth={1}
+                strokeDasharray={t === 0 ? undefined : "2 4"}
+              />
+              <text x={padL - 8} y={yAt(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground font-mono text-caption tabular-nums">
+                {fmtY(t, true)}
               </text>
-            ))
-          : data.xs.map((x, i) =>
-          i % xTickEvery === 0 || (i === n - 1 && !band && (n - 1) % xTickEvery > xTickEvery / 2) ? (
-            <text key={i} x={xAt(i)} y={PLOT_HEIGHT + padT + 16} textAnchor="middle" className="fill-muted-foreground text-caption tabular-nums">
-              {String(fmtX(x)).slice(0, 14)}
-            </text>
-          ) : null,
-        )}
-        {band
-          ? data.series.map((s, si) =>
-              s.ys.map((v, i) =>
-                v === null ? null : (
-                  <rect
-                    key={`${si}-${i}`}
-                    x={xAt(i) - (barW * data.series.length) / 2 + si * barW}
-                    y={Math.min(yAt(v), yAt(0))}
-                    width={barW - 1}
-                    height={Math.max(1, Math.abs(yAt(0) - yAt(v)))}
-                    rx={Math.min(3, barW / 3)}
-                    fill={si === 0 ? `url(#${clipId}-bar)` : SERIES_STROKE[si]}
-                    fillOpacity={active === null || active === i ? (si === 0 ? 0.85 : 1) : 0.4}
-                    className="transition-[fill-opacity] duration-fast motion-reduce:transition-none"
+            </g>
+          ))}
+          {xTicks
+            ? xTicks.map((t) => (
+                <text key={`t${t}`} x={xPos(t)} y={PLOT_HEIGHT + padT + 16} textAnchor="middle" className="fill-muted-foreground font-mono text-caption tabular-nums">
+                  {fmtX(t)}
+                </text>
+              ))
+            : data.xs.map((x, i) =>
+                i % xTickEvery === 0 || (i === n - 1 && !band && (n - 1) % xTickEvery > xTickEvery / 2) ? (
+                  <text key={i} x={xAt(i)} y={PLOT_HEIGHT + padT + 16} textAnchor="middle" className="fill-muted-foreground font-mono text-caption tabular-nums">
+                    {String(fmtX(x)).slice(0, maxLabelChars)}
+                  </text>
+                ) : null,
+              )}
+          {band
+            ? visibleSeries.map(({ s, i: si }, vi) =>
+                s.ys.map((v, i) =>
+                  v === null ? null : (
+                    <rect
+                      key={`${si}-${i}`}
+                      x={xAt(i) - (barW * activeCount) / 2 + vi * barW}
+                      y={Math.min(yAt(v), baselineY)}
+                      width={Math.max(1, barW - 1)}
+                      height={Math.max(1, Math.abs(baselineY - yAt(v)))}
+                      rx={Math.min(3, barW / 3)}
+                      fill={si === 0 ? `url(#${clipId}-bar)` : SERIES_STROKE[si % SERIES_STROKE.length]}
+                      fillOpacity={active === null || active === i ? (si === 0 ? 0.85 : 1) : 0.4}
+                      className="transition-[fill-opacity] duration-fast motion-reduce:transition-none"
+                    />
+                  ),
+                ),
+              )
+            : visibleSeries.map(({ s, i: si }) => (
+                <g key={si}>
+                  {kind === "area" && si === 0 ? (
+                    <>
+                      <defs>
+                        <linearGradient id={`${clipId}-area`} x1="0" x2="0" y1="0" y2="1">
+                          <stop offset="0%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={0.22} />
+                          <stop offset="100%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={0.01} />
+                        </linearGradient>
+                      </defs>
+                      <path d={areaFor(s.ys)} fill={`url(#${clipId}-area)`} />
+                      {markX !== null ? (
+                        <>
+                          <clipPath id={clipId}>
+                            <rect x={padL} y={padT} width={Math.max(0, xPos(markX) - padL)} height={PLOT_HEIGHT} />
+                          </clipPath>
+                          <path d={areaFor(s.ys)} fill="hsl(var(--live, var(--primary)) / 0.16)" clipPath={`url(#${clipId})`} />
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
+                  <path
+                    d={pathFor(s.ys)}
+                    fill="none"
+                    stroke={SERIES_STROKE[si % SERIES_STROKE.length]}
+                    strokeWidth={si === 0 ? 2.25 : 1.5}
+                    className={si === 0 ? "live-line" : undefined}
+                    pathLength={si === 0 ? 1 : undefined}
+                    strokeDasharray={SERIES_DASH[si % SERIES_DASH.length]}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                </g>
+              ))}
+          {markX !== null ? (
+            <line
+              x1={xPos(markX)}
+              x2={xPos(markX)}
+              y1={padT}
+              y2={padT + PLOT_HEIGHT}
+              stroke="hsl(var(--foreground) / 0.55)"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+              aria-hidden
+            />
+          ) : null}
+          {!band ? (
+            <g className={cn(active === null && "opacity-0")} aria-hidden>
+              <line x1={xAt(shown)} x2={xAt(shown)} y1={padT} y2={padT + PLOT_HEIGHT} stroke="hsl(var(--foreground) / 0.25)" strokeWidth={1} />
+              {visibleSeries.map(({ s, i: si }) =>
+                s.ys[shown] === null ? null : (
+                  <circle
+                    key={si}
+                    cx={xAt(shown)}
+                    cy={yAt(s.ys[shown]!)}
+                    r={4.5}
+                    fill="hsl(var(--surface-2))"
+                    stroke={SERIES_STROKE[si % SERIES_STROKE.length]}
+                    strokeWidth={2.25}
+                    className="live-dot"
                   />
                 ),
-              ),
-            )
-          : data.series.map((s, si) => (
-              <g key={si}>
-                {chart.kind === "area" && si === 0 ? (
-                  <>
-                    <defs>
-                      <linearGradient id={`${clipId}-area`} x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={0.22} />
-                        <stop offset="100%" stopColor="hsl(var(--live, var(--primary)))" stopOpacity={0.01} />
-                      </linearGradient>
-                    </defs>
-                    <path d={areaFor(s.ys)} fill={`url(#${clipId}-area)`} />
-                    {markX !== null ? (
-                      <>
-                        <clipPath id={clipId}>
-                          <rect x={padL} y={padT} width={Math.max(0, xPos(markX) - padL)} height={PLOT_HEIGHT} />
-                        </clipPath>
-                        <path d={areaFor(s.ys)} fill="hsl(var(--live, var(--primary)) / 0.16)" clipPath={`url(#${clipId})`} />
-                      </>
-                    ) : null}
-                  </>
-                ) : null}
-                <path d={pathFor(s.ys)} fill="none" stroke={SERIES_STROKE[si]} strokeWidth={si === 0 ? 2.25 : 1.5} className={si === 0 ? "live-line" : undefined} pathLength={si === 0 ? 1 : undefined} strokeDasharray={SERIES_DASH[si]} strokeLinejoin="round" strokeLinecap="round" />
-              </g>
-            ))}
-        {markX !== null ? (
-          <line x1={xPos(markX)} x2={xPos(markX)} y1={padT} y2={padT + PLOT_HEIGHT} stroke="hsl(var(--foreground) / 0.55)" strokeWidth={1} strokeDasharray="3 3" aria-hidden />
-        ) : null}
-        {!band ? (
-          <g className={cn(active === null && "opacity-0")} aria-hidden>
-            <line x1={xAt(shown)} x2={xAt(shown)} y1={padT} y2={padT + PLOT_HEIGHT} stroke="hsl(var(--foreground) / 0.25)" strokeWidth={1} />
-            {data.series.map((s, si) =>
-              s.ys[shown] === null ? null : (
-                <circle key={si} cx={xAt(shown)} cy={yAt(s.ys[shown]!)} r={4.5} fill="hsl(var(--card))" stroke={SERIES_STROKE[si]} strokeWidth={2.25} className="live-dot" />
-              ),
-            )}
-          </g>
-        ) : null}
-      </svg>
+              )}
+            </g>
+          ) : null}
+        </svg>
+      )}
     </figure>
   );
 }
 
-/*
- * Donut: the share of a whole (a budget, a portfolio, a day). One hue, the
- * live accent, stepped down in strength slice by slice, so the chart stays
- * in the transcript's palette; a hairline gap of card colour between slices
- * tells neighbours apart without a second hue. Each slice is one circle
- * stroke (dasharray = its length, dashoffset = where it starts), so when a
- * slider moves a value the slices glide to their new sizes on a CSS
- * transition instead of being redrawn. The centre states the slice under the
- * pointer (or the keyboard), the total at rest; the legend beside it is the
- * same data as text, and hovering either highlights both.
- */
 const DONUT_ALPHA = [1, 0.74, 0.54, 0.38, 0.26, 0.18];
 const DONUT_MAX = 8;
 
 function LiveDonut({ chart, scope, formatter, currency }: ChartProps) {
   const data = React.useMemo(() => chartData(chart, scope), [chart, scope]);
+  return (
+    <LiveDirectDonut
+      title={chart.title}
+      data={data}
+      format={chart.format}
+      xFormat={chart.xFormat}
+      formatter={formatter}
+      currency={currency}
+    />
+  );
+}
+
+function LiveDirectDonut({
+  title,
+  data,
+  format,
+  xFormat,
+  formatter,
+  currency,
+}: {
+  title?: string;
+  data: ChartData;
+  format?: LiveFormat;
+  xFormat?: LiveFormat;
+  formatter: LiveFormatter;
+  currency: string;
+}) {
   const [active, setActive] = React.useState<number | null>(null);
+  const [asTable, setAsTable] = React.useState(false);
   const [drawn, setDrawn] = React.useState(false);
   React.useEffect(() => {
     const id = window.requestAnimationFrame(() => setDrawn(true));
     return () => window.cancelAnimationFrame(id);
   }, []);
-  const format = chart.format ?? "number";
-  const fmt = (v: number) => formatter.number(v, format, { currency, digits: format === "currency" && Number.isInteger(v) ? 0 : undefined });
+  const fmtKind = format ?? "number";
+  const fmt = (v: number) => formatter.number(v, fmtKind, { currency, digits: fmtKind === "currency" && Number.isInteger(v) ? 0 : undefined });
 
-  const raw = data.xs.map((x, i) => ({ label: typeof x === "number" ? formatter.number(x, chart.xFormat ?? "number", { currency }) : x, value: data.series[0]?.ys[i] ?? null }));
-  // Each part keeps its colour by its place in the list, even when a part
-  // before it drops to zero and leaves the ring.
+  const raw = data.xs.map((x, i) => ({
+    label: typeof x === "number" ? formatter.number(x, xFormat ?? "number", { currency }) : x,
+    value: data.series[0]?.ys[i] ?? null,
+  }));
   const positive = raw
     .map((r, tone) => ({ ...r, tone }))
     .filter((r): r is { label: string; value: number; tone: number } => typeof r.value === "number" && r.value > 0);
-  // In the author's order, so a slice never jumps places mid-drag; past
-  // eight the rest fold into "Other", since a ninth sliver is not readable.
   const slices =
     positive.length > DONUT_MAX
       ? [...positive.slice(0, DONUT_MAX - 1), { label: "Other", value: positive.slice(DONUT_MAX - 1).reduce((a, b) => a + b.value, 0), tone: DONUT_MAX - 1 }]
@@ -376,7 +629,7 @@ function LiveDonut({ chart, scope, formatter, currency }: ChartProps) {
   if (data.error || slices.length === 0 || total <= 0) {
     return (
       <figure className="flex flex-col gap-2">
-        {chart.title ? <figcaption className="text-ui font-medium">{chart.title}</figcaption> : null}
+        {title ? <figcaption className="text-ui font-medium">{title}</figcaption> : null}
         <p className="text-ui text-muted-foreground">{data.error ?? "Nothing to draw yet."}</p>
       </figure>
     );
@@ -395,77 +648,115 @@ function LiveDonut({ chart, scope, formatter, currency }: ChartProps) {
     return arc;
   });
   const focus = active !== null ? arcs[active] : null;
-  const color = (i: number) => (i < DONUT_ALPHA.length ? `hsl(var(--live, var(--primary)) / ${DONUT_ALPHA[i]})` : `hsl(var(--foreground) / ${Math.max(0.1, 0.3 - (i - DONUT_ALPHA.length) * 0.06)})`);
+  const color = (i: number) =>
+    i < DONUT_ALPHA.length
+      ? `hsl(var(--live, var(--primary)) / ${DONUT_ALPHA[i]})`
+      : `hsl(var(--foreground) / ${Math.max(0.1, 0.3 - (i - DONUT_ALPHA.length) * 0.06)})`;
   const pct = (v: number) => formatter.number(v, "percent", { digits: v < 0.1 ? 1 : 0 });
 
   return (
     <figure className="flex min-w-0 flex-col gap-3">
-      {chart.title ? <figcaption className="text-ui font-medium text-foreground">{chart.title}</figcaption> : null}
-      <div className="flex min-w-0 flex-col items-center gap-5 @[28rem]:flex-row @[28rem]:items-center @[28rem]:gap-7">
-        <div className="relative shrink-0" style={{ width: size, height: size }}>
-          <svg
-            width={size}
-            height={size}
-            viewBox={`0 0 ${size} ${size}`}
-            role="img"
-            tabIndex={0}
-            className="-rotate-90 outline-none"
-            aria-label={`${chart.title ?? "Share"}: ${arcs.map((a) => `${a.label} ${pct(a.share)}`).join(", ")}. Use the arrow keys to read each part.`}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                e.preventDefault();
-                const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
-                setActive((a) => (a === null ? (d > 0 ? 0 : arcs.length - 1) : (a + d + arcs.length) % arcs.length));
-              }
-            }}
-            onBlur={() => setActive(null)}
-            onPointerLeave={() => setActive(null)}
-          >
-            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(var(--foreground) / 0.05)" strokeWidth={stroke} />
-            {arcs.map((a) => (
-              <circle
-                key={a.label}
-                cx={size / 2}
-                cy={size / 2}
-                r={r}
-                fill="none"
-                stroke={color(a.tone)}
-                strokeWidth={active === a.i ? stroke + 6 : stroke}
-                strokeDasharray={`${drawn ? a.len : 0} ${c}`}
-                strokeDashoffset={a.offset}
-                onPointerEnter={() => setActive(a.i)}
-                className="live-donut-slice"
-                style={{ opacity: active === null || active === a.i ? 1 : 0.45 }}
-              />
-            ))}
-          </svg>
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center" aria-live="polite">
-            <span className="max-w-full truncate text-caption text-muted-foreground">{focus ? focus.label : "Total"}</span>
-            <span key={focus ? focus.i : "total"} className="live-donut-figure max-w-full truncate text-[1.25rem] font-semibold tabular-nums tracking-[-0.02em] text-foreground">
-              {fmt(focus ? focus.value : total)}
-            </span>
-            {focus ? <span className="text-caption tabular-nums text-muted-foreground">{pct(focus.share)}</span> : null}
-          </div>
-        </div>
-        <ul className="flex w-full min-w-0 flex-col gap-0.5">
-          {arcs.map((a) => (
-            <li
-              key={a.label}
-              onPointerEnter={() => setActive(a.i)}
-              onPointerLeave={() => setActive(null)}
-              className={cn(
-                "flex min-w-0 items-center gap-2.5 rounded-field px-2.5 py-1.5 text-ui transition-colors duration-fast",
-                active === a.i && "bg-foreground/[0.04]",
-              )}
-            >
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: color(a.tone) }} aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-foreground">{a.label}</span>
-              <span className="shrink-0 tabular-nums text-muted-foreground">{pct(a.share)}</span>
-              <span className="w-[6.5rem] shrink-0 text-right font-medium tabular-nums text-foreground">{fmt(a.value)}</span>
-            </li>
-          ))}
-        </ul>
+      <div className="flex items-center justify-between gap-2">
+        {title ? <figcaption className="text-ui font-medium text-foreground">{title}</figcaption> : <span />}
+        <button
+          type="button"
+          onClick={() => setAsTable((v) => !v)}
+          aria-pressed={asTable}
+          className="live-icon-btn"
+          aria-label={asTable ? "View as chart" : "View as table"}
+          title={asTable ? "View as chart" : "View as table"}
+        >
+          <Table2 className="size-3.5" aria-hidden />
+        </button>
       </div>
+      {asTable ? (
+        <div className="live-table overflow-x-auto" tabIndex={0} role="region" aria-label={`${title ?? "Share"} data table`}>
+          <table className="w-full min-w-0 border-collapse text-ui">
+            <thead>
+              <tr>
+                <th scope="col" className="border-b border-hairline px-3.5 py-2 text-left font-mono text-caption text-muted-foreground">Part</th>
+                <th scope="col" className="border-b border-hairline px-3.5 py-2 text-right font-mono text-caption text-muted-foreground">Share</th>
+                <th scope="col" className="border-b border-hairline px-3.5 py-2 text-right font-mono text-caption text-muted-foreground">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {arcs.map((a) => (
+                <tr key={a.label} className="border-b border-hairline last:border-b-0">
+                  <td className="px-3.5 py-2">{a.label}</td>
+                  <td className="px-3.5 py-2 text-right font-mono text-caption tabular-nums">{pct(a.share)}</td>
+                  <td className="px-3.5 py-2 text-right font-mono text-caption tabular-nums">{fmt(a.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-col items-center gap-5 @[28rem]:flex-row @[28rem]:items-center @[28rem]:gap-7">
+          <div className="relative shrink-0" style={{ width: size, height: size }}>
+            <svg
+              width={size}
+              height={size}
+              viewBox={`0 0 ${size} ${size}`}
+              role="img"
+              tabIndex={0}
+              className="-rotate-90 outline-none"
+              aria-label={`${title ?? "Share"}: ${arcs.map((a) => `${a.label} ${pct(a.share)}`).join(", ")}. Use the arrow keys to read each part.`}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
+                  setActive((a) => (a === null ? (d > 0 ? 0 : arcs.length - 1) : (a + d + arcs.length) % arcs.length));
+                }
+              }}
+              onBlur={() => setActive(null)}
+              onPointerLeave={() => setActive(null)}
+            >
+              <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(var(--foreground) / 0.05)" strokeWidth={stroke} />
+              {arcs.map((a) => (
+                <circle
+                  key={a.label}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={r}
+                  fill="none"
+                  stroke={color(a.tone)}
+                  strokeWidth={active === a.i ? stroke + 6 : stroke}
+                  strokeDasharray={`${drawn ? a.len : 0} ${c}`}
+                  strokeDashoffset={a.offset}
+                  onPointerEnter={() => setActive(a.i)}
+                  className="live-donut-slice"
+                  style={{ opacity: active === null || active === a.i ? 1 : 0.45 }}
+                />
+              ))}
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center" aria-live="polite">
+              <span className="max-w-full truncate text-caption text-muted-foreground">{focus ? focus.label : "Total"}</span>
+              <span key={focus ? focus.i : "total"} className="live-donut-figure max-w-full truncate text-[1.25rem] font-semibold tabular-nums tracking-[-0.02em] text-foreground">
+                {fmt(focus ? focus.value : total)}
+              </span>
+              {focus ? <span className="font-mono text-caption tabular-nums text-muted-foreground">{pct(focus.share)}</span> : null}
+            </div>
+          </div>
+          <ul className="flex w-full min-w-0 flex-col gap-0.5">
+            {arcs.map((a) => (
+              <li
+                key={a.label}
+                onPointerEnter={() => setActive(a.i)}
+                onPointerLeave={() => setActive(null)}
+                className={cn(
+                  "flex min-w-0 items-center gap-2.5 rounded-field px-2.5 py-1.5 text-ui transition-colors duration-fast",
+                  active === a.i && "bg-surface-3",
+                )}
+              >
+                <span className="size-2.5 shrink-0 rounded-full" style={{ background: color(a.tone) }} aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-foreground">{a.label}</span>
+                <span className="shrink-0 font-mono text-caption tabular-nums text-muted-foreground">{pct(a.share)}</span>
+                <span className="w-[6.5rem] shrink-0 text-right font-mono text-caption font-medium tabular-nums text-foreground">{fmt(a.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </figure>
   );
 }

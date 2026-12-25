@@ -129,7 +129,7 @@ const ICONS: Record<SidebarMotionIconKind, IconComponent> = {
  * (`[&_svg]:size-4.5` on a row's glyph box) win too, because that selector
  * outranks a bare utility on the svg.
  */
-const DEFAULT_GLYPH_SIZE = "size-4.5";
+const DEFAULT_GLYPH_SIZE = "size-4";
 
 export function SidebarMotionIcon({
   kind,

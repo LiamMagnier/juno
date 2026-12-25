@@ -149,9 +149,9 @@ export function compatReasoningFields(model: ModelInfo, effort: ReasoningEffort 
   const out: Record<string, unknown> = {};
   const id = model.providerModel.toLowerCase();
   const caps = reasoningCaps(model);
-  // GLM-5.3 always thinks: its depth is the effort enum, and the `thinking`
-  // object's off state is exactly what makes its requests fail.
-  const glmEffortOnly = model.provider === "zhipu" && id.includes("glm-5.3");
+  // GLM-5.3 and GLM-5.4 always think: depth is the effort enum, and the
+  // `thinking` object's off state is exactly what makes requests fail.
+  const glmEffortOnly = model.provider === "zhipu" && (id.includes("glm-5.3") || id.includes("glm-5.4"));
   const usesReasoningEffort =
     model.provider === "openai" ||
     model.provider === "google" ||
@@ -162,8 +162,8 @@ export function compatReasoningFields(model: ModelInfo, effort: ReasoningEffort 
     (model.provider === "zhipu" && (id.includes("glm-5.2") || glmEffortOnly)) ||
     // Kimi K3 introduced a top-level enum; the K2.x line keeps `thinking`.
     (model.provider === "moonshot" && id.includes("k3")) ||
-    // MiniMax M3.1 Flash (GA and Preview): the one MiniMax line with reasoning_effort.
-    (model.provider === "minimax" && id.includes("m3.1"));
+    // MiniMax M4 and M3.1 Flash: MiniMax lines with reasoning_effort.
+    (model.provider === "minimax" && (id.includes("m3.1") || id.includes("m4")));
 
   if (usesReasoningEffort) {
     // Mistral's enum is only high|none, so any depth collapses to "high".

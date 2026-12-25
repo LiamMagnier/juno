@@ -22,6 +22,14 @@ import type { TurnApprovals } from "./approvals";
 import type { TurnSkill } from "./skills";
 import { roomPromptBlock } from "./identity";
 import { localFolderPromptSection, type LocalFolderGrant } from "@/lib/chat/local-folder";
+import {
+  buildVolatileHarnessGuidance,
+  classifyUnifiedIntent,
+  hasCodeFenceInText,
+  mergeDynamicContextWithHarness,
+  type UnifiedIntentDecision,
+  type UnifiedMode,
+} from "@/lib/harness";
 import type { TurnUser } from "./types";
 
 /*
@@ -29,6 +37,33 @@ import type { TurnUser } from "./types";
  * stages decided. Composition only: every section's content is owned by
  * src/lib/chat/system-prompt.ts and prompt-sections.ts.
  */
+
+/**
+ * Compose the turn's volatile per-request context (date/time zone + mode-aware
+ * unified harness guidance) WITHOUT mutating `baseSystemSections.stable`.
+ *
+ * Keeping mode guidance strictly in the volatile dynamic context guarantees
+ * that mid-conversation escalation (`chat -> code -> work`) never invalidates
+ * Anthropic's 1h cached system prefix or OpenAI/Gemini prompt-prefix caches.
+ */
+export function composeVolatileHarnessContext(input: {
+  baseDynamicContext: string;
+  decision: UnifiedIntentDecision;
+  workspaceName?: string | null;
+  hasLocalFolder?: boolean;
+  hasActiveSandbox?: boolean;
+  taskToolOn?: boolean;
+  routineToolOn?: boolean;
+}): string {
+  const guidance = buildVolatileHarnessGuidance(input.decision, {
+    workspaceName: input.workspaceName,
+    hasLocalFolder: input.hasLocalFolder,
+    hasActiveSandbox: input.hasActiveSandbox,
+    taskToolOn: input.taskToolOn,
+    routineToolOn: input.routineToolOn,
+  });
+  return mergeDynamicContextWithHarness(input.baseDynamicContext, guidance);
+}
 
 /**
  * A regenerate's one-shot steering ("more concise", "add details"), appended
@@ -66,6 +101,8 @@ export function composeTurnSystem({
   roomSetup,
   roomMessageId,
   localFolder = null,
+  recentModes,
+  explicitModeOverride = null,
 }: {
   user: TurnUser;
   input: ChatRequestBody;
@@ -96,6 +133,10 @@ export function composeTurnSystem({
   roomMessageId: string | null;
   /** The Mac folder this turn works in, when it carries the folder tools. */
   localFolder?: LocalFolderGrant | null;
+  /** Prior turn modes for smooth mid-conversation escalation in the unified harness. */
+  recentModes?: readonly UnifiedMode[];
+  /** Optional explicit override when a surface requests a specific unified mode. */
+  explicitModeOverride?: UnifiedMode | null;
 }) {
   const baseSystemSections = buildSystemPromptSections({
     userName: user.name,
@@ -195,5 +236,22 @@ export function composeTurnSystem({
   const hints = [backgroundHint, imageHint].filter((hint): hint is string => !!hint);
   const withHint = hints.length > 0 ? `${systemBase}\n\n${hints.join("\n\n")}` : systemBase;
   const system = localFolder ? `${withHint}\n\n${localFolderPromptSection(localFolder)}` : withHint;
-  return { baseSystemSections, system };
+  // Classify unified intent for this turn and compute mode-aware execution
+  // guidance strictly as a separate VOLATILE string — never appended into
+  // `baseSystemSections.stable` so the cached system prefix stays immutable.
+  const unifiedIntent = classifyUnifiedIntent({
+    text: input.message,
+    hasWorkspaceTarget: !!localFolder,
+    hasLocalFolder: !!localFolder,
+    hasCodeFences: hasCodeFenceInText(input.message),
+    recentModes,
+    explicitOverride: explicitModeOverride,
+    activeConnectorCount: input.connectors?.length ?? 0,
+  });
+  const volatileHarnessContext = buildVolatileHarnessGuidance(unifiedIntent, {
+    hasLocalFolder: !!localFolder,
+    taskToolOn,
+    routineToolOn,
+  });
+  return { baseSystemSections, system, unifiedIntent, volatileHarnessContext };
 }

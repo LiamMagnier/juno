@@ -1,5 +1,5 @@
-import { Bell, type IconComponent } from "@/components/ui/icons";
-import { AppIcons, CodeIcons, SettingsIcons } from "@/lib/app-icons";
+import { type IconComponent } from "@/components/ui/icons";
+import { CodeIcons, SettingsIcons } from "@/lib/app-icons";
 import { FEATURE_NAMES } from "@/lib/brand/names";
 
 /**
@@ -32,31 +32,17 @@ export const SETTINGS_SECTIONS = [
 ] as const satisfies readonly { id: string; label: string; icon: IconComponent }[];
 
 /**
- * Sections the web draws that the shared shell contract does not carry yet.
+ * Web-only settings sections beyond the shared shell contract.
  *
- * SETTINGS_SECTIONS is the contract (contracts/product/juno-shell-v1.json,
- * mirrored into the Mac app); these are the web's own. Two, so the rail is
- * twelve rows, the size of ChatGPT's and Claude's give or take the Macs and
- * Code this product also covers. Every other web-only pane was folded into
- * the section a reader would look for it in, and its old id still opens
- * that section (RETIRED_WEB_SECTIONS):
- *
- *   Appearance, Keyboard     -> General (the contract already aliases
- *                               `appearance` there; General was otherwise one
- *                               dropdown)
- *   Capabilities             -> retired: Wrap long code lines is a Reading
- *                               setting (General), conversations messaging
- *                               each other is Memory's
- *   Remote                   -> Devices, as "This browser": two sections
- *                               listed your Macs, with two ways to revoke
- *   Connections, Agents,
- *   Permissions              -> Code, one section like Claude's: four rows
- *                               that each held one part of how Code runs
+ * All previous web-only sections have been folded cleanly into the ten
+ * contract-parity sections so there are no orphaned coding or notification
+ * rows:
+ *   - Notifications -> General (browser alerts, chimes, email digests)
+ *   - Code (Subscriptions, API keys, Generation models) -> Models
+ *   - Code (Access, Team, Budget, Work log) & Remote -> Devices
+ * Every retired section id resolves cleanly via RETIRED_WEB_SECTIONS.
  */
-export const WEB_SETTINGS_SECTIONS = [
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "code", label: "Code", icon: AppIcons.code },
-] as const satisfies readonly { id: string; label: string; icon: IconComponent }[];
+export const WEB_SETTINGS_SECTIONS: readonly { readonly id: never; readonly label: string; readonly icon: IconComponent }[] = [];
 
 type SharedSectionId = (typeof SETTINGS_SECTIONS)[number]["id"];
 type WebSectionId = (typeof WEB_SETTINGS_SECTIONS)[number]["id"];
@@ -64,13 +50,15 @@ export type SettingsSectionId = SharedSectionId | WebSectionId;
 export type SettingsSectionMeta = { id: SettingsSectionId; label: string; icon: IconComponent };
 
 /**
- * The rail, grouped the way ChatGPT and Claude group theirs: you and this
- * screen, what the assistant can do and reach, then the account.
+ * The rail in three balanced groups across all ten unified sections:
+ * Preferences (how Alevr looks, speaks, and notifies), Workspace (models,
+ * memory, connected apps, and devices/execution), and Account (profile,
+ * data, and plan).
  */
 export const SETTINGS_GROUPS: { label: string; ids: SettingsSectionId[] }[] = [
-  { label: "Personal", ids: ["general", "notifications", "personalization", "memory", "models", "voice", "account", "data", "billing"] },
-  { label: "Integrations", ids: ["connectors", "devices"] },
-  { label: "Coding", ids: ["code"] },
+  { label: "Preferences", ids: ["general", "personalization", "voice"] },
+  { label: "Workspace", ids: ["models", "memory", "connectors", "devices"] },
+  { label: "Account", ids: ["account", "data", "billing"] },
 ];
 
 /**
@@ -79,17 +67,15 @@ export const SETTINGS_GROUPS: { label: string; ids: SettingsSectionId[] }[] = [
  * mode", "log out"), which are rarely the words a row is titled with.
  */
 export const SETTINGS_KEYWORDS: Record<SettingsSectionId, string> = {
-  code: "code session defaults work log generation image video music agents subagents team orchestration roles budget permissions access ask auto edits commands connections subscriptions api key keys byok own key anthropic openai gemini xai grok deepseek claude chatgpt",
   general:
-    "language interface locale appearance theme light dark system mode dark mode light mode accent color colour text size font chat font serif mono width transcript motion animation reduce reading wrap long code lines keyboard shortcuts keys hotkeys send enter return capabilities",
-  notifications: "notify notification alert sound sounds chime email budget digest background reply push browser",
-  personalization: "name nickname call you instructions custom instructions personality style tone response language about you characteristics warm warmth enthusiastic enthusiasm emoji headers lists formatting concise brief",
+    "language interface locale appearance theme light dark system mode dark mode light mode accent color colour text size font chat font serif mono width transcript motion animation reduce reading wrap long code lines keyboard shortcuts keys hotkeys code shortcuts send enter return capabilities notify notification notifications alert sound sounds chime email budget digest background reply push browser",
+  personalization: "instructions custom instructions personality style tone response language about you characteristics warm warmth enthusiastic enthusiasm emoji headers lists formatting concise brief",
   memory: "memory remember saved memories forget sensitive health money learn background conversations message each other cross capabilities",
-  models: "model default model auto favourite favorite fast mode pinned thinking effort web search labs train training",
+  models: "model default model auto favourite favorite fast mode pinned thinking effort web search labs train training connections subscriptions api key keys byok own key anthropic openai gemini xai grok deepseek claude chatgpt generation image video music code",
   connectors: "apps connectors integrations mcp permissions github google lockdown approval actions",
   voice: "voice read aloud speech dictation tts sound sounds chime chimes call calls",
-  devices: "devices mac macs computer host permissions remote pair paired unpair QR iPhone browser revoke access imessage text texts sms phone number",
-  account: "profile picture photo avatar name username handle email password security two-step 2fa mfa two-factor authentication sign out log out logout delete account sessions",
+  devices: "devices mac macs computer host permissions access ask auto edits commands remote pair paired unpair QR iPhone browser revoke imessage text texts sms phone number agents subagents team orchestration roles budget work log session defaults code",
+  account: "profile picture photo avatar name nickname call you username handle email password security two-step 2fa mfa two-factor authentication sign out log out logout delete account sessions",
   data: "export import data privacy shared links delete conversations delete chats delete all archive chatgpt claude",
   billing: "plan upgrade downgrade billing usage spend limit invoice invoices receipt receipts refund refunds vat tax subscription cancel subscription budget ceiling cap payment method card pro invite invites friend friends referral referrals refer reward rewards invitation invitations",
 };
@@ -158,13 +144,15 @@ const ALIASES: Record<string, SettingsSectionId> = {
  * not here: the contract already aliases it to General.
  */
 const RETIRED_WEB_SECTIONS: Record<string, SettingsSectionId> = {
+  notifications: "general",
   keyboard: "general",
   "code-keyboard": "general",
   capabilities: "general",
+  code: "models",
+  connections: "models",
   remote: "devices",
-  connections: "code",
-  "code-agent": "code",
-  "code-permissions": "code",
+  "code-agent": "devices",
+  "code-permissions": "devices",
 };
 
 export function isSettingsSectionId(value: unknown): value is SettingsSectionId {

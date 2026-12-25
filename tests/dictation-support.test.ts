@@ -69,8 +69,6 @@ test("every composer draws Dictate from the shared support check, not Web Speech
     "src/components/chat/composer.tsx",
     // The Code landing hosts the v2 composer (G58), so its mic is that one.
     "src/components/code/v2/composer.tsx",
-    "src/components/code/code-session-view.tsx",
-    "src/components/work/composer/work-thread-composer.tsx",
   ]) {
     const source = read(file);
     assert.match(source, /const speechSupported = useDictationSupported\(\);/, file);

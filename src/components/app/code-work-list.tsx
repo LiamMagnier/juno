@@ -38,8 +38,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "@/components/ui/icons";
-import { Icon } from "@/components/ui/juno-icons";
+import {
+  Archive,
+  ChevronDown,
+  GitBranch,
+  GitPullRequest,
+  Hand,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  Share2,
+  Trash2,
+} from "@/components/ui/icons";
 import { fieldFrameClass } from "@/components/ui/field-recipe";
 import { MENU_W } from "@/components/ui/menu-recipe";
 import { RUN_STATE_META, isBlockedOnYou, prSettled, runState } from "@/lib/code-runs";
@@ -188,11 +199,11 @@ function WorkRow({
             // The galaxy in Code's coral: the one working mark, still the moment the run stops.
             <GalaxyMark phase="working" size={14} className="text-[hsl(var(--signal))]" />
           ) : t.state === "waiting" ? (
-            <Icon name="hand" size={14} className="text-[hsl(var(--signal))]" />
+            <Hand className="size-3.5 text-[hsl(var(--signal))]" aria-hidden />
           ) : (
             <>
               {/* A pin reports a state here, so it does not articulate on hover. */}
-              {t.pinned && <Icon name="pin" size={12} className="shrink-0" aria-hidden />}
+              {t.pinned && <Pin className="size-3 shrink-0" aria-hidden />}
               {relativeAge(t.updatedAt, now)}
             </>
           )}
@@ -207,7 +218,7 @@ function WorkRow({
         <span className="title-fade title-fade-hug min-w-0 shrink">{t.project}</span>
         {where && (
           <>
-            <Icon name={t.pr ? "pull-request" : "branch"} size={12} className="shrink-0" />
+            {t.pr ? <GitPullRequest className="size-3 shrink-0" aria-hidden /> : <GitBranch className="size-3 shrink-0" aria-hidden />}
             <span className="title-fade min-w-0 flex-1">{where}</span>
           </>
         )}
@@ -245,27 +256,27 @@ function WorkRow({
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
             <button type="button" className={ROW_KEBAB} aria-label="Session options" title="Options">
-              <Icon name="more" size={14} />
+              <MoreHorizontal className="size-3.5" aria-hidden />
             </button>
           </DropdownMenuTrigger>
           {/* One hairline, before Delete: the actions are one list, and the rule puts a beat
               in front of the one row that cannot be undone. */}
           <DropdownMenuContent align="end" className={MENU_W}>
             <DropdownMenuItem onSelect={() => setRenaming(true)}>
-              <Icon name="rename" size={16} /> Rename
+              <Pencil className="size-4" aria-hidden /> Rename
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => actions.setPinned(t.id, !t.pinned)}>
-              <Icon name={t.pinned ? "unpin" : "pin"} size={16} /> {t.pinned ? "Unpin" : "Pin"}
+              {t.pinned ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />} {t.pinned ? "Unpin" : "Pin"}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => actions.share(t.id)}>
-              <Icon name="share" size={16} /> Share…
+              <Share2 className="size-4" aria-hidden /> Share…
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => actions.archive(t.id)}>
-              <Icon name="archive" size={16} /> Archive
+              <Archive className="size-4" aria-hidden /> Archive
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => actions.remove(t.id)}>
-              <Icon name="delete" size={16} /> Delete…
+              <Trash2 className="size-4" aria-hidden /> Delete…
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

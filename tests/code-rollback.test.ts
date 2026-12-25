@@ -38,8 +38,6 @@ const remote = read("src/lib/code-remote.ts");
 const taskEvents = read("src/lib/code-task-events.ts");
 const route = read("src/app/api/code/tasks/[id]/rollback/route.ts");
 const hook = read("src/hooks/use-code-session.ts");
-const view = read("src/components/code/code-session-view.tsx");
-const cards = read("src/components/code/code-run-cards.tsx");
 
 test("every rollback verb is an event kind AND a control kind", () => {
   const verbs = arrayLiteral(remote, "ROLLBACK_VERBS");
@@ -130,22 +128,4 @@ test("the client marks a rollback applied only from the host's own answer", () =
     announcements[0].index! > readyCase && announcements[0].index! - readyCase < 400,
     "announced: true is set outside the rollback_ready case",
   );
-});
-
-test("no rollback control is drawn until a host says it can honour one", () => {
-  // The gate, and the reason this feature is safe to ship before any host
-  // implements it: `announced` is false for every host in the field, so the
-  // controls simply do not exist there.
-  assert.match(view, /session\.rollbackSupport\.announced\s*\n?\s*\?/);
-  assert.match(cards, /rollback && \(/);
-  // The card must not fall back to a liveness test — a running task whose host
-  // has never heard of the verbs is exactly the case that would break.
-  assert.doesNotMatch(cards, /rollback\?\.\w+ \|\| status === "running"/);
-});
-
-test("the limit on what a rollback can reach is stated beside the buttons", () => {
-  // Bash-driven mutations are outside the checkpoint net (see
-  // runner/agent-core/src/checkpoints.ts). A revert that silently declines to
-  // undo them, with no reason on screen, reads as a broken button.
-  assert.match(cards, /shell command/i);
 });

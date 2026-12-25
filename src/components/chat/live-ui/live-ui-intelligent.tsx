@@ -21,6 +21,7 @@ import type { LiveComponent, LiveIngredient } from "@/lib/live-ui/spec";
 import { cn } from "@/lib/utils";
 import { staggerDelay } from "@/lib/motion";
 import { useLiveReport } from "@/components/chat/live-ui/report";
+import type { FlashcardsPersistedState, RecipePersistedState } from "@/lib/live-ui/state-store";
 
 /**
  * The intelligent-UI set (docs/design/LIVE_UI.md §2.4): views for what people
@@ -102,10 +103,24 @@ function clock(seconds: number): string {
 
 type Timer = { total: number; left: number; running: boolean; endsAt?: number };
 
-export function LiveRecipe({ recipe }: { recipe: Of<"recipe"> }) {
-  const [servings, setServings] = React.useState(recipe.servings);
-  const [have, setHave] = React.useState<ReadonlySet<number>>(() => new Set());
-  const [done, setDone] = React.useState<ReadonlySet<number>>(() => new Set());
+export function LiveRecipe({
+  recipe,
+  saved,
+  onSave,
+}: {
+  recipe: Of<"recipe">;
+  saved?: RecipePersistedState;
+  onSave?: (state: RecipePersistedState) => void;
+}) {
+  const [servings, setServings] = React.useState(() => saved?.n ?? recipe.servings);
+  const [have, setHave] = React.useState<ReadonlySet<number>>(() => new Set(saved?.h ?? []));
+  const [done, setDone] = React.useState<ReadonlySet<number>>(() => new Set(saved?.d ?? []));
+  React.useEffect(() => {
+    if (!saved) return;
+    setServings(saved.n);
+    setHave(new Set(saved.h));
+    setDone(new Set(saved.d));
+  }, [saved]);
   const [timers, setTimers] = React.useState<Record<number, Timer>>({});
   const [copied, setCopied] = React.useState(false);
   const scale = servings / recipe.servings;
@@ -155,12 +170,22 @@ export function LiveRecipe({ recipe }: { recipe: Of<"recipe"> }) {
     return () => window.clearTimeout(t);
   }, [copied]);
 
-  const toggle = (set: React.Dispatch<React.SetStateAction<ReadonlySet<number>>>, i: number) =>
-    set((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(i)) next.add(i);
-      return next;
-    });
+  const toggleHave = (i: number) => {
+    const next = new Set(have);
+    if (!next.delete(i)) next.add(i);
+    setHave(next);
+    onSave?.({ n: servings, h: [...next], d: [...done] });
+  };
+  const toggleDone = (i: number) => {
+    const next = new Set(done);
+    if (!next.delete(i)) next.add(i);
+    setDone(next);
+    onSave?.({ n: servings, h: [...have], d: [...next] });
+  };
+  const updateServings = (nextVal: number) => {
+    setServings(nextVal);
+    onSave?.({ n: nextVal, h: [...have], d: [...done] });
+  };
 
   const timerAction = (i: number, minutes: number) =>
     setTimers((prev) => {
@@ -196,7 +221,7 @@ export function LiveRecipe({ recipe }: { recipe: Of<"recipe"> }) {
           </p>
         </div>
         <div className="live-stepper" role="group" aria-label={`Number of ${recipe.yieldLabel}`}>
-          <button type="button" className="live-stepper-btn" aria-label="Fewer" disabled={servings <= 1} onClick={() => setServings((s) => Math.max(1, s - 1))}>
+          <button type="button" className="live-stepper-btn" aria-label="Fewer" disabled={servings <= 1} onClick={() => updateServings(Math.max(1, servings - 1))}>
             <Minus className="size-3.5" aria-hidden />
           </button>
           <output key={servings} aria-live="polite" className="live-stepper-value inline-flex items-center gap-1.5 px-1.5">
@@ -204,7 +229,7 @@ export function LiveRecipe({ recipe }: { recipe: Of<"recipe"> }) {
             {servings}
             <span className="text-ui font-normal text-muted-foreground">{recipe.yieldLabel}</span>
           </output>
-          <button type="button" className="live-stepper-btn" aria-label="More" disabled={servings >= 100} onClick={() => setServings((s) => Math.min(100, s + 1))}>
+          <button type="button" className="live-stepper-btn" aria-label="More" disabled={servings >= 100} onClick={() => updateServings(Math.min(100, servings + 1))}>
             <Plus className="size-3.5" aria-hidden />
           </button>
         </div>
@@ -232,7 +257,7 @@ export function LiveRecipe({ recipe }: { recipe: Of<"recipe"> }) {
               const on = have.has(i);
               return (
                 <li key={i}>
-                  <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(setHave, i)} className="live-row group/row">
+                  <button type="button" role="checkbox" aria-checked={on} onClick={() => toggleHave(i)} className="live-row group/row">
                     <span aria-hidden className="live-check" data-on={on ? "" : undefined}>
                       {on ? <Check className="size-3 motion-safe:animate-pop-in" /> : null}
                     </span>
@@ -268,7 +293,7 @@ export function LiveRecipe({ recipe }: { recipe: Of<"recipe"> }) {
               const ratio = t ? 1 - t.left / t.total : 0;
               return (
                 <li key={i} className={cn("live-step", on && "live-step-done")}>
-                  <button type="button" role="checkbox" aria-checked={on} aria-label={`Step ${i + 1} done`} onClick={() => toggle(setDone, i)} className="live-step-num">
+                  <button type="button" role="checkbox" aria-checked={on} aria-label={`Step ${i + 1} done`} onClick={() => toggleDone(i)} className="live-step-num">
                     {on ? <Check className="size-3.5 motion-safe:animate-pop-in" aria-hidden /> : i + 1}
                   </button>
                   <p className={cn("min-w-0 flex-1 pt-1 text-ui leading-relaxed transition-colors duration-fast", on ? "text-muted-foreground" : "text-foreground")}>{step.text}</p>
@@ -539,12 +564,29 @@ export function LiveCards({ cards, onPrompt }: { cards: Of<"cards">; onPrompt?: 
 
 /* —————————————————————————————— Tabs —————————————————————————————— */
 
-export function LiveTabs({ tabs, render }: { tabs: Of<"tabs">; render: (list: readonly LiveComponent[]) => React.ReactNode }) {
-  const [active, setActive] = React.useState(0);
+export function LiveTabs({
+  tabs,
+  render,
+  savedActive,
+  onSaveActive,
+}: {
+  tabs: Of<"tabs">;
+  render: (list: readonly LiveComponent[]) => React.ReactNode;
+  savedActive?: number;
+  onSaveActive?: (index: number) => void;
+}) {
+  const [active, setActive] = React.useState(() => Math.min(savedActive ?? 0, Math.max(0, tabs.tabs.length - 1)));
+  React.useEffect(() => {
+    if (savedActive !== undefined) setActive(Math.min(savedActive, Math.max(0, tabs.tabs.length - 1)));
+  }, [savedActive, tabs.tabs.length]);
   const listRef = React.useRef<HTMLDivElement>(null);
   const [pill, setPill] = React.useState<{ left: number; width: number } | null>(null);
   const id = React.useId();
   const current = Math.min(active, tabs.tabs.length - 1);
+  const selectTab = (i: number) => {
+    setActive(i);
+    onSaveActive?.(i);
+  };
 
   React.useLayoutEffect(() => {
     const el = listRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[current];
@@ -561,7 +603,7 @@ export function LiveTabs({ tabs, render }: { tabs: Of<"tabs">; render: (list: re
           if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
           e.preventDefault();
           const next = (current + (e.key === "ArrowRight" ? 1 : -1) + tabs.tabs.length) % tabs.tabs.length;
-          setActive(next);
+          selectTab(next);
           listRef.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
         }}
       >
@@ -575,7 +617,7 @@ export function LiveTabs({ tabs, render }: { tabs: Of<"tabs">; render: (list: re
             aria-selected={i === current}
             aria-controls={`${id}-p${i}`}
             tabIndex={i === current ? 0 : -1}
-            onClick={() => setActive(i)}
+            onClick={() => selectTab(i)}
             className="live-tab"
           >
             {t.label}
@@ -591,25 +633,41 @@ export function LiveTabs({ tabs, render }: { tabs: Of<"tabs">; render: (list: re
 
 /* —————————————————————————————— Flashcards —————————————————————————————— */
 
-export function LiveFlashcards({ deck }: { deck: Of<"flashcards"> }) {
-  const [index, setIndex] = React.useState(0);
-  const [flipped, setFlipped] = React.useState(false);
-  const [known, setKnown] = React.useState<ReadonlySet<number>>(() => new Set());
+export function LiveFlashcards({
+  deck,
+  saved,
+  onSave,
+}: {
+  deck: Of<"flashcards">;
+  saved?: FlashcardsPersistedState;
+  onSave?: (state: FlashcardsPersistedState) => void;
+}) {
   const n = deck.cards.length;
+  const [index, setIndex] = React.useState(() => (saved?.i ?? 0) % Math.max(1, n));
+  const [flipped, setFlipped] = React.useState(false);
+  const [known, setKnown] = React.useState<ReadonlySet<number>>(() => new Set(saved?.k ?? []));
+  React.useEffect(() => {
+    if (!saved) return;
+    setIndex(saved.i % Math.max(1, n));
+    setKnown(new Set(saved.k));
+  }, [saved, n]);
   const card = deck.cards[index];
   useLiveReport(`deck:${deck.key}`, known.size === 0 ? null : `${deck.title ?? "Flashcards"}: knows ${known.size} of ${n} cards`);
   const go = (next: number) => {
+    const nextIndex = (next + n) % n;
     setFlipped(false);
-    setIndex((next + n) % n);
+    setIndex(nextIndex);
+    onSave?.({ i: nextIndex, k: [...known] });
   };
   const mark = (got: boolean) => {
-    setKnown((prev) => {
-      const s = new Set(prev);
-      if (got) s.add(index);
-      else s.delete(index);
-      return s;
-    });
-    go(index + 1);
+    const s = new Set(known);
+    if (got) s.add(index);
+    else s.delete(index);
+    const nextIndex = (index + 1) % n;
+    setKnown(s);
+    setFlipped(false);
+    setIndex(nextIndex);
+    onSave?.({ i: nextIndex, k: [...s] });
   };
   return (
     <div className="flex min-w-0 flex-col gap-3">

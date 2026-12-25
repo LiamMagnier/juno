@@ -166,7 +166,7 @@ test("grouping keeps page order inside a group", () => {
 test("the sidebar row and the shell contract carry Activity", () => {
   const sidebar = readFileSync(new URL("../src/components/app/app-sidebar.tsx", import.meta.url), "utf8");
   assert.match(sidebar, /href: "\/activity", kind: "activity"/);
-  assert.match(sidebar, /useActivityCounts\(!isCode\)/);
+  assert.match(sidebar, /useActivityCounts\(true\)/);
   const contract = JSON.parse(readFileSync(new URL("../contracts/product/juno-shell-v1.json", import.meta.url), "utf8"));
   assert.equal(contract.sidebar.chat.destinations[0], "activity");
 });

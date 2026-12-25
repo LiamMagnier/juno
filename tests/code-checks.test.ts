@@ -18,7 +18,6 @@ import { checksLabel, summariseChecks } from "@/lib/code-checks";
 
 const root = process.cwd();
 const route = fs.readFileSync(path.join(root, "src/app/api/code/tasks/[id]/checks/route.ts"), "utf8");
-const hook = fs.readFileSync(path.join(root, "src/components/code/use-code-checks.ts"), "utf8");
 
 test("nothing reported is its own state, and never a pass", () => {
   const report = summariseChecks({ checkRuns: [], commitStatuses: [] });
@@ -116,12 +115,4 @@ test("the route answers about a branch only, and a deleted branch is not an erro
   // under a scope they were checked for.
   assert.match(route, /provider: "github"/);
   assert.doesNotMatch(route, /getRepoInstallationToken/);
-});
-
-test("the poll stops when nobody is looking, and an error says nothing rather than green", () => {
-  assert.match(hook, /document\.visibilityState === "visible"/);
-  assert.match(hook, /if \(!taskId \|\| !enabled\)/, "no branch, no poll");
-  // Every failure mode means "we cannot say", and the banner draws nothing for
-  // null — it must never fall back to a passing-looking state.
-  assert.match(hook, /if \(!res\.ok\) \{[\s\S]*?setReport\(null\);/);
 });

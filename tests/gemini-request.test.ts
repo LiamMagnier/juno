@@ -81,6 +81,10 @@ test("declared tiers map onto Google's own level names", () => {
   assert.deepEqual(geminiThinkingConfig(flashLite, "low"), { includeThoughts: true, thinkingLevel: "LOW" });
   const flash = model("gemini-3.8-flash");
   assert.deepEqual(geminiThinkingConfig(flash, "high"), { includeThoughts: true, thinkingLevel: "HIGH" });
+  const helium = model("gemini-helium");
+  assert.equal(isGemini3OrLater(helium), true);
+  assert.deepEqual(geminiThinkingConfig(helium, "minimal"), { includeThoughts: true, thinkingLevel: "MINIMAL" });
+  assert.deepEqual(geminiThinkingConfig(helium, "xhigh"), { includeThoughts: true, thinkingLevel: "XHIGH" });
   // 2.5 keeps the legacy budget transport, never a level.
   const legacy = model("gemini-2.5-pro", { minPlan: "PRO", cost: 3 });
   assert.deepEqual(geminiThinkingConfig(legacy, "low"), { includeThoughts: true, thinkingBudget: 2048 });

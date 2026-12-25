@@ -349,23 +349,17 @@ const CURATED: ModelInfo[] = [
   // —— Anthropic ——
   def({ provider: "anthropic", id: "claude-fable-5-1", name: "Claude Fable 5.1", family: "fable", status: "legacy", released: "2026-09", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_000_000, description: "Anthropic's frontier model: deepest reasoning, long-horizon agents." }),
   def({ provider: "anthropic", id: "claude-fable-5", name: "Claude Fable 5", family: "fable", status: "legacy", released: "2026-06", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_000_000, description: "Anthropic's frontier model: deepest reasoning, long-horizon agents." }),
-  // Released 2026-09-22 and now on Anthropic's own model page, which
-  // corrects the pre-launch Console read this entry was first curated from:
-  // $4/$20 per MTok (not Opus 5's $5/$25), cache reads at 0.05x, fast mode
-  // $8/$40, 1M context, 128K output, default effort `medium`. Thinking is
-  // adaptive and ALWAYS ON — `disabled` and manual budgets are 400s, as on
-  // Fable 5.1 — and forced `tool_choice` (`any`/`tool`) is rejected too.
-  // See docs/models-september-22-2026.md.
-  def({ provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5", family: "opus", status: "current", released: "2026-09", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_000_000, description: "Anthropic's newest Opus: long-running agentic coding and knowledge work, always thinking." }),
+  // Claude Opus 5.6 & Sonnet 5.6 (released 2026-12-21, platform.claude.com/docs/en/models/overview):
+  // $4/$20 and $2/$10, 1M context, 128K output, text + image in, cache reads at
+  // 0.05x. Adaptive thinking is ALWAYS ON on both 5.6 models (`disabled` and
+  // `between_tools` are 400s), effort low..max with default `medium`. Opus 5.6
+  // supports Fast mode at 2x ($8/$40); Sonnet 5.6 has no Fast mode.
+  def({ provider: "anthropic", id: "claude-opus-5-6", name: "Claude Opus 5.6", family: "opus", status: "current", released: "2026-12", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_000_000, description: "Anthropic's newest Opus: long-running agentic coding, vision and spatial reasoning, always thinking." }),
+  def({ provider: "anthropic", id: "claude-opus-5-5", name: "Claude Opus 5.5", family: "opus", status: "legacy", released: "2026-09", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_000_000, description: "Previous-generation Opus, superseded by Opus 5.6." }),
   def({ provider: "anthropic", id: "claude-opus-5", name: "Claude Opus 5", family: "opus", status: "legacy", released: "2026-07", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_000_000, description: "Previous-generation Opus, superseded by Opus 5.5." }),
   def({ provider: "anthropic", id: "claude-opus-4-8", name: "Claude Opus 4.8", family: "opus", status: "legacy", released: "2026-05", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_000_000, description: "Previous-generation Opus, superseded by Opus 5." }),
-  // Claude Sonnet 5.5 (released 2026-09-28, platform.claude.com/docs/en/models/
-  // sonnet-5-5/overview): $2/$10, 1M context, 128K output, text + image in.
-  // Adaptive thinking ON by default, default effort `high`, all five effort
-  // levels. `thinking: {type: "disabled"}` is a 400 on this model: Instant is
-  // `{type: "between_tools"}` instead (effort high or below), which
-  // anthropic-thinking.ts sends. Forced tool_choice (`any`/`tool`) is rejected.
-  def({ provider: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", family: "sonnet", status: "current", released: "2026-09", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Best speed-to-intelligence balance: near-Opus quality for everyday work." }),
+  def({ provider: "anthropic", id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6", family: "sonnet", status: "current", released: "2026-12", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Best speed-to-intelligence balance: everyday coding and knowledge work, always thinking." }),
+  def({ provider: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", family: "sonnet", status: "legacy", released: "2026-09", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Previous-generation Sonnet, superseded by Sonnet 5.6." }),
   def({ provider: "anthropic", id: "claude-sonnet-5", name: "Claude Sonnet 5", family: "sonnet", status: "legacy", released: "2026-06", minPlan: "FREE", vision: true, cost: 2, contextWindow: 1_000_000, description: "Previous-generation Sonnet, superseded by Sonnet 5.5." }),
   // Claude Haiku 5.5: added by models:sync on 2026-10-10 from https://platform.claude.com/docs/en/models/overview, https://platform.claude.com/docs/en/about-claude/pricing, https://platform.claude.com/docs/en/models/haiku-5-5/overview.
   // Released 2026-10-07: 1M context, 128K output, text + image in. Priced by
@@ -379,9 +373,7 @@ const CURATED: ModelInfo[] = [
   def({ provider: "anthropic", id: "claude-opus-4-7", name: "Claude Opus 4.7", family: "opus", status: "legacy", released: "2026-04", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_000_000, description: "Previous-generation Opus." }),
   def({ provider: "anthropic", id: "claude-opus-4-6", name: "Claude Opus 4.6", family: "opus", status: "legacy", released: "2026-02", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_000_000, description: "Older Opus generation." }),
   def({ provider: "anthropic", id: "claude-opus-4-5", name: "Claude Opus 4.5", family: "opus", status: "legacy", released: "2025-11", minPlan: "PRO", vision: true, cost: 3, contextWindow: 200_000, description: "Older Opus, 200K context." }),
-  // Deprecated 2026-09-30, retires 2026-11-30 (Anthropic model-deprecations
-  // page; recommended replacement claude-sonnet-5-5).
-  def({ provider: "anthropic", id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5", family: "sonnet", status: "deprecated", released: "2025-09", minPlan: "FREE", vision: true, cost: 2, contextWindow: 200_000, description: "Older Sonnet, 200K context.", deprecationNote: "Retires Nov 30, 2026. Use Claude Sonnet 5.5", retiresOn: "2026-11-30", replacedBy: "anthropic:claude-sonnet-5-5" }),
+  // claude-sonnet-4-5 retired 2026-11-30; moved to RETIRED_MODELS below.
   // claude-opus-4-1 removed — retired at the API. GET /v1/models/claude-opus-4-1
   // -> 404 not_found_error while the other nine Claude ids return 200 on the
   // same key, so this is model existence, not the account's credit block.
@@ -395,7 +387,11 @@ const CURATED: ModelInfo[] = [
   //
   // GPT-6 Astra (2026-09-03): Chat Completions + Responses, but tool calling
   // needs Responses. Effort low|medium|high|xhigh|max — no `none`.
-  def({ provider: "openai", id: "gpt-6.2-astra", name: "GPT-6.2 Astra", family: "gpt-named-flagship", status: "current", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_050_000, api: "responses", description: "OpenAI’s flagship for complex reasoning, coding, and document work." }),
+  // GPT-6.3 Astra (2026-12-11, developers.openai.com/api/docs/models/gpt-6.3-astra):
+  // $8/$40, cached $0.40, 1.05M context, 128K output, native text/image/audio/video
+  // understanding, Responses API. Effort low|medium(default)|high|xhigh|max — no `none`.
+  def({ provider: "openai", id: "gpt-6.3-astra", name: "GPT-6.3 Astra", family: "gpt-named-flagship", status: "current", released: "2026-12", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_050_000, api: "responses", description: "OpenAI’s flagship for complex coding, research, and native multimodal reasoning." }),
+  def({ provider: "openai", id: "gpt-6.2-astra", name: "GPT-6.2 Astra", family: "gpt-named-flagship", status: "legacy", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_050_000, api: "responses", description: "Previous Astra model, superseded by GPT-6.3 Astra." }),
   def({ provider: "openai", id: "gpt-6-astra", name: "GPT-6 Astra", family: "gpt-named-flagship", status: "legacy", released: "2026-09", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_050_000, description: "Previous Astra model, superseded by GPT-6.2 Astra." }),
   // GPT-6.1 Sol (2026-09-29, api/docs/models/gpt-6.1-sol): id `gpt-6.1-sol`,
   // 1.05M context (922K input), 128K output, text + image in, text out.
@@ -442,9 +438,7 @@ const CURATED: ModelInfo[] = [
   // 2026-07-23 (deprecations page, 2026-04-22 notice). See RETIRED_MODELS.
   // Deprecated 2026-10-01; shutdown 2027-04-01, the page names gpt-6-sol.
   def({ provider: "openai", id: "gpt-5.1", name: "GPT-5.1", family: "gpt", status: "deprecated", released: "2025-11", minPlan: "PRO", vision: true, cost: 2, contextWindow: 400_000, description: "Previous coding and agentic GPT model with configurable reasoning.", deprecationNote: "Retires Apr 1, 2027. Use GPT-6.2 Sol", retiresOn: "2027-04-01", replacedBy: "openai:gpt-6.2-sol" }),
-  def({ provider: "openai", id: "gpt-5", name: "GPT-5", family: "gpt", status: "deprecated", released: "2025-08", minPlan: "PRO", vision: true, cost: 2, contextWindow: 400_000, description: "First GPT-5 release.", deprecationNote: "Retires Dec 11, 2026. Use GPT-6.2 Sol", retiresOn: "2026-12-11", replacedBy: "openai:gpt-6.2-sol" }),
-  def({ provider: "openai", id: "gpt-5-mini", name: "GPT-5 Mini", family: "gpt-mini", status: "deprecated", released: "2025-08", minPlan: "FREE", vision: true, cost: 1, contextWindow: 400_000, description: "Early GPT-5 mini.", deprecationNote: "Retires Dec 11, 2026. Use GPT-6.1 Terra", retiresOn: "2026-12-11", replacedBy: "openai:gpt-6.1-terra" }),
-  def({ provider: "openai", id: "o3", name: "OpenAI o3", family: "o-series", status: "deprecated", released: "2025-04", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 200_000, description: "o-series reasoning model.", deprecationNote: "Retires Dec 11, 2026. Use GPT-6.2 Sol", retiresOn: "2026-12-11", replacedBy: "openai:gpt-6.2-sol" }),
+  // gpt-5, gpt-5-mini and o3 retired 2026-12-11; moved to RETIRED_MODELS below.
   // OpenAI's deprecations page (notice dated 2026-10-14, read 2026-10-18):
   // gpt-4o-2024-08-06 (the snapshot behind the `gpt-4o` alias), 2024-11-20 and
   // gpt-4o-mini-2024-07-18 shut down Jan 14, 2027, replacement gpt-6-luna.
@@ -452,17 +446,16 @@ const CURATED: ModelInfo[] = [
   def({ provider: "openai", id: "gpt-4o-mini", name: "GPT-4o Mini", family: "gpt-4o-mini", status: "deprecated", released: "2024-07", minPlan: "FREE", vision: true, cost: 1, contextWindow: 128_000, description: "Small GPT-4o tier.", deprecationNote: "Retires Jan 14, 2027. Use GPT-6 Luna", retiresOn: "2027-01-14", replacedBy: "openai:gpt-6-luna" }),
 
   // —— Google ——
+  // Gemini Helium (GA 2026-12, ai.google.dev/gemini-api/docs/models/gemini-helium):
+  // succeeds Gemini 4 Hydrogen (dropping the "4" prefix), $1.50/$7.50, cached
+  // $0.075, 1M context, native multimodal + video/PDF, five thinking levels
+  // minimal|low|medium|high(default)|xhigh.
+  def({ provider: "google", id: "gemini-helium", name: "Gemini Helium", family: "helium", status: "current", released: "2026-12", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_048_576, description: "Google's fast multimodal Gemini model: 1M context, native video and PDF input, five thinking levels." }),
   def({ provider: "google", id: "gemini-4-neon", name: "Gemini 4 Neon", family: "neon", status: "current", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_048_576, description: "Google’s fast frontier model for multimodal reasoning, coding, and knowledge work." }),
-  def({ provider: "google", id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", family: "hydrogen", status: "current", released: "2026-11", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_048_576, description: "Google's fast multimodal Gemini 4 model, with a 1M context window and adjustable reasoning." }),
+  def({ provider: "google", id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", family: "hydrogen", status: "legacy", released: "2026-11", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_048_576, description: "Previous fast multimodal Gemini 4 model, superseded by Gemini Helium." }),
   def({ provider: "google", id: "gemini-4-carbon", name: "Gemini 4 Carbon", family: "carbon", status: "current", released: "2026-10", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_048_576, description: "Google's Gemini 4 model for complex multimodal work with a 1M context window." }),
-  // Gemini 4 Argon (owner-requested 2026-10-14), read 2026-10-14 from
-  // ai.google.dev/gemini-api/docs/models/gemini-4-argon, the thinking table
-  // and the pricing page: id `gemini-4-argon` (stable, not preview), text /
-  // image / video / audio / PDF in, text out, 1,048,576 context shared with
-  // output (65,536 out by default). Thinking low|medium|high, default medium.
-  // $2/$10 through Nov 30, then $4/$20 (scheduled-prices.ts). Not on Google's
-  // free tier, so PRO. Its own family: it is a new generation, not a Pro row.
-  def({ provider: "google", id: "gemini-4-argon", name: "Gemini 4 Argon", family: "argon", status: "current", released: "2026-10", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_048_576, description: "Google's frontier model for complex, long-running work: coding, knowledge work, 1M context." }),
+  // gemini-4-argon deprecated and auto-routed to gemini-4-carbon effective
+  // 2026-12-15 (ai.google.dev); moved to RETIRED_MODELS below.
   def({ provider: "google", id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", family: "flash", status: "current", released: "2026-09", minPlan: "FREE", vision: true, reasoning: true, cost: 2, contextWindow: 1_048_576, description: "Google's flagship multimodal Flash model with hybrid reasoning." }),
   def({ provider: "google", id: "gemini-3.6-flash", name: "Gemini 3.6 Flash", family: "flash", status: "legacy", released: "2026-07", minPlan: "FREE", vision: true, cost: 2, contextWindow: 1_048_576, description: "Earlier Flash generation." }),
   def({ provider: "google", id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro", family: "pro", status: "current", released: "2026-02", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_048_576, description: "Deep-reasoning Pro tier (preview): 3.5 Flash now edges it on most benchmarks." }),
@@ -503,7 +496,10 @@ const CURATED: ModelInfo[] = [
   // are registered as SEPARATE FAMILIES so neither can shadow the other in a
   // picker that shows one current row per family. See `trainsOnPrompts` for
   // what keeps the cheap one out of Auto.
-  def({ provider: "meta", id: "muse-ember-1.0", name: "Muse Ember", family: "muse-ember", status: "current", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 1, contextWindow: 1_048_576, description: "Meta's multimodal model for efficient reasoning and tool use with a 1M context window." }),
+  // Muse Ember 1.1 (2026-12, dev.meta.ai): $0.07/$0.35, cached $0.002, 1M
+  // context, multimodal, minimal..max effort. Supersedes Muse Ember 1.0.
+  def({ provider: "meta", id: "muse-ember-1.1", name: "Muse Ember 1.1", family: "muse-ember", status: "current", released: "2026-12", minPlan: "PRO", vision: true, reasoning: true, cost: 1, contextWindow: 1_048_576, description: "Meta's lightweight multimodal model for high-volume reasoning and tool use with a 1M context window." }),
+  def({ provider: "meta", id: "muse-ember-1.0", name: "Muse Ember", family: "muse-ember", status: "legacy", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 1, contextWindow: 1_048_576, description: "Previous Muse Ember release, superseded by Muse Ember 1.1." }),
   // Muse Wonder 1.0 (owner-requested 2026-10-14), read 2026-10-14 from
   // dev.meta.ai/docs/models and /docs/pricing-rate-limits: id
   // `muse-wonder-1.0`, Preview, 1,048,576 context, text/image/video/audio/PDF
@@ -536,7 +532,12 @@ const CURATED: ModelInfo[] = [
   // Back in `glm` and ahead of 5.2, which is the whole point: the pickers show
   // the newest CURRENT row per family, and the newest one now answers.
   // Reasoning is always on with no control — the gains are post-training.
-  def({ provider: "zhipu", id: "glm-5.3", name: "GLM-5.3", family: "glm", status: "current", released: "2026-08", minPlan: "PRO", reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Z.ai's newest flagship: coding and long-horizon agents, always reasoning." }),
+  // GLM-5.4 (released 2026-11-23, docs.z.ai): Loop Transformer flagship,
+  // natively multimodal (text, image, video, files), 1M context, 128K output,
+  // $1.40/$4.40 (cached $0.26). Always thinks; depth via reasoning_effort
+  // low|high|max (default max). Supersedes GLM-5.3.
+  def({ provider: "zhipu", id: "glm-5.4", name: "GLM-5.4", family: "glm", status: "current", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Z.ai's Loop Transformer flagship: native multimodal reasoning, coding and long-horizon agents, 1M context." }),
+  def({ provider: "zhipu", id: "glm-5.3", name: "GLM-5.3", family: "glm", status: "legacy", released: "2026-08", minPlan: "PRO", reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Previous GLM flagship, superseded by GLM-5.4." }),
   // GLM-5.3-Flash / FlashX (docs.z.ai/guides/vlm/glm-5.3-flash, read
   // 2026-10-04): the first natively multimodal GLM-5 (video / image / text /
   // file in), 1M context, 128K output, thinking always on with the GLM-5.3
@@ -591,6 +592,10 @@ const CURATED: ModelInfo[] = [
   // switch, image input (base64 or ms:// file id), max_completion_tokens up to
   // 1,048,576. Highspeed is the same model served 2-3x faster. Same request
   // contract as K3, so every `k3` gate in the adapters covers both ids.
+  // Kimi K3.2 Flash (released 2026-12, platform.kimi.ai): $0.30/$1.20, cached
+  // $0.006, 1,048,576 context, text/image/video in, always thinking with
+  // top-level reasoning_effort low|medium|high|xhigh|max (default max).
+  def({ provider: "moonshot", id: "kimi-k3.2-flash", name: "Kimi K3.2 Flash", family: "kimi-flash", status: "current", released: "2026-12", minPlan: "FREE", vision: true, reasoning: true, cost: 1, contextWindow: 1_048_576, description: "Moonshot's fast multimodal Flash tier: 1M context, image and video input, always thinking with tunable effort." }),
   def({ provider: "moonshot", id: "kimi-k3.1-pro", name: "Kimi K3.1 Pro", family: "kimi", status: "current", released: "2026-10", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 1_048_576, description: "Moonshot's newest flagship: 3T-class open-weight reasoner with a 1M context, always thinking at a selectable effort (low/high/max, default max), and image input." }),
   def({ provider: "moonshot", id: "kimi-k3.1-pro-highspeed", name: "Kimi K3.1 Pro Highspeed", family: "kimi-highspeed", status: "current", released: "2026-10", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_048_576, description: "K3.1 Pro served two to three times faster, same capabilities, at double the token price." }),
   def({ provider: "moonshot", id: "kimi-k3", name: "Kimi K3", family: "kimi", status: "legacy", released: "2026-07", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 1_048_576, description: "Previous Kimi flagship: 2.8T-parameter reasoner with a 1M context, always thinking at a selectable effort (low/high/max, default max), and image/video input. Superseded by K3.1 Pro." }),
@@ -667,26 +672,18 @@ const CURATED: ModelInfo[] = [
   def({ provider: "xai", id: "grok-4.20-0309-non-reasoning", name: "Grok 4.20", family: "grok", status: "legacy", released: "2026-03", minPlan: "PRO", vision: true, reasoning: false, cost: 2, contextWindow: 1_000_000, description: "Low-latency non-thinking Grok 4.20." }),
 
   // —— MiniMax ——
-  def({ provider: "minimax", id: "MiniMax-M3", name: "MiniMax M3", family: "m", status: "current", released: "2026-06", minPlan: "PRO", vision: true, cost: 2, contextWindow: 1_000_000, description: "Frontier coding and agentic work: 1M context, multimodal input." }),
-  // MiniMax-M3.1-Flash-Preview (platform.minimax.io models + text-chat-openai,
-  // read 2026-10-04): 1M context, multimodal, always thinks (thinking
-  // "disabled" is a 400) with reasoning_effort low|medium|high|xhigh|max,
-  // default max; up to 512K output. "Available only through M Plan and
-  // MiniMax Code for now" — not on a pay-as-you-go key, so not callable here.
+  // MiniMax M4 (released 2026-12-03, platform.minimax.io): 2.74T MoE flagship
+  // (66B active), 1M context, multimodal input, $0.80/$3.10 (cached $0.05),
+  // always thinks with reasoning_effort low|medium|high|xhigh|max, default max.
+  def({ provider: "minimax", id: "MiniMax-M4", name: "MiniMax M4", family: "m", status: "current", released: "2026-12", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "MiniMax's 2.74T MoE flagship: native multimodal coding and agentic reasoning with a 1M context window." }),
+  def({ provider: "minimax", id: "MiniMax-M3", name: "MiniMax M3", family: "m", status: "legacy", released: "2026-06", minPlan: "PRO", vision: true, cost: 2, contextWindow: 1_000_000, description: "Previous MiniMax flagship, superseded by MiniMax M4." }),
   // MiniMax-M3.1-Flash, the GA release (2026-10-19; platform.minimax.io
-  // pricing overview and text-generation guide, via search snippets
-  // 2026-10-25 because the pages could not be fetched from the audit host):
-  // pay-as-you-go $0.15 / $0.60, cache read $0.015, flat (no long-context
-  // band), 1M context, image input, always thinks with reasoning_effort
-  // low|medium|high|xhigh|max, default max. Same contract as the Preview, so
-  // the `m3.1` gates in the adapters cover it.
+  // pricing overview and text-generation guide): pay-as-you-go $0.15 / $0.60,
+  // cache read $0.015, flat (no long-context band), 1M context, image input,
+  // always thinks with reasoning_effort low|medium|high|xhigh|max, default max.
   def({ provider: "minimax", id: "MiniMax-M3.1-Flash", name: "MiniMax M3.1 Flash", family: "m-flash", status: "current", released: "2026-10", minPlan: "PRO", vision: true, reasoning: true, cost: 1, contextWindow: 1_000_000, description: "MiniMax's low-cost M3 tier: multimodal coding and agent model with a 1M window and tunable thinking depth." }),
-  def({ provider: "minimax", id: "MiniMax-M3.1-Flash-Preview", name: "MiniMax M3.1 Flash Preview", family: "m-flash", status: "legacy", comingSoon: true, released: "2026-09", minPlan: "PRO", vision: true, reasoning: true, cost: 1, contextWindow: 1_000_000, description: "Multimodal coding model with a 1M window and tunable thinking depth. M Plan only; superseded by MiniMax M3.1 Flash." }),
-  // MiniMax models page (read 2026-10-18): the M2.5 and M2.7 families stop
-  // taking new users Oct 19 and "will be retired" Nov 18, 2026.
-  def({ provider: "minimax", id: "MiniMax-M2.7-highspeed", name: "MiniMax M2.7 Highspeed", family: "m-highspeed", status: "deprecated", released: "2026-03", minPlan: "FREE", cost: 2, contextWindow: 204_800, description: "Fastest MiniMax text tier for low-latency agent loops.", deprecationNote: "Retires Nov 18, 2026. Use MiniMax M3", retiresOn: "2026-11-18", replacedBy: "minimax:MiniMax-M3" }),
-  def({ provider: "minimax", id: "MiniMax-M2.7", name: "MiniMax M2.7", family: "m", status: "deprecated", released: "2026-03", minPlan: "PRO", cost: 1, contextWindow: 204_800, description: "Agentic coding without 1M context: superseded by M3.", deprecationNote: "Retires Nov 18, 2026. Use MiniMax M3", retiresOn: "2026-11-18", replacedBy: "minimax:MiniMax-M3" }),
-  def({ provider: "minimax", id: "MiniMax-M2.5", name: "MiniMax M2.5", family: "m", status: "deprecated", released: "2026-01", minPlan: "FREE", cost: 1, contextWindow: 204_800, description: "Older agentic model.", deprecationNote: "Retires Nov 18, 2026. Use MiniMax M3", retiresOn: "2026-11-18", replacedBy: "minimax:MiniMax-M3" }),
+  // MiniMax-M3.1-Flash-Preview (M Plan preview superseded by GA) and M2.5/M2.7
+  // (retired 2026-11-18) moved to RETIRED_MODELS below.
 
   // —— MiMo (Xiaomi MiMo AI Labs) ——
   // The V2.6 series, released 22 Sept 2026. All three reason; all three take
@@ -784,10 +781,7 @@ const GENERATIVE: ModelInfo[] = [
   def({ provider: "openai", id: "gpt-image-2.5-sunburst", name: "GPT Image 2.5 Sunburst", family: "gpt-image", status: "legacy", released: "2026-09", modality: "image", minPlan: "PRO", cost: 3, description: "Precision-first: the highest quality and the most control over an edit." }),
   def({ provider: "openai", id: "gpt-image-2.5-flare", name: "GPT Image 2.5 Flare", family: "gpt-image-fast", status: "legacy", released: "2026-09", modality: "image", minPlan: "PRO", cost: 2, description: "The everyday default: GPT Image 2 quality at half the latency." }),
   def({ provider: "openai", id: "gpt-image-2", name: "GPT Image 2", family: "gpt-image", status: "deprecated", released: "2026-05", modality: "image", minPlan: "PRO", cost: 3, deprecationNote: "Retires Feb 10, 2027. Use GPT Image 2.6 Sunburst", retiresOn: "2027-02-10", replacedBy: "openai:gpt-image-2.6-sunburst", description: "OpenAI's state-of-the-art image generation and editing." }),
-  // gpt-image-1-mini and gpt-image-1.5: deprecated 2026-06-02, shutdown
-  // 2026-12-01, replacement gpt-image-2.5-sunburst or -flare (now pointed at 2.6).
-  def({ provider: "openai", id: "gpt-image-1-mini", name: "GPT Image 1 Mini", family: "gpt-image-mini", status: "deprecated", modality: "image", minPlan: "PRO", cost: 1, description: "Lower-cost OpenAI image generation and editing.", deprecationNote: "Retires Dec 1, 2026. Use GPT Image 2.6 Flare", retiresOn: "2026-12-01", replacedBy: "openai:gpt-image-2.6-flare" }),
-  def({ provider: "openai", id: "gpt-image-1.5", name: "GPT Image 1.5", family: "gpt-image", status: "deprecated", released: "2025-12", modality: "image", minPlan: "PRO", cost: 2, description: "Previous OpenAI image generation and editing model.", deprecationNote: "Retires Dec 1, 2026. Use GPT Image 2.6 Sunburst", retiresOn: "2026-12-01", replacedBy: "openai:gpt-image-2.6-sunburst" }),
+  // gpt-image-1-mini and gpt-image-1.5 retired 2026-12-01; moved to RETIRED_MODELS below.
   def({ provider: "google", id: "gemini-3-pro-image", name: "Nano Banana Pro", family: "gemini-image-pro", status: "current", released: "2025-11", modality: "image", minPlan: "PRO", cost: 3, description: "Premium image generation: complex composition, text rendering, 4K." }),
   // Nano Banana 2.1 (owner-approved 2026-10-10), read 2026-10-10 from
   // ai.google.dev/gemini-api/docs/models/gemini-nano-banana-2.1 and the
@@ -878,18 +872,19 @@ const GENERATIVE: ModelInfo[] = [
 
   // —— Audio ——
   // Google's Lyria, through the Gemini Interactions API (`audio-gen.ts`): one
-  // synchronous POST /interactions returns the track as base64 MP3 plus the
-  // lyrics/structure as text. 44.1 kHz stereo, SynthID-watermarked. Priced per
-  // song, not per token (`mediaRequestCost`): $0.08 a full song, $0.04 a clip.
+  // synchronous POST /interactions returns the track as base64 MP3/WAV plus the
+  // lyrics/structure as text. Lyria 4 (48 kHz stereo, 45s to 5m, $0.10/song)
+  // supersedes Lyria 3.5 ($0.08/song); Lyria 3 Clip stays at $0.04/clip.
   // `lyria-realtime-exp` is deliberately absent: it is a live WebSocket stream
   // and nothing here plays a stream of music.
-  def({ provider: "google", id: "lyria-3.5", name: "Lyria 3.5", family: "lyria", status: "current", released: "2026-09", modality: "audio", minPlan: "PRO", cost: 2, description: "Full songs of a couple of minutes: verses, choruses and a bridge, with vocals and lyrics." }),
+  def({ provider: "google", id: "lyria-4", name: "Lyria 4", family: "lyria", status: "current", released: "2026-12", modality: "audio", minPlan: "PRO", cost: 2, description: "Google's flagship music model: 48 kHz stereo songs up to five minutes with vocals, lyrics and iterative edits." }),
+  def({ provider: "google", id: "lyria-3.5", name: "Lyria 3.5", family: "lyria", status: "legacy", released: "2026-09", modality: "audio", minPlan: "PRO", cost: 2, description: "Full songs of a couple of minutes: verses, choruses and a bridge, with vocals and lyrics." }),
   def({ provider: "google", id: "lyria-3-clip-preview", name: "Lyria 3 Clip", family: "lyria-clip", status: "current", released: "2026-03", modality: "audio", minPlan: "PRO", cost: 1, description: "Thirty-second clips, loops and sketches: the quick way to try an idea." }),
   def({ provider: "google", id: "lyria-3-pro-preview", name: "Lyria 3 Pro", family: "lyria", status: "legacy", released: "2026-03", modality: "audio", minPlan: "PRO", cost: 2, description: "The previous full-song Lyria, kept for tracks begun on it." }),
 ];
 
 /** The audio model a new audio conversation starts on. */
-export const DEFAULT_AUDIO_MODEL: ModelId = "google:lyria-3.5";
+export const DEFAULT_AUDIO_MODEL: ModelId = "google:lyria-4";
 
 // —— Curated-only catalog ——
 //
@@ -959,18 +954,19 @@ export function imageEditSupport(provider: Provider): ImageEditSupport {
  */
 export const RETIRED_MODELS: Record<string, ModelId> = {
   // Anthropic — Claude 3.x line fully retired.
-  "anthropic:claude-3-5-sonnet-20241022": "anthropic:claude-sonnet-5-5",
-  "anthropic:claude-3-5-sonnet-20240620": "anthropic:claude-sonnet-5-5",
-  "anthropic:claude-3-7-sonnet-20250219": "anthropic:claude-sonnet-5-5", // retired 2026-02-19
-  "anthropic:claude-sonnet-4-20250514": "anthropic:claude-sonnet-5-5", // retired 2026-06-15
-  "anthropic:claude-opus-4-20250514": "anthropic:claude-opus-5-5", // retired 2026-06-15
+  "anthropic:claude-3-5-sonnet-20241022": "anthropic:claude-sonnet-5-6",
+  "anthropic:claude-3-5-sonnet-20240620": "anthropic:claude-sonnet-5-6",
+  "anthropic:claude-3-7-sonnet-20250219": "anthropic:claude-sonnet-5-6", // retired 2026-02-19
+  "anthropic:claude-sonnet-4-20250514": "anthropic:claude-sonnet-5-6", // retired 2026-06-15
+  "anthropic:claude-opus-4-20250514": "anthropic:claude-opus-5-6", // retired 2026-06-15
   "anthropic:claude-3-5-haiku-20241022": "anthropic:claude-haiku-5-5",
-  "anthropic:claude-3-opus-20240229": "anthropic:claude-opus-5-5",
-  "anthropic:claude-3-sonnet-20240229": "anthropic:claude-sonnet-5-5",
+  "anthropic:claude-3-opus-20240229": "anthropic:claude-opus-5-6",
+  "anthropic:claude-3-sonnet-20240229": "anthropic:claude-sonnet-5-6",
   "anthropic:claude-3-haiku-20240307": "anthropic:claude-haiku-5-5",
   // Retired at the API: GET /v1/models/claude-opus-4-1 -> 404 not_found_error
   // (the other nine Claude ids return 200 on the same key).
-  "anthropic:claude-opus-4-1": "anthropic:claude-opus-5-5",
+  "anthropic:claude-opus-4-1": "anthropic:claude-opus-5-6",
+  "anthropic:claude-sonnet-4-5": "anthropic:claude-sonnet-5-6", // retired 2026-11-30
   // OpenAI — retired ids + ids that never existed in the API.
   // A bare "gpt-5.6" is OpenAI's alias for 5.6 Sol. Stored ones land on the
   // CURRENT Sol row instead (validate:models requires a current target), which
@@ -1024,13 +1020,13 @@ export const RETIRED_MODELS: Record<string, ModelId> = {
   "meta:Llama-4-Scout-17B-16E-Instruct-FP8": "meta:muse-spark-1.3",
   "meta:Llama-3.3-70B-Instruct": "meta:muse-spark-1.3",
   // Zhipu
-  "zhipu:glm-4-plus": "zhipu:glm-5.3", // absent from all current Z.AI/bigmodel listings
+  "zhipu:glm-4-plus": "zhipu:glm-5.4", // absent from all current Z.AI/bigmodel listings
   // 400 code 1211 "模型不存在" on both /images/generations and /chat/completions,
   // while glm-image returns 200 on the same key.
   "zhipu:cogview-4": "zhipu:glm-image",
   // Delisted from Z.ai's price card and absent from the international API's
   // model enums (docs.z.ai chat-completion, read 2026-10-04) — the default host.
-  "zhipu:glm-5-turbo": "zhipu:glm-5.3",
+  "zhipu:glm-5-turbo": "zhipu:glm-5.4",
   "zhipu:glm-5v-turbo": "zhipu:glm-5.3-flash",
   // Moonshot — the whole kimi-k2 (K2.0) series was discontinued 2026-05-25.
   // Re-pointed from K3 to K3.1 Pro when K3 stepped down to legacy (2026-10-25).
@@ -1100,6 +1096,16 @@ export const RETIRED_MODELS: Record<string, ModelId> = {
   "google:veo-3.1-fast-generate-preview": "google:gemini-omni-1.2-flash", // retired 2026-10-22 (models:sync)
   "google:veo-3.1-lite-generate-preview": "google:gemini-omni-1.2-flash", // retired 2026-10-22 (models:sync)
   "xai:grok-imagine-image-quality": "xai:grok-imagine-image-2.0", // retired 2026-11-02 (models:sync)
+  "minimax:MiniMax-M2.7-highspeed": "minimax:MiniMax-M4", // retired 2026-11-18
+  "minimax:MiniMax-M2.7": "minimax:MiniMax-M4", // retired 2026-11-18
+  "minimax:MiniMax-M2.5": "minimax:MiniMax-M4", // retired 2026-11-18
+  "minimax:MiniMax-M3.1-Flash-Preview": "minimax:MiniMax-M3.1-Flash", // preview superseded by GA
+  "openai:gpt-image-1-mini": "openai:gpt-image-2.6-flare", // retired 2026-12-01
+  "openai:gpt-image-1.5": "openai:gpt-image-2.6-sunburst", // retired 2026-12-01
+  "openai:gpt-5": "openai:gpt-6.2-sol", // retired 2026-12-11
+  "openai:gpt-5-mini": "openai:gpt-6.1-terra", // retired 2026-12-11
+  "openai:o3": "openai:gpt-6.2-sol", // retired 2026-12-11
+  "google:gemini-4-argon": "google:gemini-4-carbon", // deprecated & auto-routed 2026-12-15
 };
 
 /** Ids whose retirement date has passed, mapped to what replaces them. */
