@@ -152,9 +152,11 @@ function editorVersion() {
   const hash = createHash("sha256");
   // Sorted, and the path goes in with the bytes: two files swapping contents
   // is a change, and a concatenation without separators would not notice.
+  // Normalize CRLF -> LF and path separators so Windows, macOS, and Linux
+  // compute the exact same hash regardless of git core.autocrlf.
   for (const relative of editorSources()) {
-    hash.update(relative);
-    hash.update(readFileSync(join(root, relative)));
+    hash.update(relative.replace(/\\/g, "/"));
+    hash.update(readFileSync(join(root, relative), "utf8").replace(/\r\n/g, "\n"));
   }
   return `1.0.0+${hash.digest("hex").slice(0, 12)}`;
 }
