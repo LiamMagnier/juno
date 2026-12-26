@@ -97,11 +97,11 @@ export function SiteHeader({ onLanding = false }: { onLanding?: boolean }) {
               <Link href="/sign-in">Sign in</Link>
             </Button>
             <Button asChild size="sm" className="hidden sm:inline-flex">
-              <Link href="/sign-up">Create account</Link>
+              <Link href="/sign-up">Start for free</Link>
             </Button>
           </nav>
           {/* The compact menu keeps both navigation and returning-user access. */}
-          <LandingPhoneMenu links={[...links, { href: "/sign-in", label: "Sign in" }, { href: "/sign-up", label: "Create account" }]} />
+          <LandingPhoneMenu links={[...links, { href: "/sign-in", label: "Sign in" }, { href: "/sign-up", label: "Start for free" }]} />
         </div>
       </LandingColumn>
     </LandingHeader>
@@ -110,8 +110,8 @@ export function SiteHeader({ onLanding = false }: { onLanding?: boolean }) {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border/60">
-      <LandingColumn contentClassName="py-12">
+    <footer className="border-t border-border/60 bg-background">
+      <LandingColumn contentClassName="py-14">
         <div className="flex flex-col justify-between gap-10 sm:flex-row">
           <div>
             <Link href="/" aria-label={`${PRODUCT_NAME} home`} className={LOGO_LOCKUP}>

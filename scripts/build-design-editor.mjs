@@ -193,38 +193,39 @@ function build() {
 
   // esbuild arrives with the toolchain rather than as a direct dependency; fail
   // with the fix rather than a module-not-found stack.
-  const esbuild = join(root, "node_modules/.bin/esbuild");
-  if (!existsSync(esbuild)) {
+  const esbuildScript = join(root, "node_modules/esbuild/bin/esbuild");
+  const esbuildBin = join(root, "node_modules/.bin/esbuild");
+  const esbuildArgs = [
+    entry,
+    "--bundle",
+    "--format=iife",
+    "--platform=browser",
+    "--target=safari17",
+    "--minify",
+    "--legal-comments=none",
+    `--outfile=${join(outDir, "editor.js")}`,
+    // The app's own "@/..." alias, so the host bundle and the website compile
+    // the identical sources.
+    `--alias:@=${join(root, "src")}`,
+    `--define:__JUNO_DESIGN_EDITOR_VERSION__=${JSON.stringify(version)}`,
+    "--define:process.env.NODE_ENV=\"production\"",
+    "--loader:.tsx=tsx",
+    "--loader:.ts=ts",
+    "--jsx=automatic",
+  ];
+  if (process.platform === "win32" && existsSync(esbuildScript)) {
+    execFileSync(process.execPath, [esbuildScript, ...esbuildArgs], { stdio: "inherit", cwd: root });
+  } else if (existsSync(esbuildBin)) {
+    execFileSync(esbuildBin, esbuildArgs, { stdio: "inherit", cwd: root });
+  } else {
     console.error("[design-editor] esbuild not found. Run `npm install` first.");
     process.exit(1);
   }
 
-  execFileSync(
-    esbuild,
-    [
-      entry,
-      "--bundle",
-      "--format=iife",
-      "--platform=browser",
-      "--target=safari17",
-      "--minify",
-      "--legal-comments=none",
-      `--outfile=${join(outDir, "editor.js")}`,
-      // The app's own "@/..." alias, so the host bundle and the website compile
-      // the identical sources.
-      `--alias:@=${join(root, "src")}`,
-      `--define:__JUNO_DESIGN_EDITOR_VERSION__=${JSON.stringify(version)}`,
-      "--define:process.env.NODE_ENV=\"production\"",
-      "--loader:.tsx=tsx",
-      "--loader:.ts=ts",
-      "--jsx=automatic",
-    ],
-    { stdio: "inherit", cwd: root }
-  );
-
   // Tailwind, scanned against the editor's own sources only. The website's
   // stylesheet is not reused: it carries the marketing site, the chat surface
   // and every page's utilities, and none of that belongs in a design canvas.
+  const tailwindScript = join(root, "node_modules/tailwindcss/lib/cli.js");
   const tailwind = join(root, "node_modules/.bin/tailwindcss");
   const cssEntry = join(outDir, ".editor.src.css");
   const canonicalCss = readFileSync(join(root, "src/app/globals.css"), "utf8");
@@ -232,20 +233,19 @@ function build() {
     cssEntry,
     `@tailwind base;\n@tailwind components;\n@tailwind utilities;\n${projectHostTheme(canonicalCss)}\n${projectHostChrome(canonicalCss)}\n${readFileSync(join(root, "src/components/design/host/editor.css"), "utf8")}`
   );
-  if (existsSync(tailwind)) {
-    execFileSync(
-      tailwind,
-      [
-        "-i",
-        cssEntry,
-        "-o",
-        join(outDir, "editor.css"),
-        "--minify",
-        "--content",
-        ["./src/components/design/**/*.{ts,tsx}", ...EDITOR_SHARED_SOURCES.map((file) => `./${file}`)].join(","),
-      ],
-      { stdio: "inherit", cwd: root }
-    );
+  const tailwindArgs = [
+    "-i",
+    cssEntry,
+    "-o",
+    join(outDir, "editor.css"),
+    "--minify",
+    "--content",
+    ["./src/components/design/**/*.{ts,tsx}", ...EDITOR_SHARED_SOURCES.map((file) => `./${file}`)].join(","),
+  ];
+  if (process.platform === "win32" && existsSync(tailwindScript)) {
+    execFileSync(process.execPath, [tailwindScript, ...tailwindArgs], { stdio: "inherit", cwd: root });
+  } else if (existsSync(tailwind)) {
+    execFileSync(tailwind, tailwindArgs, { stdio: "inherit", cwd: root });
   } else {
     // Without Tailwind the editor still *works* — the canvas is SVG and the
     // engine is untouched — so ship the hand-written layer rather than nothing,

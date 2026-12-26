@@ -42,6 +42,7 @@ import { GalaxyMark } from "@/components/brand/galaxy-mark";
 import { AgentPresence } from "@/components/agents/agent-presence";
 import {
   AddFileButton,
+  BuiltinDesktopSurface,
   ComputerPoster,
   FilesBrowser,
   consumeComputerControlRequest,
@@ -345,6 +346,8 @@ export function OrbitMachinePane({
   const terminalRunId = work.run?.id ?? null;
   const producedArtifacts = React.useMemo(() => deriveArtifacts(work.events), [work.events]);
   const posterUrl = computer?.hasPoster ? `/api/agents/${encodeURIComponent(agent.id)}/computer/poster` : null;
+  const computerProviderName = (computer as { provider?: string } | null)?.provider;
+  const isBuiltin = computerProviderName === "builtin" || (telemetry?.driver as string | undefined) === "builtin";
   const waking = status === "starting" || status === "resting";
   const serverOff = session.access?.reason === "server_off";
   const isPaused = telemetry?.status === "paused" || status === "resting";
@@ -575,36 +578,44 @@ export function OrbitMachinePane({
                 )}
               >
                 {status === "awake" ? (
-                  <ComputerViewer
-                    agentId={agent.id}
-                    agentName={agent.name}
-                    initialMode={mode}
-                    mode={mode}
-                    inputTools
-                    posterUrl={posterUrl}
-                    onModeChange={setMode}
-                    onConnected={(connected) => {
-                      if (connected === "control") {
-                        setControlConnected(true);
-                        if (recordOnControl.current) {
-                          recordOnControl.current = false;
-                          void teach.start();
+                  isBuiltin ? (
+                    <BuiltinDesktopSurface
+                      agentId={agent.id}
+                      agentName={agent.name}
+                      onChanged={() => void session.refresh()}
+                    />
+                  ) : (
+                    <ComputerViewer
+                      agentId={agent.id}
+                      agentName={agent.name}
+                      initialMode={mode}
+                      mode={mode}
+                      inputTools
+                      posterUrl={posterUrl}
+                      onModeChange={setMode}
+                      onConnected={(connected) => {
+                        if (connected === "control") {
+                          setControlConnected(true);
+                          if (recordOnControl.current) {
+                            recordOnControl.current = false;
+                            void teach.start();
+                          }
+                        } else {
+                          setControlConnected(false);
                         }
-                      } else {
+                      }}
+                      onComputer={(next) => {
+                        if (next) session.setComputer(next);
+                      }}
+                      onControlLost={(message) => {
+                        if (handingBack.current) return;
+                        takeover.current = null;
                         setControlConnected(false);
-                      }
-                    }}
-                    onComputer={(next) => {
-                      if (next) session.setComputer(next);
-                    }}
-                    onControlLost={(message) => {
-                      if (handingBack.current) return;
-                      takeover.current = null;
-                      setControlConnected(false);
-                      setNotice(message);
-                    }}
-                    onFreeze={setFreeze}
-                  />
+                        setNotice(message);
+                      }}
+                      onFreeze={setFreeze}
+                    />
+                  )
                 ) : (
                   <ComputerPoster agent={agent} computer={computer} status={status} />
                 )}
@@ -612,7 +623,7 @@ export function OrbitMachinePane({
 
               {/* Single calm status + primary action bar */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-card border border-hairline bg-surface-2 px-3.5 py-2.5">
-                {mode === "control" ? (
+                {!isBuiltin && mode === "control" ? (
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 text-caption font-medium text-primary">
                       <Hand className="size-3.5 shrink-0" aria-hidden="true" />
@@ -629,13 +640,28 @@ export function OrbitMachinePane({
                 ) : (
                   <p className="flex min-w-0 flex-1 items-center gap-2 text-caption text-muted-foreground">
                     {waking ? <GalaxyMark phase="working" size={14} /> : null}
-                    <span className="truncate">{notice ?? caption}</span>
+                    <span className="truncate">
+                      {isBuiltin && status === "awake"
+                        ? "Interactive sandbox · /home/agent/work"
+                        : notice ?? caption}
+                    </span>
                   </p>
                 )}
 
                 <div className="flex shrink-0 items-center gap-1.5">
                   {status === "awake" ? (
-                    mode === "control" ? (
+                    isBuiltin ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="rounded-full px-3 text-muted-foreground hover:text-foreground"
+                        loading={busy === "sleep"}
+                        onClick={() => void runComputer("sleep")}
+                      >
+                        Sleep
+                      </Button>
+                    ) : mode === "control" ? (
                       <>
                         {teach.state.enabled && controlConnected && !teach.state.recording ? (
                           <Button

@@ -123,8 +123,8 @@ describe("agent-computer provider and lifecycle", () => {
     setComputerStorePersistenceForTest(null);
   });
 
-  it("returns null provider and configured=false when AGENT_COMPUTER_PROVIDER is unset", async () => {
-    process.env.AGENT_COMPUTER_PROVIDER = "";
+  it("returns null provider and configured=false when AGENT_COMPUTER_PROVIDER is off, and defaults to builtin when unset", async () => {
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     assert.equal(computerProvider(), null);
     assert.equal(await isAgentComputerConfigured(), false);
@@ -132,6 +132,11 @@ describe("agent-computer provider and lifecycle", () => {
       () => enableComputer("u1", "a1"),
       /Computers aren’t available on this server\./
     );
+    process.env.AGENT_COMPUTER_PROVIDER = "";
+    resetComputerProviderCache();
+    const fallback = computerProvider();
+    assert.ok(fallback);
+    assert.ok(fallback.name === "builtin" || fallback.name === "docker");
   });
 
   it("encrypts containerRef and secrets at rest with encryptSecret", async () => {

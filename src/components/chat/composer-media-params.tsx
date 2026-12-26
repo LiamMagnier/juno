@@ -280,13 +280,13 @@ function useEdgeFades(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
-/** The shape of a ratio, drawn as a small hairline frame. */
-function AspectGlyph({ value, size = 12 }: { value: unknown; size?: number }) {
+/** The shape of a ratio, drawn as a crisp proportional viewfinder mini-frame. */
+function AspectGlyph({ value, size = 13 }: { value: unknown; size?: number }) {
   const box = aspectBox(value, size);
   return (
     <span aria-hidden="true" className="cparams__glyph" style={{ width: size, height: size }}>
       {box ? (
-        <span className="cparams__frame" style={{ width: Math.max(box.width, 3), height: Math.max(box.height, 3) }} />
+        <span className="cparams__frame" style={{ width: Math.max(box.width, 4), height: Math.max(box.height, 4) }} />
       ) : (
         <span className="cparams__frame cparams__frame--auto" style={{ width: size * 0.78, height: size * 0.78 }} />
       )}
@@ -660,7 +660,7 @@ function FrameChooser({
                 {ratioText}
               </span>
               <span className="cframe__annot">{shown === "auto" ? "Model decides" : (shownChoice?.label ?? "")}</span>
-              <span className="cframe__annot">{pixels ?? (shown === "auto" ? "From the prompt" : " ")}</span>
+              <span className="cframe__annot">{pixels ?? (shown === "auto" ? "From the prompt" : "\u00a0")}</span>
               {note ? <span className="cparams-note cframe__note">{note}</span> : null}
             </div>
           </div>

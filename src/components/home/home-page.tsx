@@ -13,6 +13,7 @@ import { CodeScene } from "./code-scene";
 import { Bento } from "./bento";
 import { Aleph } from "./aleph";
 import { Construction } from "./construction";
+import { LuminousField } from "./luminous-field";
 import { HomeReveal } from "./home-reveal";
 import "@/components/landing/overview.css";
 import "./alv-base.css";
@@ -69,12 +70,13 @@ export function AlevrHome() {
         <Platforms />
 
         <section className="alv-closing" aria-labelledby="alv-closing-title">
+          <div className="alv-closing-luminous"><LuminousField variant="closing" /></div>
           <div className="alv-closing-construction"><Construction ticks={false} trajectory={false} axis={false} animate={false} /></div>
           <div className="alv-col">
             <h2 id="alv-closing-title" className="alv-display">Go further.</h2>
             <p className="alv-lede">Create an account, then choose the plan that fits your work.</p>
             <div className="alv-actions">
-              <PublicAction href="/sign-up">Create account</PublicAction>
+              <PublicAction href="/sign-up">Start for free</PublicAction>
               <PublicAction href="/download" secondary>Download for Mac</PublicAction>
             </div>
           </div>

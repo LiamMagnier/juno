@@ -108,7 +108,7 @@ export function ResearchRecap({
       <header className="rf-rise" style={{ ["--i" as string]: 0 }}>
         <div className="rf-annot flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 whitespace-nowrap text-foreground">{FEATURE_NAMES.research.label}</span>
+            <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{FEATURE_NAMES.research.label}</span>
             <span aria-hidden>·</span>
             <span className="rf-verdict" data-tone={tone}>{verdict}</span>
           </span>
@@ -157,7 +157,7 @@ export function ResearchRecap({
       </dl>
 
       {audit && (
-        <p className="rf-audit rf-rise" style={{ ["--i" as string]: 3 }}>
+        <p className="rf-audit rf-rise" data-clean={auditClean ? "true" : undefined} style={{ ["--i" as string]: 3 }}>
           <ShieldCheck className={cn("size-4 shrink-0", auditClean ? "text-foreground" : "text-[hsl(var(--attention))]")} aria-hidden />
           <span>{auditHeadline(audit)}</span>
         </p>

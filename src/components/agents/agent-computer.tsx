@@ -443,6 +443,8 @@ export function AgentComputerOverlay({
   const waking = status === "starting" || status === "resting";
   const isPaused = telemetry?.status === "paused" || status === "resting";
   const posterUrl = computer?.hasPoster ? `/api/agents/${encodeURIComponent(agent.id)}/computer/poster` : null;
+  const computerProviderName = (computer as { provider?: string } | null)?.provider;
+  const isBuiltin = computerProviderName === "builtin" || (telemetry?.driver as string | undefined) === "builtin";
   const terminalRunId = work.run?.id ?? null;
   const telemetryLine = telemetry
     ? `${telemetry.driver} · ${telemetry.memoryMb}/${telemetry.memoryLimitMb} MB · ${telemetry.pids} PIDs`
@@ -496,7 +498,7 @@ export function AgentComputerOverlay({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {status === "awake" ? (
+          {status === "awake" && !isBuiltin ? (
             <SegmentedControl
               value={inControl ? "control" : "watch"}
               onChange={(next) => {
@@ -573,7 +575,7 @@ export function AgentComputerOverlay({
                   Resume
                 </DropdownMenuItem>
               ) : null}
-              {status === "awake" ? (
+              {status === "awake" && !isBuiltin ? (
                 <DropdownMenuItem onSelect={openInWindow}>Open in a new window</DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onSelect={() => setControlsOpen(true)}>
@@ -630,41 +632,49 @@ export function AgentComputerOverlay({
               )}
             >
               {status === "awake" ? (
-                <ComputerViewer
-                  agentId={agent.id}
-                  agentName={agent.name}
-                  initialMode={mode}
-                  mode={mode}
-                  inputTools
-                  posterUrl={posterUrl}
-                  onModeChange={setMode}
-                  onConnected={(connected) => {
-                    if (connected === "control") {
-                      setControlConnected(true);
-                      announce("You have control");
-                      if (recordOnControl.current) {
-                        recordOnControl.current = false;
-                        void teach.start();
+                isBuiltin ? (
+                  <BuiltinDesktopSurface
+                    agentId={agent.id}
+                    agentName={agent.name}
+                    onChanged={() => void session.refresh()}
+                  />
+                ) : (
+                  <ComputerViewer
+                    agentId={agent.id}
+                    agentName={agent.name}
+                    initialMode={mode}
+                    mode={mode}
+                    inputTools
+                    posterUrl={posterUrl}
+                    onModeChange={setMode}
+                    onConnected={(connected) => {
+                      if (connected === "control") {
+                        setControlConnected(true);
+                        announce("You have control");
+                        if (recordOnControl.current) {
+                          recordOnControl.current = false;
+                          void teach.start();
+                        }
+                      } else {
+                        setControlConnected(false);
                       }
-                    } else {
+                    }}
+                    onComputer={(next) => {
+                      if (next) session.setComputer(next);
+                    }}
+                    onControlLost={(message) => {
+                      if (handingBack.current) return;
+                      takeover.current = null;
                       setControlConnected(false);
-                    }
-                  }}
-                  onComputer={(next) => {
-                    if (next) session.setComputer(next);
-                  }}
-                  onControlLost={(message) => {
-                    if (handingBack.current) return;
-                    takeover.current = null;
-                    setControlConnected(false);
-                    setNotice(message);
-                    announce(message);
-                  }}
-                  onFreeze={(next) => {
-                    setFreeze(next);
-                    if (next === "failed") announce(freezeFailedLine(agent.name));
-                  }}
-                />
+                      setNotice(message);
+                      announce(message);
+                    }}
+                    onFreeze={(next) => {
+                      setFreeze(next);
+                      if (next === "failed") announce(freezeFailedLine(agent.name));
+                    }}
+                  />
+                )
               ) : (
                 <ComputerPoster agent={agent} computer={computer} status={status} />
               )}
@@ -732,7 +742,17 @@ export function AgentComputerOverlay({
             )}
             <div className="flex items-center gap-2">
               {status === "awake" ? (
-                inControl ? (
+                isBuiltin ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="rounded-full px-5 coarse:min-h-11"
+                    loading={busy === "sleep"}
+                    onClick={() => void run("sleep")}
+                  >
+                    Put to sleep
+                  </Button>
+                ) : inControl ? (
                   <>
                     {teach.state.enabled && mode === "control" && controlConnected && !teach.state.recording ? (
                       <Button
@@ -1163,4 +1183,266 @@ function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+interface BuiltinLogEntry {
+  id: number;
+  kind: "cmd" | "url" | "click" | "err";
+  input: string;
+  output: string;
+  exitCode?: number;
+  durationMs?: number;
+}
+
+/**
+ * Interactive built-in sandbox desktop surface (used when `provider === "builtin"`
+ * with no VNC stream). Displays the live 1280x800 rendered JPEG frame, forwards
+ * pointer clicks, provides a safe URL preview bar, and executes sandboxed shell
+ * commands via `POST /api/agents/[id]/computer/exec`.
+ */
+export function BuiltinDesktopSurface({
+  agentId,
+  agentName,
+  onChanged,
+}: {
+  agentId: string;
+  agentName: string;
+  onChanged?: () => void;
+}) {
+  const [frameVersion, setFrameVersion] = React.useState(() => Date.now());
+  const [command, setCommand] = React.useState("");
+  const [urlInput, setUrlInput] = React.useState("");
+  const [running, setRunning] = React.useState(false);
+  const [openingUrl, setOpeningUrl] = React.useState(false);
+  const [logs, setLogs] = React.useState<BuiltinLogEntry[]>([]);
+  const nextId = React.useRef(1);
+  const logEndRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    const timer = window.setInterval(() => {
+      if (!active) return;
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        setFrameVersion(Date.now());
+      }
+    }, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [agentId]);
+
+  React.useEffect(() => {
+    logEndRef.current?.scrollIntoView({ block: "nearest" });
+  }, [logs.length]);
+
+  const shellUrl = `/api/agents/${encodeURIComponent(agentId)}/computer/exec`;
+  const frameSrc = `/api/agents/${encodeURIComponent(agentId)}/computer/poster?live=1&v=${frameVersion}`;
+
+  const pushLog = (entry: Omit<BuiltinLogEntry, "id">) => {
+    const id = nextId.current++;
+    setLogs((prev) => [...prev.slice(-39), { id, ...entry }]);
+  };
+
+  const handleFrameClick = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = Math.round(((event.clientX - rect.left) / rect.width) * 1280);
+    const y = Math.round(((event.clientY - rect.top) / rect.height) * 800);
+    try {
+      const res = await fetch(shellUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "click", x, y, button: "left" }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { frameVersion?: number; message?: string };
+      if (!res.ok) {
+        if (data.message) pushLog({ kind: "err", input: `click(${x}, ${y})`, output: data.message });
+        return;
+      }
+      setFrameVersion(data.frameVersion ?? Date.now());
+    } catch {
+      // Quietly retry on next refresh.
+    }
+  };
+
+  const submitCommand = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = command.trim();
+    if (!trimmed || running) return;
+    setRunning(true);
+    setCommand("");
+    try {
+      const res = await fetch(shellUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command: trimmed }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        stdout?: string;
+        stderr?: string;
+        exitCode?: number;
+        durationMs?: number;
+        frameVersion?: number;
+        message?: string;
+      };
+      if (!res.ok) {
+        pushLog({
+          kind: "err",
+          input: trimmed,
+          output: data.message || "Command failed.",
+        });
+      } else {
+        const combined = [data.stdout, data.stderr].filter(Boolean).join("\n").trim();
+        pushLog({
+          kind: data.exitCode && data.exitCode !== 0 ? "err" : "cmd",
+          input: trimmed,
+          output: combined || "(no output)",
+          exitCode: data.exitCode,
+          durationMs: data.durationMs,
+        });
+        setFrameVersion(data.frameVersion ?? Date.now());
+        onChanged?.();
+      }
+    } catch {
+      pushLog({ kind: "err", input: trimmed, output: "Could not reach the sandbox." });
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const submitUrl = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const raw = urlInput.trim();
+    if (!raw || openingUrl) return;
+    const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    setOpeningUrl(true);
+    try {
+      const res = await fetch(shellUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "open_url", url: normalized }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        title?: string;
+        url?: string;
+        frameVersion?: number;
+        message?: string;
+      };
+      if (!res.ok) {
+        pushLog({ kind: "err", input: normalized, output: data.message || "Could not open URL." });
+      } else {
+        pushLog({
+          kind: "url",
+          input: data.url ?? normalized,
+          output: data.title ? `Opened “${data.title}”` : "Opened page preview",
+        });
+        setUrlInput("");
+        setFrameVersion(data.frameVersion ?? Date.now());
+      }
+    } catch {
+      pushLog({ kind: "err", input: normalized, output: "Could not reach the sandbox." });
+    } finally {
+      setOpeningUrl(false);
+    }
+  };
+
+  return (
+    <div
+      data-builtin-desktop={agentId}
+      className="flex flex-col bg-surface-2"
+    >
+      <form
+        onSubmit={(e) => void submitUrl(e)}
+        className="flex items-center gap-2 border-b border-hairline bg-surface-1 px-3 py-2"
+      >
+        <input
+          type="text"
+          value={urlInput}
+          onChange={(e) => setUrlInput(e.target.value)}
+          placeholder="Open URL preview (https://…)"
+          aria-label={`Open URL in ${agentName}’s desktop`}
+          className="h-7 min-w-0 flex-1 rounded-control border border-hairline bg-background px-2.5 text-caption text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring/40"
+        />
+        <Button type="submit" size="sm" variant="ghost" loading={openingUrl} className="h-7 shrink-0 px-2.5 text-caption">
+          Open
+        </Button>
+      </form>
+
+      <button
+        type="button"
+        onClick={(e) => void handleFrameClick(e)}
+        aria-label={`${agentName}’s live desktop frame. Click to interact.`}
+        className="relative block aspect-[16/10] w-full cursor-crosshair overflow-hidden bg-[#0b0f14] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={frameSrc}
+          alt={`${agentName}’s sandbox desktop`}
+          className="block h-full w-full select-none object-cover"
+          draggable={false}
+        />
+      </button>
+
+      <form
+        onSubmit={(e) => void submitCommand(e)}
+        className="flex items-center gap-2 border-t border-hairline bg-surface-1 px-3 py-2"
+      >
+        <span className="shrink-0 font-mono text-caption text-muted-foreground" aria-hidden="true">
+          $
+        </span>
+        <input
+          type="text"
+          value={command}
+          onChange={(e) => setCommand(e.target.value)}
+          placeholder="Run command in /home/agent/work…"
+          aria-label={`Run shell command on ${agentName}’s computer`}
+          autoComplete="off"
+          spellCheck={false}
+          className="h-7 min-w-0 flex-1 bg-transparent font-mono text-caption text-foreground placeholder:text-muted-foreground focus:outline-none"
+        />
+        <Button type="submit" size="sm" variant="outline" loading={running} className="h-7 shrink-0 rounded-full px-3 text-caption">
+          Run
+        </Button>
+      </form>
+
+      {logs.length > 0 ? (
+        <div
+          role="log"
+          aria-label={`${agentName}’s command output`}
+          className="max-h-36 overflow-y-auto border-t border-hairline bg-[#0b0f14] px-3 py-2 font-mono text-micro text-[#cbd5e1]"
+        >
+          {logs.map((entry) => (
+            <div key={entry.id} className="py-1">
+              <div className="flex items-center justify-between gap-2 text-[#94a3b8]">
+                <span className="truncate">
+                  {entry.kind === "url" ? "→ " : "$ "}
+                  {entry.input}
+                </span>
+                {entry.exitCode !== undefined ? (
+                  <span
+                    className={cn(
+                      "shrink-0 tabular-nums",
+                      entry.exitCode === 0 ? "text-[#34d399]" : "text-[#fca5a5]",
+                    )}
+                  >
+                    exit {entry.exitCode}
+                  </span>
+                ) : null}
+              </div>
+              <pre
+                className={cn(
+                  "mt-0.5 whitespace-pre-wrap break-words",
+                  entry.kind === "err" ? "text-[#fca5a5]" : "text-[#e2e8f0]",
+                )}
+              >
+                {entry.output}
+              </pre>
+            </div>
+          ))}
+          <div ref={logEndRef} />
+        </div>
+      ) : null}
+    </div>
+  );
 }

@@ -1,32 +1,26 @@
 /**
- * Alevr Line: bespoke, hand-drawn icon set with per-part hover micro-motion.
+ * Alevr Line: static 24×24 SVG icon geometry derived from Lucide (v1.22.0).
  *
- * Pure data, zero React, zero runtime dependencies — safe for Server Components,
- * static SSR, tests, and native asset pipelines.
+ * Pure data, zero React, zero runtime dependencies, zero runtime import of
+ * `lucide-react` — 100% safe for Server Components, static SSR, tests, and
+ * native asset pipelines.
  *
- * THE GRID & OPTICAL CRAFT (Claude-caliber warm-geometric minimalism):
- *   - 24×24 viewBox, live area 3..21 (18u optical canvas), optical centre (12, 12).
- *   - Visual-mass equalization: circles sit at r = 8.25–8.5 (16.5–17u diameter)
- *     to match 15–16u squares and 13×18 pages in perceived weight.
- *   - Warm continuous corners: 2.25u–2.5u on primary containers, 1.25u–2u on
- *     compact sub-shapes, round caps and round joins everywhere.
- *   - Shared geometric builders (`pencil`, `slider`, `ringedPlanet`, `gear`,
- *     `BUBBLE`, `PAGE`, `FOLDER_*`) ensure one unmistakable hand across the
- *     entire product.
- *   - True negative-space knockouts on every slashed/layered glyph (zero `<mask>`
- *     DOM IDs, zero ID collisions across hidden or repeated instances).
- *   - True filled `"on"` drawings (`on?: string`) for stateful controls
- *     (pin, star, bookmark, thumbs, play, pause, stop, chat, square, circle,
- *     heart, shield, bell, check-circle).
+ * Calm, crisp static icons with zero hover motion (no `m` gestures, no
+ * rotating `+`, no `<mask>`, zero DOM `id=`). Filled `on` variants preserve
+ * solid active states for stateful controls (pin, star, heart, bookmark,
+ * thumbs, play, pause, stop, chat, square, circle, shield, bell, check-circle).
  *
- * PER-PART MICRO-MOTION (`m` -> `data-m`, played by `signature.css §6`):
- *   - Each drawing separates its moving part(s) (`.gm`, `.gm2`, `.gw`, `.gink`,
- *     `.gtrack`, `.gdraw`, `.gline`) around true mechanical pivots (`MO`/`M2O`).
- *   - Held poses ease out smoothly and reverse seamlessly on pointer leave;
- *     one-shots (`beat`, `hop`, `swing`, `wave`, `dots`, `ripple`, `draw`,
- *     `lines`, `pop`, `blink`, `wiggle`) return cleanly to rest.
+ * LICENSE:
+ *   Icon geometry extracted from lucide-react v1.22.0 (ISC License).
+ *   Copyright (c) 2026 Lucide Icons and Contributors.
+ *   Icons derived from Feather are under the MIT License.
+ *   Copyright (c) 2013-present Cole Bemis.
+ *   Permission to use, copy, modify, and/or distribute this software for any
+ *   purpose with or without fee is hereby granted, provided that the above
+ *   copyright notice and this permission notice appear in all copies.
  */
 
+/** Kept for call-site type compatibility; icons are calm and static with zero hover motion. */
 export type GlyphMotion =
   | "r" | "l" | "u" | "d" | "ne"
   | "rot" | "turn" | "spin" | "ccw" | "cw"
@@ -38,655 +32,317 @@ export type GlyphMotion =
 export type Glyph = {
   /** Inner SVG markup on the 24-unit grid. */
   b: string;
-  /** The per-part hover gesture (`data-m`). */
+  /** Optional gesture token (unused in the calm static set; omitted when undefined). */
   m?: GlyphMotion;
   /** The solid filled "on" drawing (pinned, starred, active, liked). */
   on?: string;
 };
 
-// --- primitives ------------------------------------------------------------
-
-const P = (...d: string[]) => d.map((x) => `<path d="${x}"/>`).join("");
-const R = (x: number, y: number, w: number, h: number, r = 2.5) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
-const C = (cx: number, cy: number, r: number) => `<circle cx="${cx}" cy="${cy}" r="${r}"/>`;
-/** Optical point: filled, zero stroke. */
-const D = (cx: number, cy: number, r = 1.1) => `<circle class="gd" cx="${cx}" cy="${cy}" r="${r}"/>`;
-/** Filled shape for an "on" drawing. */
-const F = (d: string) => `<path class="gf" d="${d}"/>`;
-/** Primary moving part. */
-const M = (...parts: string[]) => `<g class="gm">${parts.join("")}</g>`;
-/** Secondary moving part (paired gestures: spread, peel, shift, squeeze, swing). */
-const M2 = (...parts: string[]) => `<g class="gm2">${parts.join("")}</g>`;
-/** Stroke that draws itself along its normalized path length. */
-const DRAW = (d: string) => `<path class="gdraw" pathLength="1" d="${d}"/>`;
-/** Ink trail left behind a writing pen: transparent at rest, drawn on `write`. */
-const INK = (d: string) => `<path class="gink" pathLength="1" d="${d}"/>`;
-/** Moving part pivoted around its own mechanical hinge rather than (12, 12). */
-const MO = (x: number, y: number, ...parts: string[]) =>
-  `<g class="gm" style="transform-origin:${x}px ${y}px">${parts.join("")}</g>`;
-const M2O = (x: number, y: number, ...parts: string[]) =>
-  `<g class="gm2" style="transform-origin:${x}px ${y}px">${parts.join("")}</g>`;
-const flipY = (inner: string) => `<g transform="matrix(1 0 0 -1 0 24)">${inner}</g>`;
-
-/** Round coordinates to 2 decimal places so SVG markup stays crisp and deterministic. */
-const n2 = (v: number) => String(Math.round(v * 100) / 100);
-
-/**
- * Shared 45° diagonal pencil pointing down-left: tip at (x, y), tapered nib `cone`,
- * shaft half-width `half`, rounded cap at `length`, optional ferrule band at `band`.
- * Keeps New chat, Edit, Edit3, and SquarePen in one identical hand.
- */
-function pencil(x: number, y: number, length: number, half: number, cone: number, band?: number): string {
-  const s = Math.SQRT1_2;
-  const at = (a: number, b: number) => `${n2(x + (a + b) * s)} ${n2(y + (b - a) * s)}`;
-  const body = `M${x} ${y}L${at(cone, half)}L${at(length, half)}A${half} ${half} 0 0 0 ${at(length, -half)}L${at(cone, -half)}Z`;
-  return band ? `${body}M${at(band, half)}L${at(band, -half)}` : body;
-}
-
-/**
- * Precision slider track split cleanly around its knob via dashoffset (`--o0` -> `--o1`)
- * so the gap travels in exact lockstep with the sliding knob (`--kx`).
- */
-function slider(y: number, x0: number, x1: number, knob: number, moved: number, r: number, part: "gm" | "gm2"): string {
-  const len = x1 - x0;
-  const gap = 2 * (r + 0.55);
-  const dash = len + gap;
-  const offset = (k: number) => n2(dash - (k - x0) + gap / 2);
-  return (
-    `<path class="gtrack" pathLength="${n2(len)}" style="stroke-dasharray:${n2(dash)} ${n2(gap)};--o0:${offset(knob)};--o1:${offset(moved)}" d="M${x0} ${y}H${x1}"/>` +
-    `<g class="${part}" style="--kx:${n2(moved - knob)}px">${C(knob, y, r)}</g>`
-  );
-}
-
-/**
- * Orbit: stationary central planet with a tilted elliptical orbital ring and satellite
- * wrapped in `.gm` so the orbital ring rotates smoothly around the planet on hover.
- */
-function orbitGlyph(planet: number, rx: number, ry: number, tilt: number): string {
-  const air = 1.65;
-  const back = Math.sqrt(((planet + air) ** 2 - ry ** 2) / (rx ** 2 - ry ** 2));
-  const ringPt = (t: number) => `${n2(12 + rx * Math.cos(t))} ${n2(12 + ry * Math.sin(t))}`;
-  const t1 = -Math.acos(back);
-  const t2 = -(Math.PI - Math.acos(back));
-  const ringArc = `M${ringPt(t1)}A${rx} ${ry} 0 1 1 ${ringPt(t2)}`;
-  const satAngle = 0.62;
-  const sx = Number(n2(12 + rx * Math.cos(satAngle)));
-  const sy = Number(n2(12 + ry * Math.sin(satAngle)));
-  return C(12, 12, planet) + M(`<g transform="rotate(${tilt} 12 12)">${P(ringArc)}${D(sx, sy, 1.25)}</g>`);
-}
-
-const dashed = (inner: string) => `<g class="gdash">${inner}</g>`;
-const wave = (...bars: string[]) => bars.map((d, i) => `<g class="gw" style="--i:${i}"><path d="${d}"/></g>`).join("");
-
-/** Precision gear silhouette: n teeth, tip radius Rt, root radius r, tip half-angle and flank width (deg). */
-function gear(n: number, Rt: number, r: number, tip: number, flank: number): string {
-  const pt = (rad: number, deg: number) => {
-    const a = ((deg - 90) * Math.PI) / 180;
-    return `${(12 + rad * Math.cos(a)).toFixed(2)} ${(12 + rad * Math.sin(a)).toFixed(2)}`;
-  };
-  const step = 360 / n;
-  let d = "";
-  for (let k = 0; k < n; k++) {
-    const t = k * step;
-    const a0 = t - tip - flank;
-    d += k === 0 ? `M${pt(r, a0)}` : ` A${r} ${r} 0 0 1 ${pt(r, a0)}`;
-    d += ` L${pt(Rt, t - tip)} A${Rt} ${Rt} 0 0 1 ${pt(Rt, t + tip)} L${pt(r, t + tip + flank)}`;
-  }
-  d += ` A${r} ${r} 0 0 1 ${pt(r, -tip - flank)}Z`;
-  return d;
-}
-
-// --- shared silhouettes ----------------------------------------------------
-
-const BUBBLE = "M7.8 18.87A8.35 8.35 0 1 0 4.15 14.5Q4.18 17.55 3.55 20.15Q5.85 20 7.8 18.87Z";
-const SQUARE_BUBBLE = "M6.5 4.25h11a2.25 2.25 0 0 1 2.25 2.25v8a2.25 2.25 0 0 1-2.25 2.25H9.3L4.75 20v-3.3A2.25 2.25 0 0 1 4.25 14.5v-8A2.25 2.25 0 0 1 6.5 4.25Z";
-const PAGE = "M13.75 3.25H7.5a2.25 2.25 0 0 0-2.25 2.25v13a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25V8.25Z";
-const PAGE_FOLD = "M13.75 3.25V7.25a1 1 0 0 0 1 1h4";
-const FOLDER = "M3.5 7.25A2.25 2.25 0 0 1 5.75 5h3.3a2 2 0 0 1 1.48.65l1.02 1.15a2 2 0 0 0 1.48.65h5.22A2.25 2.25 0 0 1 20.5 9.7v7.55a2.25 2.25 0 0 1-2.25 2.25H5.75A2.25 2.25 0 0 1 3.5 17.25Z";
-/** Folder back (with index tab) and separate front cover with generous air so the cover lifts cleanly on `open`. */
-const FOLDER_BACK = "M5.75 19.5A2.25 2.25 0 0 1 3.5 17.25V6.75A2.25 2.25 0 0 1 5.75 4.5h3.35a2 2 0 0 1 1.48.65l1.02 1.15a2 2 0 0 0 1.48.65h5.17a2.25 2.25 0 0 1 2.25 2.25v1.3";
-const FOLDER_FRONT = "M3.5 10.5h17v6.75a2.25 2.25 0 0 1-2.25 2.25H5.75A2.25 2.25 0 0 1 3.5 17.25Z";
-const MONITOR = R(3, 4.25, 18, 12.25, 2.5) + P("M12 16.5V20", "M8 20h8");
-const CLOUD = "M7.5 19h9.25a4.25 4.25 0 0 0 .55-8.46A5.75 5.75 0 0 0 6.2 9.6 4.75 4.75 0 0 0 7.5 19Z";
-const SHIELD = "M12 3.5l7 2.55v5.2c0 4.5-2.9 7.75-7 9.25-4.1-1.5-7-4.75-7-9.25v-5.2Z";
-const RING = C(12, 12, 8.5);
-const LOOP_CCW = "M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9";
-const PLAY = "M8 5.4v13.2a1 1 0 0 0 1.5.86l10.4-6.6a1 1 0 0 0 0-1.7L9.5 4.54A1 1 0 0 0 8 5.4Z";
-const STAR = "M12 3.8l2.45 5 5.5.8-3.98 3.88.94 5.48L12 16.36l-4.91 2.6.94-5.48L4.05 9.6l5.5-.8Z";
-const HEART = "M12 19.75s-7.5-4.7-7.5-10a4.35 4.35 0 0 1 7.5-3 4.35 4.35 0 0 1 7.5 3c0 5.3-7.5 10-7.5 10Z";
-const PIN = "M9.5 3.5h5M10.25 3.5v5.25L7.25 12.5v2h9.5v-2l-3-3.75V3.5";
-const THUMB = "M7 10.5l3.6-6.6a2.1 2.1 0 0 1 3.75 1.6l-.85 3.75h4.75a2.2 2.2 0 0 1 2.13 2.75l-1.55 6.1A2.4 2.4 0 0 1 16.5 20H7Z";
-const THUMB_CUFF = R(3, 10, 4, 10, 1.5);
-const BOT = R(4.5, 8, 15, 11.5, 3.5) + P("M12 8V5") + D(12, 4.25, 1.2) + P("M3 12.5v2.75", "M21 12.5v2.75");
-const PANEL_BOX = R(3, 4, 18, 16, 2.5);
-const BELL_BODY = "M5 17h14c-1.2-1.25-1.75-2.75-1.75-4.75V9.25a5.25 5.25 0 0 0-10.5 0v3C6.75 14.25 6.2 15.75 5 17Z";
-const BOOKMARK_BODY = "M7 3.5h10a1.75 1.75 0 0 1 1.75 1.75v15.25L12 16.5l-6.75 4V5.25A1.75 1.75 0 0 1 7 3.5Z";
-const HEARTBEAT = "M3.25 12h3.5l2.6-6.5 5.1 13 2.8-6.5h3.5";
-const SLASH = "M3.5 3.5l17 17";
-
-// --- the drawings, by concept ----------------------------------------------
-
 export const GLYPHS: Record<string, Glyph> = {
-  // places & navigation
   chat: {
-    b: MO(3.55, 20.15, P(BUBBLE)),
-    on: MO(3.55, 20.15, F(BUBBLE)),
-    m: "tilt",
+    b: "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>",
+    on: "<path class=\"gf\" d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>",
   },
-  chats: {
-    b: P("M8.5 8V6.25a2.5 2.5 0 0 1 2.5-2.5h7a2.5 2.5 0 0 1 2.5 2.5v5.25a2.5 2.5 0 0 1-2.5 2.5h-.75") +
-      MO(4.75, 20, P("M3.5 10.75a2.5 2.5 0 0 1 2.5-2.5h7.25a2.5 2.5 0 0 1 2.5 2.5v4.5a2.5 2.5 0 0 1-2.5 2.5H9.25L5 20.25v-2.5a2.5 2.5 0 0 1-1.5-2.5Z")),
-    m: "tilt",
-  },
-  "chat-question": {
-    b: MO(3.55, 20.15, P(BUBBLE, "M9.75 9.75a2.25 2.25 0 1 1 3.1 2.08c-.5.22-.85.64-.85 1.17v.25") + D(12, 15.6, 0.95)),
-    m: "tilt",
-  },
-  "new-chat": {
-    b: P("M12.25 4.25H6.5A2.5 2.5 0 0 0 4 6.75v10.75A2.5 2.5 0 0 0 6.5 20h10.75a2.5 2.5 0 0 0 2.5-2.5v-5.75") +
-      INK("M8.6 16.75h2.9") +
-      M(P(pencil(9.5, 14.5, 12.2, 1.55, 2.7))),
-    m: "write",
-  },
-  code: {
-    b: M(P("M7.75 7.5L3.5 12l4.25 4.5")) + M2(P("M16.25 7.5L20.5 12l-4.25 4.5")),
-    m: "spread",
-  },
-  design: {
-    // Cut-paper stacked rounded square over optically balanced circle (clean negative-space separation).
-    b: M2(P("M9.35 8.65A5.35 5.35 0 1 1 15.35 14.65")) + M(R(4, 9.75, 10.25, 10.25, 2.25)),
-    m: "peel",
-  },
-  library: {
-    // Three airy Claude-grade books (two upright sharing one crisp spine + one leaning right at 13°) with wide open interiors.
-    b: R(3.25, 4.25, 4.35, 15.75, 1) +
-      P("M7.6 6h3.25a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7.6") +
-      MO(14.0, 19.6, `<g transform="rotate(13 14.0 19.6)">${R(14.0, 6.2, 3.85, 13.4, 1)}</g>`),
-    m: "lean",
-  },
-  projects: {
-    // Architectural stacked-cards folder (Claude-grade): crisp rounded back card peeking cleanly above an airy open front card.
-    b: P("M6.25 8V6.25A2.25 2.25 0 0 1 8.5 4h7a2.25 2.25 0 0 1 2.25 2.25V8") +
-      MO(12, 20, R(3.5, 8, 17, 12, 2.5)),
-    m: "open",
-  },
-  "activity-feed": {
-    b: M(P(HEARTBEAT)),
-    m: "beat",
-  },
-  crew: {
-    b: C(9, 8, 3.25) + P("M3 19.75a6 6 0 0 1 12 0") + M(C(16.75, 8.75, 2.5), P("M15.4 14.3a4.85 4.85 0 0 1 5.6 5.45")),
-    m: "hop",
-  },
-  orbit: {
-    b: orbitGlyph(4.0, 9.25, 3.45, -24),
-    m: "orbit",
-  },
-  agent: {
-    b: BOT + `<g class="gm">${D(9.25, 13.75, 1.2)}${D(14.75, 13.75, 1.2)}</g>`,
-    m: "blink",
-  },
-
-  // call & voice
-  mic: {
-    b: M(R(9, 3.25, 6, 10.75, 3)) + P("M5.25 10.75a6.75 6.75 0 0 0 13.5 0", "M12 17.5V20.75"),
-    m: "lift",
-  },
-  "mic-off": {
-    // True negative-space knockout around the 45° slash (zero <mask> IDs).
-    b: P(
-      "M9 6.25a3 3 0 0 1 6 0v5.1",
-      "M14.8 14.0a3 3 0 0 1-5.8-.9V9.1",
-      "M5.25 10.75a6.75 6.75 0 0 0 11.4 4.9",
-      "M18.75 10.75c0 1.2-.32 2.33-.88 3.3",
-      "M12 17.5V20.75",
-      SLASH,
-    ),
-  },
-  customize: {
-    b: slider(7.5, 3.5, 20.5, 14.75, 9.25, 2.35, "gm") + slider(16.5, 3.5, 20.5, 9.25, 14.75, 2.35, "gm2"),
-    m: "slide",
-  },
+  chats: { b: "<path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"/><path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\"/>" },
+  "chat-question": { b: "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>" },
+  "new-chat": { b: "<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>" },
+  code: { b: "<path d=\"m18 16 4-4-4-4\"/><path d=\"m6 8-4 4 4 4\"/><path d=\"m14.5 4-5 16\"/>" },
+  design: { b: "<circle cx=\"9\" cy=\"9\" r=\"7\"/><circle cx=\"15\" cy=\"15\" r=\"7\"/>" },
+  library: { b: "<rect width=\"8\" height=\"18\" x=\"3\" y=\"3\" rx=\"1\"/><path d=\"M7 3v18\"/><path d=\"M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z\"/>" },
+  projects: { b: "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>" },
+  "activity-feed": { b: "<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>" },
+  crew: { b: "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>" },
+  orbit: { b: "<path d=\"M20.341 6.484A10 10 0 0 1 10.266 21.85\"/><path d=\"M3.659 17.516A10 10 0 0 1 13.74 2.152\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"19\" cy=\"5\" r=\"2\"/><circle cx=\"5\" cy=\"19\" r=\"2\"/>" },
+  agent: { b: "<path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2\"/><path d=\"M20 14h2\"/><path d=\"M15 13v2\"/><path d=\"M9 13v2\"/>" },
+  mic: { b: "<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>" },
+  "mic-off": { b: "<path d=\"M12 19v3\"/><path d=\"M15 9.34V5a3 3 0 0 0-5.68-1.33\"/><path d=\"M16.95 16.95A7 7 0 0 1 5 12v-2\"/><path d=\"M18.89 13.23A7 7 0 0 0 19 12v-2\"/><path d=\"m2 2 20 20\"/><path d=\"M9 9v3a3 3 0 0 0 5.12 2.12\"/>" },
+  customize: { b: "<path d=\"M10 5H3\"/><path d=\"M12 19H3\"/><path d=\"M14 3v4\"/><path d=\"M16 17v4\"/><path d=\"M21 12h-9\"/><path d=\"M21 19h-5\"/><path d=\"M21 5h-7\"/><path d=\"M8 10v4\"/><path d=\"M8 12H3\"/>" },
   stop: {
-    b: M(R(5.75, 5.75, 12.5, 12.5, 2.5)),
-    on: M(`<rect class="gf" x="5.75" y="5.75" width="12.5" height="12.5" rx="2.5"/>`),
-    m: "press",
+    b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>",
+    on: "<rect class=\"gf\" width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>",
   },
-  "end-call": {
-    b: M(P("M3.4 13.6c4.7-4.3 12.5-4.3 17.2 0l-.5 2.3a1.2 1.2 0 0 1-1.5.9l-2.7-.8a1.2 1.2 0 0 1-.85-1.1v-1.6a9.5 9.5 0 0 0-6.1 0v1.6a1.2 1.2 0 0 1-.85 1.1l-2.7.8a1.2 1.2 0 0 1-1.5-.9Z")),
-    m: "d",
+  "end-call": { b: "<path d=\"M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272\"/><path d=\"M22 2 2 22\"/><path d=\"M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473\"/>" },
+  "chevron-down": { b: "<path d=\"m6 9 6 6 6-6\"/>" },
+  "chevron-up": { b: "<path d=\"m18 15-6-6-6 6\"/>" },
+  "chevron-left": { b: "<path d=\"m15 18-6-6 6-6\"/>" },
+  "chevron-right": { b: "<path d=\"m9 18 6-6-6-6\"/>" },
+  "chevrons-up-down": { b: "<path d=\"m7 15 5 5 5-5\"/><path d=\"m7 9 5-5 5 5\"/>" },
+  "arrow-left": { b: "<path d=\"m12 19-7-7 7-7\"/><path d=\"M19 12H5\"/>" },
+  "arrow-right": { b: "<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>" },
+  "arrow-up": { b: "<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>" },
+  "arrow-down": { b: "<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>" },
+  "arrow-up-right": { b: "<path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/>" },
+  "arrow-up-line": { b: "<path d=\"M5 3h14\"/><path d=\"m18 13-6-6-6 6\"/><path d=\"M12 7v14\"/>" },
+  "arrow-down-line": { b: "<path d=\"M12 17V3\"/><path d=\"m6 11 6 6 6-6\"/><path d=\"M19 21H5\"/>" },
+  "corner-down-right": { b: "<path d=\"m15 10 5 5-5 5\"/><path d=\"M4 4v7a4 4 0 0 0 4 4h12\"/>" },
+  enter: { b: "<path d=\"M20 4v7a4 4 0 0 1-4 4H4\"/><path d=\"m9 10-5 5 5 5\"/>" },
+  at: { b: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8\"/>" },
+  external: { b: "<path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>" },
+  "sign-out": { b: "<path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/>" },
+  undo: { b: "<path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\"/>" },
+  redo: { b: "<path d=\"m15 14 5-5-5-5\"/><path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13\"/>" },
+  refresh: { b: "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>" },
+  retry: { b: "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>" },
+  repeat: { b: "<path d=\"m17 2 4 4-4 4\"/><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\"/><path d=\"m7 22-4-4 4-4\"/><path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>" },
+  history: { b: "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/>" },
+  expand: { b: "<path d=\"M15 3h6v6\"/><path d=\"m21 3-7 7\"/><path d=\"m3 21 7-7\"/><path d=\"M9 21H3v-6\"/>" },
+  collapse: { b: "<path d=\"m14 10 7-7\"/><path d=\"M20 10h-6V4\"/><path d=\"m3 21 7-7\"/><path d=\"M4 14h6v6\"/>" },
+  unfold: { b: "<path d=\"M12 22v-6\"/><path d=\"M12 8V2\"/><path d=\"M4 12H2\"/><path d=\"M10 12H8\"/><path d=\"M16 12h-2\"/><path d=\"M22 12h-2\"/><path d=\"m15 19-3 3-3-3\"/><path d=\"m15 5-3-3-3 3\"/>" },
+  fold: { b: "<path d=\"M12 22v-6\"/><path d=\"M12 8V2\"/><path d=\"M4 12H2\"/><path d=\"M10 12H8\"/><path d=\"M16 12h-2\"/><path d=\"M22 12h-2\"/><path d=\"m15 19-3-3-3 3\"/><path d=\"m15 5-3 3-3-3\"/>" },
+  menu: { b: "<path d=\"M4 5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 19h16\"/>" },
+  more: { b: "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>" },
+  "more-vertical": { b: "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"12\" cy=\"5\" r=\"1\"/><circle cx=\"12\" cy=\"19\" r=\"1\"/>" },
+  grip: { b: "<circle cx=\"9\" cy=\"12\" r=\"1\"/><circle cx=\"9\" cy=\"5\" r=\"1\"/><circle cx=\"9\" cy=\"19\" r=\"1\"/><circle cx=\"15\" cy=\"12\" r=\"1\"/><circle cx=\"15\" cy=\"5\" r=\"1\"/><circle cx=\"15\" cy=\"19\" r=\"1\"/>" },
+  sidebar: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>" },
+  "panel-right": { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M15 3v18\"/>" },
+  plus: { b: "<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>" },
+  minus: { b: "<path d=\"M5 12h14\"/>" },
+  close: { b: "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>" },
+  check: { b: "<path class=\"gdraw\" pathLength=\"1\" d=\"M20 6 9 17l-5-5\"/>" },
+  copy: { b: "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>" },
+  trash: { b: "<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>" },
+  archive: { b: "<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/>" },
+  unarchive: { b: "<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h2\"/><path d=\"M20 8v11a2 2 0 0 1-2 2h-2\"/><path d=\"m9 15 3-3 3 3\"/><path d=\"M12 12v9\"/>" },
+  download: { b: "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>" },
+  upload: { b: "<path d=\"M12 3v12\"/><path d=\"m17 8-5-5-5 5\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>" },
+  "cloud-upload": { b: "<path d=\"M12 13v8\"/><path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\"/><path d=\"m8 17 4-4 4 4\"/>" },
+  "file-upload": { b: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M12 12v6\"/><path d=\"m15 15-3-3-3 3\"/>" },
+  save: { b: "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\"/><path d=\"M7 3v4a1 1 0 0 0 1 1h7\"/>" },
+  send: { b: "<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/><path d=\"m21.854 2.147-10.94 10.939\"/>" },
+  share: { b: "<path d=\"M12 2v13\"/><path d=\"m16 6-4-4-4 4\"/><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/>" },
+  printer: { b: "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/>" },
+  search: { b: "<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>" },
+  research: { b: "<path d=\"M21 5H3\"/><path d=\"M10 12H3\"/><path d=\"M10 19H3\"/><circle cx=\"17\" cy=\"15\" r=\"3\"/><path d=\"m21 19-1.9-1.9\"/>" },
+  edit: { b: "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>" },
+  attach: { b: "<path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/>" },
+  document: { b: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>" },
+  "file-code": { b: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 12.5 8 15l2 2.5\"/><path d=\"m14 12.5 2 2.5-2 2.5\"/>" },
+  "file-plus": { b: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M9 15h6\"/><path d=\"M12 18v-6\"/>" },
+  zip: { b: "<path d=\"M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z\"/><path d=\"m7 16.5-4.74-2.85\"/><path d=\"m7 16.5 5-3\"/><path d=\"M7 16.5v5.17\"/><path d=\"M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z\"/><path d=\"m17 16.5-5-3\"/><path d=\"m17 16.5 4.74-2.85\"/><path d=\"M17 16.5v5.17\"/><path d=\"M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z\"/><path d=\"M12 8 7.26 5.15\"/><path d=\"m12 8 4.74-2.85\"/><path d=\"M12 13.5V8\"/>" },
+  folder: { b: "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>" },
+  "folder-open": { b: "<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\"/>" },
+  "folder-code": { b: "<path d=\"M10 10.5 8 13l2 2.5\"/><path d=\"m14 10.5 2 2.5-2 2.5\"/><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z\"/>" },
+  "folder-lock": { b: "<rect width=\"8\" height=\"5\" x=\"14\" y=\"17\" rx=\"1\"/><path d=\"M10 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v2.5\"/><path d=\"M20 17v-2a2 2 0 1 0-4 0v2\"/>" },
+  "folder-move": { b: "<path d=\"M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1\"/><path d=\"M2 13h10\"/><path d=\"m9 16 3-3-3-3\"/>" },
+  "folder-plus": { b: "<path d=\"M12 10v6\"/><path d=\"M9 13h6\"/><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>" },
+  grid: { b: "<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>" },
+  list: { b: "<path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/>" },
+  "list-plus": { b: "<path d=\"M16 5H3\"/><path d=\"M11 12H3\"/><path d=\"M16 19H3\"/><path d=\"M18 9v6\"/><path d=\"M21 12h-6\"/>" },
+  "list-minus": { b: "<path d=\"M16 5H3\"/><path d=\"M11 12H3\"/><path d=\"M16 19H3\"/><path d=\"M21 12h-6\"/>" },
+  plan: { b: "<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>" },
+  image: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>" },
+  "image-plus": { b: "<path d=\"M16 5h6\"/><path d=\"M19 2v6\"/><path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/>" },
+  "image-off": { b: "<path d=\"M2 2 22 22\"/><path d=\"M10.41 10.41a2 2 0 1 1-2.83-2.83\"/><path d=\"M13.5 13.5 6 21\"/><path d=\"M18 12 21 15\"/><path d=\"M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59\"/><path d=\"M21 15V5a2 2 0 0 0-2-2H9\"/>" },
+  camera: { b: "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>" },
+  film: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M7 3v18\"/><path d=\"M3 7.5h4\"/><path d=\"M3 12h18\"/><path d=\"M3 16.5h4\"/><path d=\"M17 3v18\"/><path d=\"M17 7.5h4\"/><path d=\"M17 16.5h4\"/>" },
+  clapperboard: { b: "<path d=\"m12.296 3.464 3.02 3.956\"/><path d=\"M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z\"/><path d=\"M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><path d=\"m6.18 5.276 3.1 3.899\"/>" },
+  video: { b: "<path d=\"m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5\"/><rect x=\"2\" y=\"6\" width=\"14\" height=\"12\" rx=\"2\"/>" },
+  music: { b: "<circle cx=\"8\" cy=\"18\" r=\"4\"/><path d=\"M12 18V2l7 4\"/>" },
+  voice: { b: "<path d=\"M2 10v3\"/><path d=\"M6 6v11\"/><path d=\"M10 3v18\"/><path d=\"M14 8v7\"/><path d=\"M18 5v13\"/><path d=\"M22 10v3\"/>" },
+  "read-aloud": { b: "<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"/><path d=\"M16 9a5 5 0 0 1 0 6\"/><path d=\"M19.364 18.364a9 9 0 0 0 0-12.728\"/>" },
+  play: {
+    b: "<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>",
+    on: "<path class=\"gf\" d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>",
   },
-
-  // direction & navigation
-  "chevron-down": { b: M(P("M7 9.75l5 5 5-5")), m: "d" },
-  "chevron-up": { b: M(P("M7 14.25l5-5 5 5")), m: "u" },
-  "chevron-left": { b: M(P("M14.25 7l-5 5 5 5")), m: "l" },
-  "chevron-right": { b: M(P("M9.75 7l5 5-5 5")), m: "r" },
-  "chevrons-up-down": { b: M(P("M8 9.25l4-4 4 4")) + M2(P("M8 14.75l4 4 4-4")), m: "squeeze" },
-  "arrow-left": { b: M(P("M19 12H5", "M11 6l-6 6 6 6")), m: "l" },
-  "arrow-right": { b: M(P("M5 12h14", "M13 6l6 6-6 6")), m: "r" },
-  "arrow-up": { b: M(P("M12 19.25V4.75", "M6.25 10.5L12 4.75l5.75 5.75")), m: "u" },
-  "arrow-down": { b: M(P("M12 4.75v14.5", "M6.25 13.5L12 19.25l5.75-5.75")), m: "d" },
-  "arrow-up-right": { b: M(P("M7 17L17 7", "M8.5 7H17v8.5")), m: "ne" },
-  "arrow-up-line": { b: P("M5 4.25h14") + M(P("M12 19.75V9", "M7 13.5l5-5 5 5")), m: "u" },
-  "arrow-down-line": { b: P("M5 19.75h14") + M(P("M12 4.25V15", "M7 10.5l5 5 5-5")), m: "d" },
-  "corner-down-right": { b: P("M5 5v6a2.75 2.75 0 0 0 2.75 2.75H19") + M(P("M15 9.75l4 4-4 4")), m: "r" },
-  enter: { b: P("M19 5v6a2.75 2.75 0 0 1-2.75 2.75H5") + M(P("M9 9.75l-4 4 4 4")), m: "l" },
-  at: { b: C(12, 12, 3.5) + P("M15.5 12v1.25a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.4 6.8"), m: "turn" },
-  external: { b: P("M10.5 4.5H7a2.5 2.5 0 0 0-2.5 2.5v10A2.5 2.5 0 0 0 7 19.5h10a2.5 2.5 0 0 0 2.5-2.5v-3.5") + M(P("M14.5 4.5h5v5", "M19.5 4.5l-8 8")), m: "ne" },
-  "sign-out": { b: P("M10 4.5H7a2.5 2.5 0 0 0-2.5 2.5v10A2.5 2.5 0 0 0 7 19.5h3") + M(P("M15.5 8l4 4-4 4", "M19.5 12h-10")), m: "r" },
-  undo: { b: M(P("M9 14L4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11")), m: "l" },
-  redo: { b: M(P("M15 14l5-5-5-5", "M20 9H9.5a5.5 5.5 0 0 0 0 11H13")), m: "r" },
-  refresh: { b: M(P("M4.5 12a7.5 7.5 0 0 1 12.8-5.3L19.5 9", "M19.5 4.5V9H15", "M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4.5 15", "M4.5 19.5V15H9")), m: "spin" },
-  retry: { b: M(P(LOOP_CCW, "M4.5 4.5V9H9")), m: "ccw" },
-  repeat: { b: P("M4 11V9.5a2.75 2.75 0 0 1 2.75-2.75H19.5", "M20 13v1.5a2.75 2.75 0 0 1-2.75 2.75H4.5") + M(P("M16.5 3.75l3 3-3 3")) + M2(P("M7.5 20.25l-3-3 3-3")), m: "shift" },
-  history: { b: P(LOOP_CCW, "M4.5 4.5V9H9") + M(P("M12 8v4l2.75 1.75")), m: "turn" },
-  expand: { b: M(P("M14 4.5h5.5V10", "M19.5 4.5l-5.5 5.5")) + M2(P("M10 19.5H4.5V14", "M4.5 19.5l5.5-5.5")), m: "grow" },
-  collapse: { b: M(P("M19.5 4.5L14 10", "M14 5.5V10h4.5")) + M2(P("M4.5 19.5L10 14", "M10 18.5V14H5.5")), m: "shrink" },
-  unfold: { b: P("M4.5 12h15") + M(P("M12 9V3.5", "M9 6.5l3-3 3 3")) + M2(P("M12 15v5.5", "M9 17.5l3 3 3-3")), m: "grow" },
-  fold: { b: P("M4.5 12h15") + M(P("M12 3.5V9", "M9 6l3 3 3-3")) + M2(P("M12 20.5V15", "M9 18l3-3 3 3")), m: "shrink" },
-  menu: { b: P("M4 6.5h16", "M4 12h16", "M4 17.5h16") },
-  more: {
-    b: `<g class="gw" style="--i:0">${D(5.5, 12, 1.45)}</g><g class="gw" style="--i:1">${D(12, 12, 1.45)}</g><g class="gw" style="--i:2">${D(18.5, 12, 1.45)}</g>`,
-    m: "dots",
-  },
-  "more-vertical": {
-    b: `<g class="gw" style="--i:0">${D(12, 5.5, 1.45)}</g><g class="gw" style="--i:1">${D(12, 12, 1.45)}</g><g class="gw" style="--i:2">${D(12, 18.5, 1.45)}</g>`,
-    m: "dots",
-  },
-  grip: { b: D(9, 6, 1.25) + D(15, 6, 1.25) + D(9, 12, 1.25) + D(15, 12, 1.25) + D(9, 18, 1.25) + D(15, 18, 1.25) },
-  sidebar: { b: PANEL_BOX + M(P("M9 4v16")), m: "divide-l" },
-  "panel-right": { b: PANEL_BOX + M(P("M15 4v16")), m: "divide-r" },
-
-  // actions
-  plus: { b: M(P("M12 4.75v14.5", "M4.75 12h14.5")), m: "turn" },
-  minus: { b: P("M5 12h14") },
-  close: { b: M(P("M6.5 6.5l11 11", "M17.5 6.5l-11 11")), m: "rot" },
-  check: { b: DRAW("M4.75 12.75L9.5 17.5 19.25 7"), m: "draw" },
-  copy: { b: M2(P("M15.5 8.5V5.75a2.25 2.25 0 0 0-2.25-2.25h-7.5A2.25 2.25 0 0 0 3.5 5.75v7.5a2.25 2.25 0 0 0 2.25 2.25H8.5")) + M(R(8.5, 8.5, 12, 12, 2.25)), m: "peel" },
-  trash: {
-    b: MO(5, 6.5, P("M4 6.5h16", "M9.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v1.5")) +
-      P("M6 6.5l.85 11.7A2.4 2.4 0 0 0 9.25 20.5h5.5a2.4 2.4 0 0 0 2.4-2.3L18 6.5", "M10 10.5v6", "M14 10.5v6"),
-    m: "lid",
-  },
-  archive: { b: MO(4, 6.5, R(3.5, 4, 17, 4.5, 1.75)) + P("M5 8.5v8.75A2.75 2.75 0 0 0 7.75 20h8.5A2.75 2.75 0 0 0 19 17.25V8.5", "M10 12.5h4"), m: "lid" },
-  unarchive: { b: R(3.5, 4, 17, 4.5, 1.75) + P("M5 8.5v8.75A2.75 2.75 0 0 0 7.75 20h8.5A2.75 2.75 0 0 0 19 17.25V8.5") + M(P("M12 17.25v-5", "M9.75 14.25L12 12l2.25 2.25")), m: "u" },
-  download: { b: M(P("M12 4.25v11", "M7 10.5l5 5 5-5")) + P("M5 19.75h14"), m: "d" },
-  upload: { b: M(P("M12 15.5V4.25", "M7 9.25l5-5 5 5")) + P("M5 19.75h14"), m: "u" },
-  "cloud-upload": { b: P(CLOUD) + M(P("M12 16.5v-5", "M9.75 13.75L12 11.5l2.25 2.25")), m: "u" },
-  "file-upload": { b: P(PAGE, PAGE_FOLD) + M(P("M12 17.5v-5.75", "M9.5 14.25L12 11.75l2.5 2.5")), m: "u" },
-  save: { b: P("M4 6.75A2.75 2.75 0 0 1 6.75 4h9.75L20 7.5v9.75A2.75 2.75 0 0 1 17.25 20H6.75A2.75 2.75 0 0 1 4 17.25Z", "M8 4v3.5h6.5V4", "M8 20v-5h8v5"), m: "pop" },
-  send: { b: M(P("M20.25 3.75l-9.75 9.75", "M20.25 3.75L13.9 20.25l-3.4-6.75-6.75-3.4Z")), m: "ne" },
-  share: { b: P("M8 9.75H7a2.25 2.25 0 0 0-2.25 2.25v6.25A2.25 2.25 0 0 0 7 20.5h10a2.25 2.25 0 0 0 2.25-2.25V12A2.25 2.25 0 0 0 17 9.75h-1") + M(P("M12 14.25V3.5", "M8.25 7.25L12 3.5l3.75 3.75")), m: "u" },
-  printer: { b: P("M7 9V4.5h10V9", "M7 16.5H6a2.5 2.5 0 0 1-2.5-2.5v-2.5A2.5 2.5 0 0 1 6 9h12a2.5 2.5 0 0 1 2.5 2.5V14a2.5 2.5 0 0 1-2.5 2.5h-1") + M(R(7, 13.5, 10, 6.5, 1)), m: "d" },
-  search: { b: MO(10.75, 10.75, C(10.75, 10.75, 7), P("M15.7 15.7l4.55 4.55")), m: "tilt" },
-  research: { b: P("M4 5.5h16", "M4 10.5h5", "M4 15.5h5") + MO(15, 14, C(15, 14, 3.75), P("M17.7 16.7L20.25 19.25")), m: "tilt" },
-  edit: { b: INK("M4.25 20.75h3.2") + M(P(pencil(4.5, 19.5, 17.8, 1.75, 3.2, 13.8))), m: "write" },
-  attach: { b: M(P("M19.6 11.4l-7.4 7.4a5.1 5.1 0 0 1-7.2-7.2l8.2-8.2a3.55 3.55 0 0 1 5 5l-7.9 7.9a1.95 1.95 0 0 1-2.75-2.75l7.15-7.15")), m: "tilt" },
-
-  // files & folders
-  document: {
-    b: P(PAGE, PAGE_FOLD) + `<path class="gline" pathLength="1" style="--i:0" d="M9 12.75h6"/><path class="gline" pathLength="1" style="--i:1" d="M9 16.25h4"/>`,
-    m: "lines",
-  },
-  "file-code": { b: P(PAGE, PAGE_FOLD) + M(P("M10.5 12.25l-2 2 2 2")) + M2(P("M13.5 12.25l2 2-2 2")), m: "spread" },
-  "file-plus": { b: P(PAGE, PAGE_FOLD) + M(P("M12 11.5v5.5", "M9.25 14.25h5.5")), m: "turn" },
-  zip: { b: P("M12 3.25l8 4.4v8.7l-8 4.4-8-4.4v-8.7Z", "M4 7.65l8 4.35 8-4.35", "M12 12v8.75", "M8 5.45l8 4.4"), m: "pop" },
-  folder: { b: P(FOLDER_BACK) + MO(3, 19.75, P(FOLDER_FRONT)), m: "open" },
-  "folder-open": { b: P("M3.5 17V7.25A2.5 2.5 0 0 1 6 4.75h3.1a2 2 0 0 1 1.45.6l1.3 1.3a2 2 0 0 0 1.45.6H17.5a2.5 2.5 0 0 1 2.5 2.5v.75", "M5.35 19.5h11.9a2 2 0 0 0 1.9-1.4l1.55-5a1.8 1.8 0 0 0-1.7-2.35H7.9a2 2 0 0 0-1.9 1.4L3.5 19.5") },
-  "folder-code": { b: P(FOLDER) + M(P("M10.25 11.5L8.5 13.25l1.75 1.75")) + M2(P("M13.75 11.5l1.75 1.75-1.75 1.75")), m: "spread" },
-  "folder-lock": { b: P(FOLDER) + R(9.75, 12.25, 4.5, 3.5, 0.9) + M(P("M10.75 12.25v-.75a1.25 1.25 0 0 1 2.5 0v.75")), m: "u" },
-  "folder-move": { b: P(FOLDER) + M(P("M8.25 13.25h7", "M12.75 10.75l2.5 2.5-2.5 2.5")), m: "r" },
-  "folder-plus": { b: P(FOLDER) + M(P("M12 10.75v5", "M9.5 13.25h5")), m: "turn" },
-  grid: { b: R(4, 4, 6.5, 6.5, 2) + R(13.5, 4, 6.5, 6.5, 2) + R(4, 13.5, 6.5, 6.5, 2) + M(R(13.5, 13.5, 6.5, 6.5, 2)), m: "pop" },
-  list: { b: P("M9 6.5h11", "M9 12h11", "M9 17.5h11") + D(5, 6.5) + D(5, 12) + D(5, 17.5) },
-  "list-plus": { b: P("M4 6.5h16", "M4 12h9", "M4 17.5h7") + M(P("M18 14.5v6", "M15 17.5h6")), m: "turn" },
-  "list-minus": { b: P("M4 6.5h16", "M4 12h9", "M4 17.5h7", "M15 17.5h6") },
-  plan: { b: P("M12 6.5h8", "M12 12.5h8", "M12 18.5h8") + DRAW("M4 6.5l1.5 1.5 3-3") + P("M4 12.5l1.5 1.5 3-3") + D(6, 18.5), m: "draw" },
-
-  // media
-  image: { b: R(3.5, 4.25, 17, 15.5, 2.75) + M(C(9, 9.5, 1.65)) + P("M20.5 15.25l-4.35-4.35a1.65 1.65 0 0 0-2.33 0L5.75 19.75"), m: "u" },
-  "image-plus": { b: P("M20.5 11V7a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 7v10A2.5 2.5 0 0 0 6 19.5h6", "M3.5 16l4-4a1.5 1.5 0 0 1 2.1 0L13 15.5") + C(9, 9.5, 1.5) + M(P("M18 14v6", "M15 17h6")), m: "turn" },
-  "image-off": {
-    b: P(
-      "M7.25 4.5H18A2.5 2.5 0 0 1 20.5 7v10.25",
-      "M16.75 19.5H6A2.5 2.5 0 0 1 3.5 17V6.75",
-      "M5.25 19.5l5.75-5.75",
-      "M14.75 11.75a1.5 1.5 0 0 1 1.55.35l4.2 3.15",
-      SLASH,
-    ),
-  },
-  camera: { b: P("M4 9a2.5 2.5 0 0 1 2.5-2.5h1.4a1.5 1.5 0 0 0 1.25-.67l.8-1.16A1.5 1.5 0 0 1 11.2 4h1.6a1.5 1.5 0 0 1 1.25.67l.8 1.16a1.5 1.5 0 0 0 1.25.67h1.4A2.5 2.5 0 0 1 20 9v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17Z") + M(C(12, 12.75, 3.5)), m: "pop" },
-  film: { b: R(4, 3.5, 16, 17, 2.5) + P("M8 3.5v17", "M16 3.5v17", "M4 12h16", "M4 7.75h4", "M16 7.75h4", "M4 16.25h4", "M16 16.25h4") },
-  video: { b: R(3, 6, 13, 12, 2.5) + M(P("M16 10.5l4.2-2.6a.5.5 0 0 1 .8.4v7.4a.5.5 0 0 1-.8.4L16 13.5")), m: "r" },
-  music: { b: M(P("M9 18V6l11-2v12") + C(6.5, 18, 2.5) + C(17.5, 16, 2.5)), m: "tilt" },
-  voice: { b: wave("M4 10v4", "M8 6.75v10.5", "M12 4.25v15.5", "M16 7.5v9", "M20 10v4"), m: "wave" },
-  "read-aloud": {
-    b: P("M3.5 9.75v4.5a1.25 1.25 0 0 0 1.25 1.25H7.4l4.05 3.3a.65.65 0 0 0 1.05-.5V5.7a.65.65 0 0 0-1.05-.5L7.4 8.5H4.75A1.25 1.25 0 0 0 3.5 9.75Z") +
-      `<g class="gw" style="--i:0"><path d="M16 9.25a4 4 0 0 1 0 5.5"/></g><g class="gw" style="--i:1"><path d="M18.75 6.5a8 8 0 0 1 0 11"/></g>`,
-    m: "ripple",
-  },
-  play: { b: M(P(PLAY)), on: M(F(PLAY)), m: "r" },
   pause: {
-    b: R(6.5, 5, 3.5, 14, 1.25) + R(14, 5, 3.5, 14, 1.25),
-    on: `<rect class="gf" x="6.5" y="5" width="3.5" height="14" rx="1.25"/><rect class="gf" x="14" y="5" width="3.5" height="14" rx="1.25"/>`,
+    b: "<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/>",
+    on: "<rect class=\"gf\" x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/><rect class=\"gf\" x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/>",
   },
-  "pause-circle": { b: RING + P("M10 9v6", "M14 9v6") },
-  run: { b: RING + M(P("M10 8.9v6.2a.6.6 0 0 0 .92.5l4.9-3.1a.6.6 0 0 0 0-1l-4.9-3.1a.6.6 0 0 0-.92.5Z")), m: "r" },
-  "stop-circle": { b: RING + M(R(9, 9, 6, 6, 1.25)), m: "press" },
-  "skip-back": { b: M(P("M18.5 5.6v12.8a.8.8 0 0 1-1.25.66L8.6 12.66a.8.8 0 0 1 0-1.32l8.65-6.4a.8.8 0 0 1 1.25.66Z")) + P("M5.5 5v14"), m: "l" },
-
-  // devices
-  phone: { b: R(6.5, 3.25, 11, 17.5, 2.5) + P("M10.5 17.75h3") },
-  tablet: { b: R(4.5, 3.25, 15, 17.5, 2.5) + P("M10.5 17.75h3") },
-  laptop: { b: M(R(4.5, 5, 15, 10.5, 2)) + P("M3 19h18"), m: "lift" },
-  computer: { b: MONITOR },
-  "screen-share": { b: MONITOR + M(P("M12 13V8", "M9.5 10.5L12 8l2.5 2.5")), m: "u" },
-  "screen-off": {
-    b: P(
-      "M7.5 4.25h11A2.5 2.5 0 0 1 21 6.75v7.25a2.5 2.5 0 0 1-.4 1.35",
-      "M14.5 16.5H5.5A2.5 2.5 0 0 1 3 14V6.75c0-.6.2-1.15.55-1.58",
-      "M12 16.5V20",
-      "M8 20h8",
-      SLASH,
-    ),
+  "pause-circle": { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M10 15 10 9\"/><path d=\"M14 15 14 9\"/>" },
+  run: { b: "<path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>" },
+  "stop-circle": { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\"/>" },
+  "skip-back": { b: "<path d=\"M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z\"/><path d=\"M3 20V4\"/>" },
+  phone: { b: "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18h.01\"/>" },
+  tablet: { b: "<rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\" ry=\"2\"/><path d=\"M12 18 12.01 18\"/>" },
+  laptop: { b: "<path d=\"M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z\"/><path d=\"M20.054 15.987H3.946\"/>" },
+  computer: { b: "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><path d=\"M8 21 16 21\"/><path d=\"M12 17 12 21\"/>" },
+  "screen-share": { b: "<path d=\"m9 10 3-3 3 3\"/><path d=\"M12 13V7\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><path d=\"M12 17v4\"/><path d=\"M8 21h8\"/>" },
+  "screen-off": { b: "<path d=\"m14.5 12.5-5-5\"/><path d=\"m9.5 12.5 5-5\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><path d=\"M12 17v4\"/><path d=\"M8 21h8\"/>" },
+  screenshot: { b: "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/>" },
+  keyboard: { b: "<path d=\"M10 8h.01\"/><path d=\"M12 12h.01\"/><path d=\"M14 8h.01\"/><path d=\"M16 12h.01\"/><path d=\"M18 8h.01\"/><path d=\"M6 8h.01\"/><path d=\"M7 16h10\"/><path d=\"M8 12h.01\"/><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/>" },
+  offline: { b: "<path d=\"M12 20h.01\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/><path d=\"M5 12.859a10 10 0 0 1 5.17-2.69\"/><path d=\"M19 12.859a10 10 0 0 0-2.007-1.523\"/><path d=\"M2 8.82a15 15 0 0 1 4.177-2.643\"/><path d=\"M22 8.82a15 15 0 0 0-11.288-3.764\"/><path d=\"m2 2 20 20\"/>" },
+  selection: { b: "<path d=\"M5 3a2 2 0 0 0-2 2\"/><path d=\"M19 3a2 2 0 0 1 2 2\"/><path d=\"M21 19a2 2 0 0 1-2 2\"/><path d=\"M5 21a2 2 0 0 1-2-2\"/><path d=\"M9 3h1\"/><path d=\"M9 21h1\"/><path d=\"M14 3h1\"/><path d=\"M14 21h1\"/><path d=\"M3 9v1\"/><path d=\"M21 9v1\"/><path d=\"M3 14v1\"/><path d=\"M21 14v1\"/>" },
+  "select-area": { b: "<path d=\"M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z\"/><path d=\"M5 3a2 2 0 0 0-2 2\"/><path d=\"M19 3a2 2 0 0 1 2 2\"/><path d=\"M5 21a2 2 0 0 1-2-2\"/><path d=\"M9 3h1\"/><path d=\"M9 21h2\"/><path d=\"M14 3h1\"/><path d=\"M3 9v1\"/><path d=\"M21 9v2\"/><path d=\"M3 14v1\"/>" },
+  crop: { b: "<path d=\"M6 2v14a2 2 0 0 0 2 2h14\"/><path d=\"M18 22V8a2 2 0 0 0-2-2H2\"/>" },
+  crosshair: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M22 12 18 12\"/><path d=\"M6 12 2 12\"/><path d=\"M12 6 12 2\"/><path d=\"M12 22 12 18\"/>" },
+  target: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>" },
+  frame: { b: "<path d=\"M22 6 2 6\"/><path d=\"M22 18 2 18\"/><path d=\"M6 2 6 22\"/><path d=\"M18 2 18 22\"/>" },
+  pointer: { b: "<path d=\"M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z\"/>" },
+  hand: { b: "<path d=\"M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2\"/><path d=\"M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2\"/><path d=\"M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8\"/><path d=\"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15\"/>" },
+  eraser: { b: "<path d=\"M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21\"/><path d=\"m5.082 11.09 8.828 8.828\"/>" },
+  line: { b: "<path d=\"M22 2 2 22\"/>" },
+  type: { b: "<path d=\"M12 4v16\"/><path d=\"M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2\"/><path d=\"M9 20h6\"/>" },
+  sigma: { b: "<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\"/>" },
+  layers: { b: "<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>" },
+  component: { b: "<path d=\"M15.536 11.293a1 1 0 0 0 0 1.414l2.376 2.377a1 1 0 0 0 1.414 0l2.377-2.377a1 1 0 0 0 0-1.414l-2.377-2.377a1 1 0 0 0-1.414 0z\"/><path d=\"M2.297 11.293a1 1 0 0 0 0 1.414l2.377 2.377a1 1 0 0 0 1.414 0l2.377-2.377a1 1 0 0 0 0-1.414L6.088 8.916a1 1 0 0 0-1.414 0z\"/><path d=\"M8.916 17.912a1 1 0 0 0 0 1.415l2.377 2.376a1 1 0 0 0 1.414 0l2.377-2.376a1 1 0 0 0 0-1.415l-2.377-2.376a1 1 0 0 0-1.414 0z\"/><path d=\"M8.916 4.674a1 1 0 0 0 0 1.414l2.377 2.376a1 1 0 0 0 1.414 0l2.377-2.376a1 1 0 0 0 0-1.414l-2.377-2.377a1 1 0 0 0-1.414 0z\"/>" },
+  group: { b: "<path d=\"M3 7V5c0-1.1.9-2 2-2h2\"/><path d=\"M17 3h2c1.1 0 2 .9 2 2v2\"/><path d=\"M21 17v2c0 1.1-.9 2-2 2h-2\"/><path d=\"M7 21H5c-1.1 0-2-.9-2-2v-2\"/><rect width=\"7\" height=\"5\" x=\"7\" y=\"7\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"10\" y=\"12\" rx=\"1\"/>" },
+  layout: { b: "<rect width=\"18\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"9\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/><rect width=\"5\" height=\"7\" x=\"16\" y=\"14\" rx=\"1\"/>" },
+  columns: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M12 3v18\"/>" },
+  sheet: { b: "<path d=\"M12 3v18\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M3 15h18\"/>" },
+  deck: { b: "<path d=\"M2 3h20\"/><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\"/><path d=\"m7 21 5-5 5 5\"/>" },
+  "align-left": { b: "<rect width=\"9\" height=\"6\" x=\"6\" y=\"14\" rx=\"2\"/><rect width=\"16\" height=\"6\" x=\"6\" y=\"4\" rx=\"2\"/><path d=\"M2 2v20\"/>" },
+  "align-right": { b: "<rect width=\"16\" height=\"6\" x=\"2\" y=\"4\" rx=\"2\"/><rect width=\"9\" height=\"6\" x=\"9\" y=\"14\" rx=\"2\"/><path d=\"M22 22V2\"/>" },
+  "align-center": { b: "<path d=\"M12 2v20\"/><path d=\"M8 10H4a2 2 0 0 1-2-2V6c0-1.1.9-2 2-2h4\"/><path d=\"M16 10h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4\"/><path d=\"M8 20H7a2 2 0 0 1-2-2v-2c0-1.1.9-2 2-2h1\"/><path d=\"M16 14h1a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-1\"/>" },
+  "align-top": { b: "<rect width=\"6\" height=\"16\" x=\"4\" y=\"6\" rx=\"2\"/><rect width=\"6\" height=\"9\" x=\"14\" y=\"6\" rx=\"2\"/><path d=\"M22 2H2\"/>" },
+  "align-bottom": { b: "<rect width=\"6\" height=\"16\" x=\"4\" y=\"2\" rx=\"2\"/><rect width=\"6\" height=\"9\" x=\"14\" y=\"9\" rx=\"2\"/><path d=\"M22 22H2\"/>" },
+  "align-middle": { b: "<path d=\"M2 12h20\"/><path d=\"M10 16v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4\"/><path d=\"M10 8V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v4\"/><path d=\"M20 16v1a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-1\"/><path d=\"M14 8V7c0-1.1.9-2 2-2h2a2 2 0 0 1 2 2v1\"/>" },
+  "distribute-horizontal": { b: "<rect width=\"6\" height=\"14\" x=\"4\" y=\"5\" rx=\"2\"/><rect width=\"6\" height=\"10\" x=\"14\" y=\"7\" rx=\"2\"/><path d=\"M17 22v-5\"/><path d=\"M17 7V2\"/><path d=\"M7 22v-3\"/><path d=\"M7 5V2\"/>" },
+  "distribute-vertical": { b: "<path d=\"M22 17h-3\"/><path d=\"M22 7h-5\"/><path d=\"M5 17H2\"/><path d=\"M7 7H2\"/><rect x=\"5\" y=\"14\" width=\"14\" height=\"6\" rx=\"2\"/><rect x=\"7\" y=\"4\" width=\"10\" height=\"6\" rx=\"2\"/>" },
+  terminal: { b: "<path d=\"M12 19h8\"/><path d=\"m4 17 6-6-6-6\"/>" },
+  braces: { b: "<path d=\"M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1\"/><path d=\"M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1\"/>" },
+  branch: { b: "<path d=\"M15 6a9 9 0 0 0-9 9V3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/>" },
+  fork: { b: "<circle cx=\"12\" cy=\"18\" r=\"3\"/><circle cx=\"6\" cy=\"6\" r=\"3\"/><circle cx=\"18\" cy=\"6\" r=\"3\"/><path d=\"M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9\"/><path d=\"M12 12v3\"/>" },
+  commit: { b: "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12 9 12\"/><path d=\"M15 12 21 12\"/>" },
+  "pull-request": { b: "<circle cx=\"18\" cy=\"18\" r=\"3\"/><circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M13 6h3a2 2 0 0 1 2 2v7\"/><path d=\"M6 9 6 21\"/>" },
+  diff: { b: "<circle cx=\"18\" cy=\"18\" r=\"3\"/><circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M13 6h3a2 2 0 0 1 2 2v7\"/><path d=\"M11 18H8a2 2 0 0 1-2-2V9\"/>" },
+  workflow: { b: "<rect width=\"8\" height=\"8\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M7 11v4a2 2 0 0 0 2 2h4\"/><rect width=\"8\" height=\"8\" x=\"13\" y=\"13\" rx=\"2\"/>" },
+  database: { b: "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/>" },
+  cube: { b: "<path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\"/><path d=\"m3.3 7 8.7 5 8.7-5\"/><path d=\"M12 22V12\"/>" },
+  app: { b: "<path d=\"M12 22v-5\"/><path d=\"M15 8V2\"/><path d=\"M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z\"/><path d=\"M9 8V2\"/>" },
+  wrench: { b: "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"/>" },
+  settings: { b: "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>" },
+  activity: { b: "<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>" },
+  compass: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/>" },
+  help: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>" },
+  info: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>" },
+  alert: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8 12 12\"/><path d=\"M12 16 12.01 16\"/>" },
+  warning: { b: "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>" },
+  "error-circle": { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/>" },
+  success: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path class=\"gdraw\" pathLength=\"1\" d=\"m9 12 2 2 4-4\"/>" },
+  ban: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M4.929 4.929 19.07 19.071\"/>" },
+  verified: { b: "<path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\"/><path class=\"gdraw\" pathLength=\"1\" d=\"m9 12 2 2 4-4\"/>" },
+  loader: { b: "<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>" },
+  circle: {
+    b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/>",
+    on: "<circle class=\"gf\" cx=\"12\" cy=\"12\" r=\"10\"/>",
   },
-  screenshot: { b: M(P("M3.75 8V6.25A2.5 2.5 0 0 1 6.25 3.75H8", "M16 3.75h1.75a2.5 2.5 0 0 1 2.5 2.5V8", "M20.25 16v1.75a2.5 2.5 0 0 1-2.5 2.5H16", "M8 20.25H6.25a2.5 2.5 0 0 1-2.5-2.5V16")) + C(12, 12, 2.65), m: "squeeze" },
-  keyboard: { b: R(3, 6, 18, 12, 2.5) + P("M7.5 14.5h9") + D(7.25, 10, 1) + D(10.4, 10, 1) + D(13.6, 10, 1) + D(16.75, 10, 1) },
-  offline: {
-    b: D(12, 18.75, 1.25) + P(
-      "M8.75 15.5a4.6 4.6 0 0 1 5.65-.6",
-      "M5.35 12.2a9.4 9.4 0 0 1 4.15-2.1",
-      "M14.3 10.05a9.4 9.4 0 0 1 4.35 2.15",
-      "M3 9.25a13.5 13.5 0 0 1 2.6-1.55",
-      "M10.4 6.55a13.5 13.5 0 0 1 10.6 2.7",
-      SLASH,
-    ),
+  "circle-dashed": { b: "<path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\"/><path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\"/><path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\"/><path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\"/><path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\"/><path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\"/><path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\"/><path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\"/>" },
+  square: {
+    b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>",
+    on: "<rect class=\"gf\" width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>",
   },
-
-  // selection & canvas
-  selection: { b: dashed(R(4, 4, 16, 16, 2.5)) },
-  "select-area": { b: dashed(P("M12 4H6.75A2.75 2.75 0 0 0 4 6.75v10.5A2.75 2.75 0 0 0 6.75 20H10", "M20 10V6.75A2.75 2.75 0 0 0 17.25 4H16")) + M(P("M13 13l7.5 2.6-3.3 1.3-1.3 3.3Z")), m: "ne" },
-  crop: { b: P("M7 3.25v11.75a2 2 0 0 0 2 2h11.75", "M3.25 7H15a2 2 0 0 1 2 2v11.75") },
-  crosshair: { b: RING + M(P("M12 3v3.5", "M12 17.5V21", "M3 12h3.5", "M17.5 12H21")), m: "squeeze" },
-  target: { b: RING + C(12, 12, 4.5) + M(D(12, 12, 1.25)), m: "pop" },
-  frame: { b: P("M8 3.25v17.5", "M16 3.25v17.5", "M3.25 8h17.5", "M3.25 16h17.5") },
-  pointer: { b: M(P("M5.5 4.5l13 5.2a.5.5 0 0 1 0 .93l-5.3 2.07-2.07 5.3a.5.5 0 0 1-.93 0Z")), m: "ne" },
-  hand: { b: M(P("M8 13V6.25a1.5 1.5 0 0 1 3 0V11.5", "M11 11V4.75a1.5 1.5 0 0 1 3 0V11", "M14 11V6.25a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.4a6 6 0 0 1-4.85-2.47L3.3 15.2a1.5 1.5 0 0 1 2.35-1.86L8 15.5")), m: "wiggle" },
-  eraser: { b: P("M9 20.5h11") + MO(9, 17, P("M4.6 14.1l9.5-9.5a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L12 18.3a3 3 0 0 1-2.1.9H8.2a3 3 0 0 1-2.1-.9l-1.5-1.5a2 2 0 0 1 0-2.7Z", "M9.5 9.2l5.8 5.8")), m: "wiggle" },
-  line: { b: P("M17 5L7 19") },
-  type: { b: P("M5 7.5V5h14v2.5", "M12 5v14", "M9.5 19h5") },
-  sigma: { b: P("M18 7.5V4.5H6.5l5.5 7.5-5.5 7.5H18v-3") },
-  layers: { b: M(P("M12 3.75l8.25 4.4L12 12.5 3.75 8.15Z")) + P("M3.75 12.15L12 16.5l8.25-4.35", "M3.75 16.15L12 20.5l8.25-4.35"), m: "lift" },
-  component: { b: M(P("M12 3.25l2.75 2.75L12 8.75 9.25 6Z", "M12 15.25l2.75 2.75L12 20.75 9.25 18Z")) + M2(P("M6 9.25L8.75 12 6 14.75 3.25 12Z", "M18 9.25L20.75 12 18 14.75 15.25 12Z")), m: "squeeze" },
-  group: { b: P("M3.5 7.5V6a2.5 2.5 0 0 1 2.5-2.5h1.5", "M16.5 3.5H18A2.5 2.5 0 0 1 20.5 6v1.5", "M20.5 16.5V18a2.5 2.5 0 0 1-2.5 2.5h-1.5", "M7.5 20.5H6A2.5 2.5 0 0 1 3.5 18v-1.5") + R(7, 7, 6, 5, 1.25) + R(11, 12, 6, 5, 1.25) },
-  layout: { b: R(3.5, 3.5, 17, 6.5, 2) + R(3.5, 13, 8, 7.5, 2) + R(14.5, 13, 6, 7.5, 2) },
-  columns: { b: R(3.5, 4, 17, 16, 2.5) + P("M12 4v16") },
-  sheet: { b: R(3.5, 4, 17, 16, 2.5) + P("M3.5 9.5h17", "M3.5 14.75h17", "M10 9.5V20") },
-  deck: { b: P("M3 4.25h18", "M4.5 4.25v9a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-9", "M12 15.25v3", "M8.5 20.75l3.5-2.5 3.5 2.5") + M(P("M8.5 11.25l2.5-2.5 2 2 2.5-2.5")), m: "u" },
-  "align-left": { b: P("M4 3.5v17") + M(R(7.5, 6, 11, 4, 1.5) + R(7.5, 14, 7, 4, 1.5)), m: "l" },
-  "align-right": { b: P("M20 3.5v17") + M(R(5.5, 6, 11, 4, 1.5) + R(9.5, 14, 7, 4, 1.5)), m: "r" },
-  "align-center": { b: P("M12 3.5v2.5", "M12 10v4", "M12 18v2.5") + R(6, 6, 12, 4, 1.5) + R(8, 14, 8, 4, 1.5) },
-  "align-top": { b: P("M3.5 4h17") + M(R(6, 7.5, 4, 11, 1.5) + R(14, 7.5, 4, 7, 1.5)), m: "u" },
-  "align-bottom": { b: P("M3.5 20h17") + M(R(6, 5.5, 4, 11, 1.5) + R(14, 9.5, 4, 7, 1.5)), m: "d" },
-  "align-middle": { b: P("M3.5 12h2.5", "M10 12h4", "M18 12h2.5") + R(6, 6, 4, 12, 1.5) + R(14, 8, 4, 8, 1.5) },
-  "distribute-horizontal": { b: P("M4 3.5v17", "M20 3.5v17") + R(9, 7, 6, 10, 1.5) },
-  "distribute-vertical": { b: P("M3.5 4h17", "M3.5 20h17") + R(7, 9, 10, 6, 1.5) },
-
-  // dev & engineering
-  terminal: { b: R(3, 4.5, 18, 15, 2.5) + P("M7 9.5l3 2.5-3 2.5") + M(P("M12.5 15h4.5")), m: "blink" },
-  braces: {
-    b: M(P("M8.5 4H7.75a2 2 0 0 0-2 2v3.5A2.5 2.5 0 0 1 3.5 12a2.5 2.5 0 0 1 2.25 2.5V18a2 2 0 0 0 2 2h.75")) +
-      M2(P("M15.5 4h.75a2 2 0 0 1 2 2v3.5A2.5 2.5 0 0 0 20.5 12a2.5 2.5 0 0 0-2.25 2.5V18a2 2 0 0 1-2 2h-.75")),
-    m: "spread",
-  },
-  branch: { b: C(6.5, 5.75, 2.25) + C(6.5, 18.25, 2.25) + M(C(17.5, 7.75, 2.25)) + P("M6.5 8v8", "M17.5 10c0 3.5-2.5 4.75-6 5.25-2.6.4-4.2.9-5 1"), m: "u" },
-  fork: { b: C(6.5, 5.5, 2.25) + C(17.5, 5.5, 2.25) + M(C(12, 18.5, 2.25)) + P("M6.5 7.75V9a3 3 0 0 0 3 3h5a3 3 0 0 0 3-3V7.75", "M12 12v4.25"), m: "d" },
-  commit: { b: P("M3.5 12h5.25", "M15.25 12h5.25") + M(C(12, 12, 3.25)), m: "pop" },
-  "pull-request": { b: C(6.5, 5.5, 2.25) + C(6.5, 18.5, 2.25) + C(17.5, 18.5, 2.25) + P("M6.5 7.75v8.5", "M17.5 16.25V9a3 3 0 0 0-3-3H11") + M(P("M13.25 3.5L10.75 6l2.5 2.5")), m: "l" },
-  diff: { b: C(6, 6, 2.25) + C(18, 18, 2.25) + P("M18 15.75V9a3 3 0 0 0-3-3h-3", "M6 8.25V15a3 3 0 0 0 3 3h3") + M(P("M14 3.5L11.5 6 14 8.5")) + M2(P("M10 15.5l2.5 2.5-2.5 2.5")), m: "shift" },
-  workflow: { b: M(R(3.5, 3.5, 7, 7, 2)) + R(13.5, 13.5, 7, 7, 2) + P("M7 10.5V14a3 3 0 0 0 3 3h3.5"), m: "pop" },
-  database: { b: P("M4.5 6c0-1.4 3.36-2.5 7.5-2.5s7.5 1.1 7.5 2.5-3.36 2.5-7.5 2.5S4.5 7.4 4.5 6Z", "M4.5 6v12c0 1.4 3.36 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6", "M4.5 12c0 1.4 3.36 2.5 7.5 2.5s7.5-1.1 7.5-2.5") },
-  cube: { b: M(P("M12 3.25l8 4.4v8.7l-8 4.4-8-4.4v-8.7Z", "M4 7.65l8 4.35 8-4.35", "M12 12v8.75")), m: "pop" },
-  app: {
-    // Sleek Claude-style 45° diagonal plug with crisp prong separation.
-    b: P("M10.75 7.75l5.5 5.5-2.15 2.15a3.89 3.89 0 0 1-5.5-5.5Z", "M8.6 15.4L4.5 19.5") +
-      M(P("M12 9l3.25-3.25", "M15 12l3.25-3.25")),
-    m: "ne",
-  },
-  wrench: { b: MO(14, 10, P("M14.6 6.4a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.75 5.75 0 0 1-7.6 7.6l-6.4 6.4a2.1 2.1 0 0 1-3-3l6.4-6.4a5.75 5.75 0 0 1 7.6-7.6Z")), m: "wiggle" },
-  settings: { b: M(P(gear(8, 8.75, 6.85, 8.5, 7))) + C(12, 12, 3), m: "turn" },
-  activity: { b: M(P(HEARTBEAT)), m: "beat" },
-  compass: { b: RING + M(P("M15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1Z")), m: "turn" },
-
-  // status & security
-  help: { b: RING + M(P("M9.6 9.6a2.4 2.4 0 1 1 3.3 2.25c-.5.2-.9.65-.9 1.2v.45") + D(12, 16.4, 0.95)), m: "tilt" },
-  info: { b: RING + P("M12 11v5.5") + D(12, 7.9, 0.95) },
-  alert: { b: RING + P("M12 7.5v5.25") + D(12, 16.25, 0.95) },
-  warning: { b: P("M10.27 4.4a2 2 0 0 1 3.46 0l7.07 12.35A2 2 0 0 1 19.07 19.75H4.93a2 2 0 0 1-1.73-3L10.27 4.4Z", "M12 9.5v4") + D(12, 16.6, 0.95) },
-  "error-circle": { b: RING + M(P("M9.25 9.25l5.5 5.5", "M14.75 9.25l-5.5 5.5")), m: "rot" },
-  success: { b: RING + DRAW("M8.25 12.25l2.5 2.5 5-5"), m: "draw" },
-  ban: { b: RING + P("M6 6l12 12") },
-  verified: { b: P("M12 3.25l2.05 1.5 2.55-.15.78 2.45 2.1 1.42-.83 2.38.83 2.38-2.1 1.42-.78 2.45-2.55-.15L12 20.75l-2.05-1.5-2.55.15-.78-2.45-2.1-1.42.83-2.38-.83-2.38 2.1-1.42.78-2.45 2.55.15Z") + DRAW("M9 12l2 2 4-4"), m: "draw" },
-  loader: { b: P("M12 3.5a8.5 8.5 0 1 0 8.5 8.5") },
-  circle: { b: RING, on: `<circle class="gf" cx="12" cy="12" r="8.5"/>` },
-  "circle-dashed": { b: dashed(RING) },
-  square: { b: M(R(4.5, 4.5, 15, 15, 2.5)), on: M(`<rect class="gf" x="4.5" y="4.5" width="15" height="15" rx="2.5"/>`), m: "press" },
-  upgrade: { b: RING + M(P("M12 16V8", "M8.5 11.5L12 8l3.5 3.5")), m: "u" },
+  upgrade: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 12-4-4-4 4\"/><path d=\"M12 16V8\"/>" },
   shield: {
-    b: P(SHIELD) + DRAW("M9 12l2 2 4-4"),
-    on: F(SHIELD) + `<path class="gdraw" pathLength="1" d="M9 12l2 2 4-4" stroke="hsl(var(--background, 0 0% 100%))"/>`,
-    m: "draw",
+    b: "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path class=\"gdraw\" pathLength=\"1\" d=\"m9 12 2 2 4-4\"/>",
+    on: "<path class=\"gf\" d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path class=\"gdraw\" pathLength=\"1\" stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"m9 12 2 2 4-4\"/>",
   },
-  "shield-alert": { b: P(SHIELD, "M12 8.5v4") + D(12, 15.5, 0.95) },
-  "shield-off": {
-    b: P(
-      "M8.35 4.85L12 3.5l7 2.55v5.2c0 1.45-.3 2.8-.85 4",
-      "M16.15 17.65c-1.15 1.2-2.55 2.15-4.15 2.85-4.1-1.5-7-4.75-7-9.25V7.9",
-      SLASH,
-    ),
-  },
-  lock: { b: R(5, 10.5, 14, 9.75, 2.5) + M(P("M8 10.5V7.5a4 4 0 0 1 8 0v3")) + D(12, 15.35, 1.25), m: "u" },
-  unlock: { b: R(5, 10.5, 14, 9.75, 2.5) + M(P("M8 10.5V7.5a4 4 0 0 1 7.75-1.4")) + D(12, 15.35, 1.25), m: "u" },
-  key: { b: MO(8, 15.5, C(8, 15.5, 4.5), P("M11.25 12.25L20 3.5", "M16.5 7l2.5 2.5", "M18.25 5.25l2 2")), m: "turn" },
-  fingerprint: { b: P("M5 11.5a7 7 0 0 1 12.6-4.2", "M19 10.5c.1.5.1 1 .1 1.5v1", "M8.25 19.5A11 11 0 0 1 7.5 15.5v-3.5a4.5 4.5 0 0 1 9 0v1", "M12 11.75v3a9 9 0 0 0 1.75 5.5", "M16.5 16.5c-.1 1.2-.3 2.4-.7 3.5", "M4.75 15.5c-.15-.6-.25-1.1-.25-1.75") },
-
-  // people & editorial
-  people: { b: C(9, 8, 3.25) + P("M3 19.75a6 6 0 0 1 12 0") + M(P("M15.75 4.9a3.15 3.15 0 0 1 0 6.2", "M17.9 13.75a5.75 5.75 0 0 1 3.1 6")), m: "hop" },
-  profile: { b: M(C(12, 8, 3.75)) + P("M5 20a7 7 0 0 1 14 0"), m: "lift" },
-  "profile-edit": { b: C(10, 8, 3.5) + P("M3.5 20a6.5 6.5 0 0 1 9.25-5.9") + MO(15.5, 18.5, P("M18.6 13.4a1.4 1.4 0 0 1 2 2L16 20l-2.5.5.5-2.5Z")), m: "wiggle" },
-  mail: { b: R(3.5, 5, 17, 14, 2.5) + M(P("M4.5 7l7.5 5.75L19.5 7")), m: "d" },
-  inbox: { b: P("M3.5 13.5l2.55-7.1A2.75 2.75 0 0 1 8.65 4.5h6.7a2.75 2.75 0 0 1 2.6 1.9l2.55 7.1V17a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17Z") + M(P("M3.5 13.5H8l1 2h6l1-2h4.5")), m: "d" },
+  "shield-alert": { b: "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/>" },
+  "shield-off": { b: "<path d=\"m2 2 20 20\"/><path d=\"M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71\"/><path d=\"M9.309 3.652A12.252 12.252 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a9.784 9.784 0 0 1-.08 1.264\"/>" },
+  lock: { b: "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>" },
+  unlock: { b: "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>" },
+  key: { b: "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"/><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>" },
+  fingerprint: { b: "<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/>" },
+  people: { b: "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>" },
+  profile: { b: "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>" },
+  "profile-edit": { b: "<path d=\"M11.5 15H7a4 4 0 0 0-4 4v2\"/><path d=\"M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/><circle cx=\"10\" cy=\"7\" r=\"4\"/>" },
+  mail: { b: "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>" },
+  inbox: { b: "<path d=\"M22 12L16 12L14 15L10 15L8 12L2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>" },
   bell: {
-    b: MO(12, 3.5, P(BELL_BODY), M2O(12, 3.5, P("M10 20a2.1 2.1 0 0 0 4 0"))),
-    on: MO(12, 3.5, F(BELL_BODY), M2O(12, 3.5, P("M10 20a2.1 2.1 0 0 0 4 0"))),
-    m: "swing",
+    b: "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>",
+    on: "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path class=\"gf\" d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>",
   },
-  megaphone: { b: MO(7, 13, P("M4 10v4a1 1 0 0 0 1 1h2.25l8.75 4.5V4.5L7.25 9H5a1 1 0 0 0-1 1Z", "M7.25 15l1 4.5h2.5", "M19.5 9.5v5")), m: "tilt" },
-  broadcast: {
-    b: D(12, 12, 1.55) +
-      `<g class="gw" style="--i:0"><path d="M8.5 15.5a5 5 0 0 1 0-7"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></g>` +
-      `<g class="gw" style="--i:1"><path d="M5.6 18.4a9 9 0 0 1 0-12.8"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></g>`,
-    m: "wave",
+  megaphone: { b: "<path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\"/><path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\"/><path d=\"M8 6v8\"/>" },
+  broadcast: { b: "<path d=\"M16.247 7.761a6 6 0 0 1 0 8.478\"/><path d=\"M19.075 4.933a10 10 0 0 1 0 14.134\"/><path d=\"M4.925 19.067a10 10 0 0 1 0-14.134\"/><path d=\"M7.753 16.239a6 6 0 0 1 0-8.478\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>" },
+  citation: { b: "<path d=\"M17 5H3\"/><path d=\"M21 12H8\"/><path d=\"M21 19H8\"/><path d=\"M3 12v7\"/>" },
+  instructions: { b: "<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>" },
+  memory: { b: "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>" },
+  sources: { b: "<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>" },
+  learn: { b: "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>" },
+  thought: { b: "<path d=\"M12 18V5\"/><path d=\"M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4\"/><path d=\"M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5\"/><path d=\"M17.997 5.125a4 4 0 0 1 2.526 5.77\"/><path d=\"M18 18a4 4 0 0 0 2-7.464\"/><path d=\"M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517\"/><path d=\"M6 18a4 4 0 0 1-2-7.464\"/><path d=\"M6.003 5.125a4 4 0 0 0-2.526 5.77\"/>" },
+  "deep-field": { b: "<path d=\"m10.065 12.493-6.18 1.318a.934.934 0 0 1-1.108-.702l-.537-2.15a1.07 1.07 0 0 1 .691-1.265l13.504-4.44\"/><path d=\"m13.56 11.747 4.332-.924\"/><path d=\"m16 21-3.105-6.21\"/><path d=\"M16.485 5.94a2 2 0 0 1 1.455-2.425l1.09-.272a1 1 0 0 1 1.212.727l1.515 6.06a1 1 0 0 1-.727 1.213l-1.09.272a2 2 0 0 1-2.425-1.455z\"/><path d=\"m6.158 8.633 1.114 4.456\"/><path d=\"m8 21 3.105-6.21\"/><circle cx=\"12\" cy=\"13\" r=\"2\"/>" },
+  clock: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>" },
+  timer: { b: "<path d=\"M10 2 14 2\"/><path d=\"M12 14 15 11\"/><circle cx=\"12\" cy=\"14\" r=\"8\"/>" },
+  calendar: { b: "<path d=\"M16 14v2.2l1.6 1\"/><path d=\"M16 2v4\"/><path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\"/><path d=\"M3 10h5\"/><path d=\"M8 2v4\"/><circle cx=\"16\" cy=\"16\" r=\"6\"/>" },
+  sun: { b: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>" },
+  moon: { b: "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>" },
+  cloud: { b: "<path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/>" },
+  globe: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>" },
+  map: { b: "<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/>" },
+  link: { b: "<path d=\"M9 17H7A5 5 0 0 1 7 7h2\"/><path d=\"M15 7h2a5 5 0 1 1 0 10h-2\"/><path d=\"M8 12 16 12\"/>" },
+  "link-off": { b: "<path d=\"M9 17H7A5 5 0 0 1 7 7\"/><path d=\"M15 7h2a5 5 0 0 1 4 8\"/><path d=\"M8 12 12 12\"/><path d=\"M2 2 22 22\"/>" },
+  star: {
+    b: "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>",
+    on: "<path class=\"gf\" d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>",
   },
-  citation: { b: P("M20.5 6H3.5", "M20.5 12H8.5", "M20.5 18H8.5", "M3.5 11v8") },
-  instructions: {
-    b: P("M8 20.5h8.5a2.75 2.75 0 0 0 2.75-2.75V6.25A2.75 2.75 0 0 0 16.5 3.5h-9A2.75 2.75 0 0 0 4.75 6.25V17", "M4.75 17a3.25 3.25 0 0 0 3.25 3.5") +
-      `<path class="gline" pathLength="1" style="--i:0" d="M9 8h6"/><path class="gline" pathLength="1" style="--i:1" d="M9 11.5h6"/><path class="gline" pathLength="1" style="--i:2" d="M9 15h3.5"/>`,
-    m: "lines",
+  heart: {
+    b: "<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/>",
+    on: "<path class=\"gf\" d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/>",
   },
-  memory: { b: P("M13.25 4H7.75A2.5 2.5 0 0 0 5.25 6.5v11A2.5 2.5 0 0 0 7.75 20h8.5a2.5 2.5 0 0 0 2.5-2.5v-5.75", "M3.75 9.25h2.75", "M3.75 14.75h2.75") + MO(15.25, 10.5, P(pencil(12, 12.5, 10.6, 1.5, 2.5))), m: "wiggle" },
-  sources: { b: P("M12 6.5C10.2 5 7.7 4.5 3.5 4.5v14c4.2 0 6.7.5 8.5 2 1.8-1.5 4.3-2 8.5-2v-14c-4.2 0-6.7.5-8.5 2Z", "M12 6.5v14"), m: "pop" },
-  learn: { b: M(P("M12 4.5L3 8.75 12 13l9-4.25Z")) + P("M6.5 10.75v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3v-4.5", "M21 8.75v5"), m: "lift" },
-  thought: {
-    // Refined humanist twin-lobe brain — airy and instantly legible down to 14px.
-    b: M(
-      P(
-        "M12 5.25a3.25 3.25 0 0 0-6.25 1.15A3.2 3.2 0 0 0 4 9.5a3.35 3.35 0 0 0 1.15 2.5A3.25 3.25 0 0 0 6.75 18a3.2 3.2 0 0 0 5.25.5V5.25Z",
-        "M12 5.25a3.25 3.25 0 0 1 6.25 1.15A3.2 3.2 0 0 1 20 9.5a3.35 3.35 0 0 1-1.15 2.5A3.25 3.25 0 0 1 17.25 18a3.2 3.2 0 0 1-5.25.5",
-        "M8.5 10.25a2.1 2.1 0 0 0 1.75 1.75",
-        "M15.5 10.25a2.1 2.1 0 0 1-1.75 1.75",
-      ),
-    ),
-    m: "pop",
-  },
-  "deep-field": {
-    // Sleek angled precision telescope on a clean 2-leg tripod — unmistakably crisp down to 14px.
-    b: MO(11.5, 12.25, P("M4.3 11.6L16.5 4.0L19.1 9.0L5.7 14.4Z")) +
-      P("M11.5 12.4L7.5 20", "M11.5 12.4L15.75 20"),
-    m: "tilt",
-  },
-
-  // time, nature & stateful marks
-  clock: { b: RING + M(P("M12 7.5V12l3 2")), m: "turn" },
-  timer: { b: C(12, 13.5, 7.25) + P("M10 3h4", "M17.5 8l1.5-1.5") + MO(12, 13.5, P("M12 13.5V9.75")), m: "turn" },
-  calendar: { b: R(4, 5, 16, 15, 2.5) + P("M8.5 3.25v3.5", "M15.5 3.25v3.5", "M4 10h16") + D(8.5, 14) + D(12, 14) + D(15.5, 14) + D(8.5, 17) + D(12, 17), m: "pop" },
-  sun: { b: C(12, 12, 3.75) + M(P("M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2", "M5.6 5.6l1.4 1.4", "M17 17l1.4 1.4", "M5.6 18.4L7 17", "M17 7l1.4-1.4")), m: "turn" },
-  moon: { b: M(P("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z")), m: "tilt" },
-  cloud: { b: M(P(CLOUD)), m: "r" },
-  globe: { b: RING + P("M3.5 12h17") + M(P("M12 3.5c2.45 2.4 3.75 5.2 3.75 8.5s-1.3 6.1-3.75 8.5c-2.45-2.4-3.75-5.2-3.75-8.5S9.55 5.9 12 3.5Z")), m: "squeeze" },
-  map: { b: P("M9 4.5L3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2Z", "M9 4.5v13", "M15 6.5v13"), m: "pop" },
-  link: { b: M(P("M9.5 17H7.25a4.75 4.75 0 0 1 0-9.5H9.5")) + M2(P("M14.5 7.5h2.25a4.75 4.75 0 0 1 0 9.5H14.5")) + P("M8.5 12.25h7"), m: "squeeze" },
-  "link-off": {
-    b: P(
-      "M9.5 17H7.25a4.75 4.75 0 0 1-1.9-9.1",
-      "M14.5 7.5h2.25a4.75 4.75 0 0 1 2.2 8.95",
-      "M8.5 12.25h1.5",
-      SLASH,
-    ),
-  },
-  star: { b: M(P(STAR)), on: M(F(STAR)), m: "pop" },
-  heart: { b: M(P(HEART)), on: M(F(HEART)), m: "pop" },
-  bolt: { b: M(P("M13 3.25L5.25 13.5h6.25L11 20.75l7.75-10.25H12.5Z")), m: "pop" },
+  bolt: { b: "<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/>" },
   pin: {
-    b: MO(12, 20, P(PIN, "M12 14.5v6")),
-    on: MO(12, 20, F("M10.25 3.5h3.5v5.25l3 3.75v2h-9.5v-2l3-3.75Z") + P("M9.5 3.5h5", "M12 14.5v6")),
-    m: "tilt",
+    b: "<path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>",
+    on: "<path d=\"M12 17v5\"/><path class=\"gf\" d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>",
   },
-  unpin: {
-    b: P(
-      "M9.5 3.5h5",
-      "M13.75 3.5v5.25l3 3.75v.6",
-      "M10.25 3.5v2.6",
-      "M9.4 10.35L7.25 12.5v2h6.25",
-      "M12 14.5v6",
-      SLASH,
-    ),
+  unpin: { b: "<path d=\"M12 17v5\"/><path d=\"M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89\"/><path d=\"m2 2 20 20\"/><path d=\"M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11\"/>" },
+  bookmark: {
+    b: "<path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",
+    on: "<path class=\"gf\" d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",
   },
-  bookmark: { b: M(P(BOOKMARK_BODY)), on: M(F(BOOKMARK_BODY)), m: "pop" },
   "thumbs-up": {
-    b: MO(7, 20, P(THUMB) + THUMB_CUFF),
-    on: MO(7, 20, F(THUMB) + P(THUMB) + `<rect class="gf" x="3" y="10" width="4" height="10" rx="1.5"/>` + THUMB_CUFF),
-    m: "tilt",
+    b: "<path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/><path d=\"M7 10v12\"/>",
+    on: "<path class=\"gf\" d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M7 10v12\"/>",
   },
   "thumbs-down": {
-    b: flipY(MO(7, 20, P(THUMB) + THUMB_CUFF)),
-    on: flipY(MO(7, 20, F(THUMB) + P(THUMB) + `<rect class="gf" x="3" y="10" width="4" height="10" rx="1.5"/>` + THUMB_CUFF)),
-    m: "tilt",
+    b: "<path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/><path d=\"M17 14V2\"/>",
+    on: "<path class=\"gf\" d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M17 14V2\"/>",
   },
-  eye: { b: P("M3 12s3.4-6.25 9-6.25S21 12 21 12s-3.4 6.25-9 6.25S3 12 3 12Z") + M(C(12, 12, 3)), m: "blink" },
-  "eye-off": {
-    b: P(
-      "M9.9 6.05A9.5 9.5 0 0 1 12 5.75c5.6 0 9 6.25 9 6.25a15.2 15.2 0 0 1-2.55 3.2",
-      "M15.65 17.4A9.3 9.3 0 0 1 12 18.25c-5.6 0-9-6.25-9-6.25a15.3 15.3 0 0 1 3.75-4.1",
-      "M10.1 10.1a2.75 2.75 0 0 0 3.8 3.8",
-      SLASH,
-    ),
-  },
-  appearance: { b: M(P("M12 3.25l4.25 7.25h-8.5Z")) + C(7.5, 16.5, 3.75) + R(13, 12.75, 7.5, 7.5, 2), m: "pop" },
-  coins: { b: C(9.5, 9.5, 5.5) + M(P("M17 9.9a5.5 5.5 0 1 1-7.1 7.1")), m: "shift" },
-  billing: { b: R(3, 5.5, 18, 13, 2.5) + P("M3 10h18") + M(P("M7 14.75h3")), m: "r" },
-  receipt: { b: P("M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3Z", "M9 8h6", "M9 11.5h6", "M9 15h3.5") },
-  calculator: { b: R(5, 3.25, 14, 17.5, 2.5) + R(8, 6.25, 8, 3.25, 1) + D(8.75, 13.25) + D(12, 13.25) + D(15.25, 13.25) + D(8.75, 16.75) + D(12, 16.75) + D(15.25, 16.75) },
+  eye: { b: "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>" },
+  "eye-off": { b: "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\"/><path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\"/><path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\"/><path d=\"m2 2 20 20\"/>" },
+  appearance: { b: "<path d=\"M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><circle cx=\"17.5\" cy=\"17.5\" r=\"3.5\"/>" },
+  coins: { b: "<path d=\"M13.744 17.736a6 6 0 1 1-7.48-7.48\"/><path d=\"M15 6h1v4\"/><path d=\"m6.134 14.768.866-.5 2 3.464\"/><circle cx=\"16\" cy=\"8\" r=\"6\"/>" },
+  billing: { b: "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/><path d=\"M2 10 22 10\"/>" },
+  receipt: { b: "<path d=\"M13 16H8\"/><path d=\"M14 8H8\"/><path d=\"M16 12H8\"/><path d=\"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z\"/>" },
+  calculator: { b: "<rect width=\"16\" height=\"20\" x=\"4\" y=\"2\" rx=\"2\"/><path d=\"M8 6 16 6\"/><path d=\"M16 14 16 18\"/><path d=\"M16 10h.01\"/><path d=\"M12 10h.01\"/><path d=\"M8 10h.01\"/><path d=\"M12 14h.01\"/><path d=\"M8 14h.01\"/><path d=\"M12 18h.01\"/><path d=\"M8 18h.01\"/>" },
 };
 
 /**
- * Per-export overrides for distinct silhouettes that map to a shared concept key
- * (preserves native asset catalog compatibility while giving every web export
- * its own crisp bespoke drawing and motion).
+ * Per-export overrides for distinct Lucide silhouettes that share a concept
+ * key in `icons.tsx` (preserves native asset catalog compatibility while
+ * giving every web export its own crisp canonical Lucide drawing).
  */
 export const DISPLAY_OVERRIDES: Record<string, Glyph> = {
-  Sparkles: {
-    b: M(P("M10.75 3.5c.55 3.6 2.7 5.75 6.25 6.25-3.55.5-5.7 2.65-6.25 6.25-.55-3.6-2.7-5.75-6.25-6.25 3.55-.5 5.7-2.65 6.25-6.25Z")) +
-      M2(P("M17.75 14.5c.25 1.5 1.15 2.4 2.65 2.65-1.5.25-2.4 1.15-2.65 2.65-.25-1.5-1.15-2.4-2.65-2.65 1.5-.25 2.4-1.15 2.65-2.65Z")),
-    m: "pop",
-  },
-  Flame: {
-    b: M(P("M12 20.75a6.25 6.25 0 0 0 6.25-6.25c0-3.4-2.3-5.4-3.5-8.2-1 1.9-2 2.9-3.3 3.4-.2-2.4-.8-4.3-1.45-6.2C7.45 6 5.75 9.75 5.75 14.5A6.25 6.25 0 0 0 12 20.75Z")),
-    m: "pop",
-  },
+  Sparkles: { b: "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>" },
+  Flame: { b: "<path d=\"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4\"/>" },
   CheckCircle2: {
-    b: RING + DRAW("M8.25 12.25l2.5 2.5 5-5"),
-    on: `<circle class="gf" cx="12" cy="12" r="8.5"/><path class="gdraw" pathLength="1" d="M8.25 12.25l2.5 2.5 5-5" stroke="hsl(var(--background, 0 0% 100%))"/>`,
-    m: "draw",
+    b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path class=\"gdraw\" pathLength=\"1\" d=\"m9 12 2 2 4-4\"/>",
+    on: "<circle class=\"gf\" cx=\"12\" cy=\"12\" r=\"10\"/><path class=\"gdraw\" pathLength=\"1\" stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"m9 12 2 2 4-4\"/>",
   },
-  PartyPopper: {
-    b: P("M4.5 19.5l3.8-10.3 6.5 6.5Z", "M13 4.5c.5 1 .4 2-.3 2.8", "M17.5 9.5c1.2-.6 2.4-.5 3 .3") + M(D(15.5, 4.5) + D(19.5, 6) + D(19, 13.5)),
-    m: "pop",
-  },
-  Cpu: {
-    b: R(6.5, 6.5, 11, 11, 2.25) + M(R(9.5, 9.5, 5, 5, 1)) + P("M9.5 3.5v3", "M14.5 3.5v3", "M9.5 17.5v3", "M14.5 17.5v3", "M3.5 9.5h3", "M3.5 14.5h3", "M17.5 9.5h3", "M17.5 14.5h3"),
-    m: "pop",
-  },
-  BriefcaseBusiness: {
-    b: R(3.5, 7, 17, 12.5, 2.5) + M(P("M8.75 7V5.5a2 2 0 0 1 2-2h2.5a2 2 0 0 1 2 2V7")) + P("M3.5 12.5h17"),
-    m: "u",
-  },
-  SearchX: {
-    b: MO(10.5, 10.5, C(10.5, 10.5, 6.75), P("M15.3 15.3l4.95 4.95", "M8.5 8.5l4 4", "M12.5 8.5l-4 4")),
-    m: "tilt",
-  },
-  FileSearch: {
-    b: P("M13.75 3.25H7.5a2.25 2.25 0 0 0-2.25 2.25v13a2.25 2.25 0 0 0 2.25 2.25h4.25", PAGE_FOLD, "M18.75 8.25v3") +
-      MO(15.5, 15.5, C(15.5, 15.5, 3), P("M17.65 17.65l2.6 2.6")),
-    m: "tilt",
-  },
-  MailWarning: {
-    b: P("M20.5 12V7.5A2.5 2.5 0 0 0 18 5H6a2.5 2.5 0 0 0-2.5 2.5v9A2.5 2.5 0 0 0 6 19h7", "M4.5 7l7.5 5.75L19.5 7", "M18.5 14.5v3") + D(18.5, 20.25, 0.95),
-  },
+  PartyPopper: { b: "<path d=\"M5.8 11.3 2 22l10.7-3.79\"/><path d=\"M4 3h.01\"/><path d=\"M22 8h.01\"/><path d=\"M15 2h.01\"/><path d=\"M22 20h.01\"/><path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/><path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/><path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/><path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>" },
+  Cpu: { b: "<path d=\"M12 20v2\"/><path d=\"M12 2v2\"/><path d=\"M17 20v2\"/><path d=\"M17 2v2\"/><path d=\"M2 12h2\"/><path d=\"M2 17h2\"/><path d=\"M2 7h2\"/><path d=\"M20 12h2\"/><path d=\"M20 17h2\"/><path d=\"M20 7h2\"/><path d=\"M7 20v2\"/><path d=\"M7 2v2\"/><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\"/>" },
+  BriefcaseBusiness: { b: "<path d=\"M12 12h.01\"/><path d=\"M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2\"/><path d=\"M22 13a18.15 18.15 0 0 1-20 0\"/><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>" },
+  SearchX: { b: "<path d=\"m13.5 8.5-5 5\"/><path d=\"m8.5 8.5 5 5\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>" },
+  FileSearch: { b: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><circle cx=\"11.5\" cy=\"14.5\" r=\"2.5\"/><path d=\"M13.3 16.3 15 18\"/>" },
+  MailWarning: { b: "<path d=\"M22 10.5V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h12.5\"/><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/><path d=\"M20 14v4\"/><path d=\"M20 22v.01\"/>" },
   BookmarkPlus: {
-    b: M(P(BOOKMARK_BODY, "M12 7.5v5", "M9.5 10h5")),
-    on: M(F(BOOKMARK_BODY) + `<path d="M12 7.5v5M9.5 10h5" stroke="hsl(var(--background, 0 0% 100%))"/>`),
-    m: "pop",
+    b: "<path d=\"M12 7v6\"/><path d=\"M15 10H9\"/><path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",
+    on: "<path class=\"gf\" d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M12 7v6\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M15 10H9\"/>",
   },
-  PenTool: {
-    b: MO(12, 20, P("M5.5 14L12 3.75 18.5 14 12 20.25Z", "M12 3.75v7") + C(12, 12.4, 1.5)),
-    m: "wiggle",
-  },
-  Edit3: {
-    b: P("M11.5 20.25h8") + INK("M4.5 20.25h5") + M(P(pencil(4.75, 18.25, 16.2, 1.9, 2.9, 12.6))),
-    m: "write",
-  },
-  SquarePen: {
-    b: P("M12.25 4.25H6.5A2.5 2.5 0 0 0 4 6.75v10.75A2.5 2.5 0 0 0 6.5 20h10.75a2.5 2.5 0 0 0 2.5-2.5v-5.75") +
-      INK("M8.6 16.75h2.9") +
-      M(P(pencil(9.5, 14.5, 12.2, 1.55, 2.7))),
-    m: "write",
-  },
+  PenTool: { b: "<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\"/><path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\"/><path d=\"m2.3 2.3 7.286 7.286\"/><circle cx=\"11\" cy=\"11\" r=\"2\"/>" },
+  Edit3: { b: "<path d=\"M13 21h8\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/>" },
+  SquarePen: { b: "<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>" },
   MessageSquare: {
-    b: MO(4.75, 20, P(SQUARE_BUBBLE)),
-    on: MO(4.75, 20, F(SQUARE_BUBBLE)),
-    m: "tilt",
+    b: "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/>",
+    on: "<path class=\"gf\" d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/>",
   },
   MessageSquareText: {
-    b: P(SQUARE_BUBBLE) + `<path class="gline" pathLength="1" style="--i:0" d="M8.5 9h7"/><path class="gline" pathLength="1" style="--i:1" d="M8.5 12.5h4.5"/>`,
-    on: F(SQUARE_BUBBLE) + `<path d="M8.5 9h7M8.5 12.5h4.5" stroke="hsl(var(--background, 0 0% 100%))"/>`,
-    m: "lines",
+    b: "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path d=\"M7 11h10\"/><path d=\"M7 15h6\"/><path d=\"M7 7h8\"/>",
+    on: "<path class=\"gf\" d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M7 11h10\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M7 15h6\"/><path stroke=\"hsl(var(--background, 0 0% 100%))\" d=\"M7 7h8\"/>",
   },
-  FileSpreadsheet: {
-    b: P(PAGE, PAGE_FOLD, "M8.5 12.5h7", "M8.5 16h7", "M12 10.5v7.5"),
-  },
-  GitPullRequestDraft: {
-    b: C(6.5, 5.5, 2.25) + C(6.5, 18.5, 2.25) + C(17.5, 18.5, 2.25) + P("M6.5 7.75v8.5") + dashed(P("M17.5 15.5V7")),
-  },
-  JunoCode: {
-    b: M(P("M7.75 7.5L3.5 12l4.25 4.5")) + M2(P("M16.25 7.5L20.5 12l-4.25 4.5")) + P("M13.75 5.25l-3.5 13.5"),
-    m: "spread",
-  },
-  // One unified panel frame; the divider glides toward the direction the panel moves.
-  PanelLeft: { ...GLYPHS.sidebar, m: "divide-r" },
-  PanelLeftOpen: { ...GLYPHS.sidebar, m: "divide-r" },
-  SidebarOpen: { ...GLYPHS.sidebar, m: "divide-r" },
-  PanelRightOpen: { ...GLYPHS["panel-right"], m: "divide-l" },
+  FileSpreadsheet: { b: "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M8 13h2\"/><path d=\"M14 13h2\"/><path d=\"M8 17h2\"/><path d=\"M14 17h2\"/>" },
+  GitPullRequestDraft: { b: "<circle cx=\"18\" cy=\"18\" r=\"3\"/><circle cx=\"6\" cy=\"6\" r=\"3\"/><path d=\"M18 6V5\"/><path d=\"M18 11v-1\"/><path d=\"M6 9 6 21\"/>" },
+  JunoCode: { b: "<path d=\"m18 16 4-4-4-4\"/><path d=\"m6 8-4 4 4 4\"/><path d=\"m14.5 4-5 16\"/>" },
+  PanelLeft: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>" },
+  PanelLeftOpen: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m14 9 3 3-3 3\"/>" },
+  PanelLeftClose: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m16 15-3-3 3-3\"/>" },
+  SidebarOpen: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m14 9 3 3-3 3\"/>" },
+  SidebarClose: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m16 15-3-3 3-3\"/>" },
+  PanelRightOpen: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M15 3v18\"/><path d=\"m10 15-3-3 3-3\"/>" },
+  PanelRightClose: { b: "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M15 3v18\"/><path d=\"m8 9 3 3-3 3\"/>" },
+  WrapText: { b: "<path d=\"m16 16-3 3 3 3\"/><path d=\"M3 12h14.5a1 1 0 0 1 0 7H13\"/><path d=\"M3 19h6\"/><path d=\"M3 5h18\"/>" },
+  FolderKanban: { b: "<path d=\"M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z\"/><path d=\"M8 10v4\"/><path d=\"M12 10v2\"/><path d=\"M16 10v6\"/>" },
+  Table2: { b: "<path d=\"M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18\"/>" },
+  ListTodo: { b: "<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><rect x=\"3\" y=\"4\" width=\"6\" height=\"6\" rx=\"1\"/>" },
+  Settings2: { b: "<path d=\"M14 17H5\"/><path d=\"M19 7h-9\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/>" },
+  CircleSlash: { b: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9 15 15 9\"/>" },
+  FileCode2: { b: "<path d=\"M4 12.15V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2h-3.35\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"m5 16-3 3 3 3\"/><path d=\"m9 22 3-3-3-3\"/>" },
 };

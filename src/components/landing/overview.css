@@ -52,7 +52,7 @@
 .alevr-pricing-heavy li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) 7rem; align-items:baseline; gap:16px; padding:12px 0; }
 .alevr-pricing-heavy li:not(:first-child) { border-top:1px solid hsl(var(--border)); }
 .alevr-pricing-heavy-price { text-align:right; white-space:nowrap; }
-.alevr-pricing-heavy-link { justify-self:end; white-space:nowrap; text-decoration:underline; text-underline-offset:4px; text-decoration-color:hsl(var(--border)); transition:text-decoration-color 160ms ease; }
+.alevr-pricing-heavy-link { justify-self:end; white-space:nowrap; text-decoration:underline; text-underline-offset:4px; text-decoration-color:hsl(var(--border)); transition:text-decoration-color var(--dur-exit) ease; }
 .alevr-pricing-heavy-link:hover { text-decoration-color:currentColor; }
 .alevr-pricing-plan > a { margin-top:auto; white-space:nowrap; }
 .alevr-platforms { display:grid; grid-template-columns:1.3fr 1fr; gap:48px; margin-top:40px; }
@@ -81,7 +81,7 @@
   .alevr-hero-actions { animation:alevr-home-enter var(--dur-emphasis) cubic-bezier(.16,1,.3,1) var(--dur-base) both; }
   .alevr-hero-material { animation:alevr-material-enter var(--dur-emphasis) cubic-bezier(.16,1,.3,1) var(--dur-fast) both; }
   .alevr-product-panel[data-state="active"] .alevr-product-description { animation:alevr-home-enter var(--dur-emphasis) cubic-bezier(.16,1,.3,1) both; }
-  .alevr-product-panel[data-state="active"] .alevr-example-content { animation:alevr-home-enter 560ms cubic-bezier(.16,1,.3,1) 70ms both; }
+  .alevr-product-panel[data-state="active"] .alevr-example-content { animation:alevr-home-enter var(--dur-emphasis) cubic-bezier(.16,1,.3,1) var(--dur-press) both; }
 }
 @media(max-width:1023px) {
   .alevr-site-column { padding-left:40px; padding-right:40px; }

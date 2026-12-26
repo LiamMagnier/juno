@@ -916,6 +916,10 @@
           "status": "planned",
           "note": "The agent's shell output for one of its Work runs, read after a cursor; the web computer pane's terminal polls it."
         },
+        "/api/agents/[id]/computer/exec": {
+          "status": "planned",
+          "note": "Runs sandboxed built-in desktop actions (command, click, safe URL preview) when provider is builtin; web Orbit desktop panel first."
+        },
         "/api/agents/[id]/computer/view": "native",
         "/api/computer-view/session": {
           "status": "web-only",

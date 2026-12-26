@@ -43,6 +43,7 @@ const computerRoute = () => req("../src/app/api/agents/[id]/computer/route") as 
 const viewRoute = () => req("../src/app/api/agents/[id]/computer/view/route") as Route;
 const heartbeatRoute = () => req("../src/app/api/agents/[id]/computer/heartbeat/route") as Route;
 const filesRoute = () => req("../src/app/api/agents/[id]/computer/files/route") as Route;
+const execRoute = () => req("../src/app/api/agents/[id]/computer/exec/route") as Route;
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 async function post(route: Route, agentId: string, body: unknown) {
@@ -148,7 +149,7 @@ describe("computer routes are gated on the server", () => {
     assert.match(String(spent.body.message), /this week’s 2 hours\. They can start again on Monday at 00:00 UTC\.$/);
 
     // No computers on this server at all.
-    process.env.AGENT_COMPUTER_PROVIDER = "";
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     const off = await post(computerRoute(), "agent_1", { action: "wake" });
     assert.equal(off.status, 403);
@@ -198,7 +199,7 @@ describe("computer routes are gated on the server", () => {
   });
 
   it("with no computers on the server, the files route answers server_off and writes nothing", async () => {
-    process.env.AGENT_COMPUTER_PROVIDER = "";
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     for (const query of ["/files", "/files?download=1&path=%2Fhome%2Fagent%2Fwork%2Fa.txt"]) {
       const res = await get(filesRoute(), "agent_1", query);
@@ -209,7 +210,7 @@ describe("computer routes are gated on the server", () => {
   });
 
   it("with no computers on the server, the view route answers server_off and nothing writes an audit row", async () => {
-    process.env.AGENT_COMPUTER_PROVIDER = "";
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     for (const body of [{ mode: "watch" }, { mode: "control" }, { mode: "control", handoff: true }]) {
       const res = await post(viewRoute(), "agent_1", body);
@@ -275,7 +276,7 @@ describe("computer routes are gated on the server", () => {
     assert.equal((res.body.computer as { enabled: boolean }).enabled, false);
     assert.deepEqual(res.body.access, { ok: false, reason: "plan", message: "Computers come with Pro and above.", upgradePlan: "PRO" });
     assert.equal(res.body.policy, "ask");
-    process.env.AGENT_COMPUTER_PROVIDER = "";
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     const off = await get(computerRoute(), "agent_1");
     assert.equal(off.body.computer, null, "no computers on this server: null, as the apps expect");
@@ -376,5 +377,51 @@ describe("computer routes are gated on the server", () => {
     currentUser = "free_1";
     const refused = await get(filesRoute(), "agent_1", "/files?download=1&path=%2Fhome%2Fagent%2Fwork%2Fa.txt");
     assert.equal(refused.status, 403);
+  });
+
+  it("POST /computer/exec refuses cross-origin, server_off, non-builtin providers, and unentitled users", async () => {
+    const crossOrigin = await execRoute().POST!(
+      new Request("https://alevr.test/api/agents/agent_1/computer/exec", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://evil.example",
+        },
+        body: JSON.stringify({ command: "echo hi" }),
+      }),
+      ctx("agent_1"),
+    );
+    assert.equal(crossOrigin.status, 403);
+
+    const crossSite = await execRoute().POST!(
+      new Request("https://alevr.test/api/agents/agent_1/computer/exec", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "sec-fetch-site": "cross-site",
+        },
+        body: JSON.stringify({ command: "echo hi" }),
+      }),
+      ctx("agent_1"),
+    );
+    assert.equal(crossSite.status, 403);
+
+    // Non-builtin provider (e.g., docker/fake) must never execute arbitrary HTTP commands.
+    const nonBuiltin = await post(execRoute(), "agent_1", { command: "echo hi" });
+    assert.equal(nonBuiltin.status, 400);
+    assert.equal(nonBuiltin.body.error, "unsupported");
+
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
+    resetComputerProviderCache();
+    const off = await post(execRoute(), "agent_1", { command: "echo hi" });
+    assert.equal(off.status, 403);
+    assert.equal(off.body.error, "server_off");
+
+    process.env.AGENT_COMPUTER_PROVIDER = "builtin";
+    resetComputerProviderCache();
+    currentUser = "free_1";
+    const free = await post(execRoute(), "agent_1", { command: "echo hi" });
+    assert.equal(free.status, 403);
+    assert.equal(free.body.error, "plan");
   });
 });

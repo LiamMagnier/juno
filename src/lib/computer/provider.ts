@@ -1,6 +1,7 @@
 import "server-only";
 import { existsSync } from "node:fs";
 import { env } from "@/lib/env";
+import { builtinComputerProvider } from "./builtin";
 import { dockerComputerProvider } from "./docker";
 import { fakeComputerProvider } from "./fake";
 import { remoteComputerProvider } from "./remote";
@@ -60,6 +61,9 @@ export function resolveComputerProvider(opts?: {
   if (DISABLED_MODES.has(mode)) {
     return null;
   }
+  if (mode === "builtin") {
+    return builtinComputerProvider;
+  }
   if (mode === "docker") {
     return dockerComputerProvider;
   }
@@ -75,8 +79,11 @@ export function resolveComputerProvider(opts?: {
     }
     return fakeComputerProvider;
   }
-  if (mode === "" && hasLocalDockerBroker(opts?.platform, opts?.checkExists, opts?.processEnv)) {
-    return dockerComputerProvider;
+  if (mode === "") {
+    if (hasLocalDockerBroker(opts?.platform, opts?.checkExists, opts?.processEnv)) {
+      return dockerComputerProvider;
+    }
+    return builtinComputerProvider;
   }
   return null;
 }

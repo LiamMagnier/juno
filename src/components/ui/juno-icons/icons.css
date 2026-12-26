@@ -65,55 +65,10 @@
   stroke-dashoffset: 0;
 }
 
-/* ——————————————————————————— Hover articulation ———————————————————————————
- * Destinations only (G46, 2026-10-15). For one day every link, button, tab
- * and menu row played its glyph's gesture (owner note 2026-10-14), and a
- * pointer crossing a menu, a recents list or a message's action row set a
- * dozen glyphs twitching: motion with no state change behind it, which
- * ChatGPT and Claude both keep still. So the gesture answers the pointer only
- * where it says "this is a place you can go":
- *
- *   [data-jicon-articulate]            the control itself: a sidebar
- *                                      destination (NavRow `moves`), the
- *                                      product switch's tabs
- *   [data-jicon-articulate="within"]   a region whose links and buttons all
- *                                      qualify: an empty state's actions
- *   .jicon-hover                       the gallery's spelling of the first
- *
- * Menus, lists, the composer and message actions carry none of these and stay
- * still; their glyphs still change state (fill, swap, turn) when the state
- * does. Fine pointer only, never on keyboard focus alone, never inside a
- * disabled control, never under reduced motion; .jicon-quiet still turns it
- * off for everything inside.
- *
- * --ji-amp scales every drawn pose a little past its grid value so the
- * gesture is felt at 16px (a 1.5px nudge read as nothing), and the outbound
- * leg runs on --ease-out-back so a pose settles with weight rather than
- * stopping; it returns on out-soft in `exit`.                               */
-.ji { --ji-amp: 1.35; }
-
-@media (hover: hover) and (pointer: fine) {
-  :is([data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button, [role="button"], [role="link"]), .jicon-hover):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover .ji:not([data-state="disabled"]) .jp:not([data-anim]) {
-    translate: calc(var(--hx, 0px) * var(--ji-amp)) calc(var(--hy, 0px) * var(--ji-amp));
-    rotate: calc(var(--hr, 0deg) * var(--ji-amp));
-    scale: calc(1 + (var(--hsx, 1) - 1) * var(--ji-amp)) calc(1 + (var(--hsy, 1) - 1) * var(--ji-amp));
-    opacity: var(--ho, 1);
-    transition-duration: var(--dur-base), var(--dur-slow), var(--dur-base), var(--dur-fast);
-    transition-timing-function: var(--ease-out-back), var(--ease-out-back), var(--ease-out-back), var(--ji-soft);
-    transition-delay: var(--hd, 0ms);
-  }
-  :is([data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button, [role="button"], [role="link"]), .jicon-hover):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover .ji:not([data-state="disabled"]) .jp[data-anim] {
-    opacity: var(--ho, 1);
-    animation: var(--ji-anim) var(--ji-anim-dur, var(--dur-base)) var(--ji-soft) var(--hd, 0ms) 1 both;
-  }
-  :is([data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button, [role="button"], [role="link"]), .jicon-hover):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover .ji:not([data-state="disabled"]) .jg-hover {
-    opacity: 1;
-  }
-  :is([data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button, [role="button"], [role="link"]), .jicon-hover):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover .ji:not([data-state="disabled"]) .jg-hover ~ .jg-fill,
-  :is([data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button, [role="button"], [role="link"]), .jicon-hover):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover .ji:not([data-state="disabled"]):not([data-state="active"]) .jg-base:has(~ .jg-hover) {
-    opacity: 0;
-  }
-}
+/* Hover articulation removed: icons stay calm and crisp on hover (zero hover
+ * translate, rotate, scale, or one-shot keyframes). Non-hover state transitions
+ * (fill, swap, turn, draw), live voice meter levels, name-change cross-fades,
+ * ink tokens, and reduced-motion rules remain active below. */
 
 /* Forced poses (stills and the gallery's state columns). */
 .jicon-trigger[data-force="hover"] .ji .jp,
@@ -176,11 +131,6 @@
 }
 .ji .jp[data-anim="draw"] {
   --ji-anim: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  :is([data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button, [role="button"], [role="link"]), .jicon-hover):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover .ji:not([data-state="disabled"]) .jp[data-anim="draw"] .jd {
-    animation: ji-draw var(--dur-base) var(--ji-soft) var(--hd, 0ms) 1 both;
-  }
 }
 
 @keyframes ji-swing {
@@ -522,40 +472,8 @@ svg.ji {
    globals.css beside --icon-muted, so this sheet's :hover rules stay the
    articulation contract only. */
 
-/* ——————————————————————————— Icon buttons (2026-10) ———————————————————————
- * The owner's direction moved on from G46's "destinations only": an icon
- * button that holds nothing but its glyph now answers the pointer with the
- * glyph's own pose, because a lone icon IS the control's label and its
- * motion is the only feedback it has. Rows, menus and labelled buttons stay
- * still, as before. Same poses, same tokens, same reduced-motion, fine
- * pointer only. */
-@media (hover: hover) and (pointer: fine) {
-  :is(.jicon-trigger, button[aria-label], a[aria-label]):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover > .ji[data-solo]:not([data-state="disabled"]) .jp:not([data-anim]),
-  button[aria-label]:not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover > svg.ji:only-child:not([data-state="disabled"]) .jp:not([data-anim]) {
-    translate: calc(var(--hx, 0px) * var(--ji-amp)) calc(var(--hy, 0px) * var(--ji-amp));
-    rotate: calc(var(--hr, 0deg) * var(--ji-amp));
-    scale: calc(1 + (var(--hsx, 1) - 1) * var(--ji-amp)) calc(1 + (var(--hsy, 1) - 1) * var(--ji-amp));
-    opacity: var(--ho, 1);
-    transition-duration: var(--dur-base), var(--dur-slow), var(--dur-base), var(--dur-fast);
-    transition-timing-function: var(--ease-out-back), var(--ease-out-back), var(--ease-out-back), var(--ji-soft);
-    transition-delay: var(--hd, 0ms);
-  }
-  :is(.jicon-trigger, button[aria-label], a[aria-label]):not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover > .ji[data-solo]:not([data-state="disabled"]) .jp[data-anim],
-  button[aria-label]:not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover > svg.ji:only-child:not([data-state="disabled"]) .jp[data-anim] {
-    opacity: var(--ho, 1);
-    animation: var(--ji-anim) var(--ji-anim-dur, var(--dur-base)) var(--ji-soft) var(--hd, 0ms) 1 both;
-  }
-  button[aria-label]:not(.jicon-quiet, .jicon-quiet *, :disabled, [aria-disabled="true"], [data-disabled]):hover > svg.ji:only-child:not([data-state="disabled"]) .jp[data-anim="draw"] .jd {
-    animation: ji-draw var(--dur-base) var(--ji-soft) var(--hd, 0ms) 1 both;
-  }
-  /* Every icon-only button lifts its glyph a hair under the pointer: the
-     glyph comes toward the reader before the press pushes it back. */
-  button[aria-label]:not(:disabled, [aria-disabled="true"], .jicon-quiet):hover > svg.ji:only-child,
-  .jicon-trigger:not(:disabled, [aria-disabled="true"], .jicon-quiet):hover > .ji[data-solo] {
-    scale: 1.08;
-    transition: scale var(--dur-base) var(--ease-out-back);
-  }
-}
+/* Hover articulation and hover scale lift removed on icon buttons so every
+ * glyph stays calm and static under pointer hover. Press feedback remains. */
 button[aria-label]:not(:disabled):active > svg.ji:only-child {
   scale: 0.9;
   transition: scale var(--dur-press) var(--ji-strong);
@@ -564,8 +482,6 @@ button[aria-label]:not(:disabled):active > svg.ji:only-child {
   scale: 0.9;
 }
 @media (prefers-reduced-motion: reduce) {
-  button[aria-label]:hover > svg.ji:only-child,
-  .jicon-trigger:hover > .ji[data-solo],
   button[aria-label]:active > svg.ji:only-child,
   .jicon-trigger:active .ji[data-solo] {
     scale: 1;

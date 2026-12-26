@@ -82,7 +82,7 @@ export interface ComputerFileEntry {
 }
 
 export interface ComputerProvider {
-  readonly name: "docker" | "fake" | "remote";
+  readonly name: "docker" | "fake" | "remote" | "builtin";
   available(): Promise<{ ok: boolean; reason?: string }>;
   preflight(): Promise<{ ok: boolean; reason?: string }>;
   create(opts: { agentId: string; userId: string; cdpToken: string }): Promise<ComputerHandle>;

@@ -43,7 +43,7 @@ export function LandingHeader({ children, className }: { children: React.ReactNo
         className={cn(
           "sticky top-0 z-toolbar border-b border-transparent",
           "transition-[background-color,border-color] duration-base ease-out-soft",
-          "data-[scrolled]:border-border data-[scrolled]:bg-background",
+          "data-[scrolled]:border-border/80 data-[scrolled]:bg-background/95",
           // Without script the observer never runs, so the bar keeps its
           // material from the start rather than leaving the section links
           // floating unbacked over the content scrolling beneath them.

@@ -391,7 +391,7 @@ test("pinned chats lead Recent: Chat has no Pinned chats section, on the web or 
   // The web draws the pinned chats inside Recent, ordered by `pinnedFirst`.
   const sidebarText = SIDEBAR.getFullText();
   assert.ok(!elements(SIDEBAR, "Section").some((node) => /Pinned chats/.test(attribute(node, "label")?.getText() ?? "")));
-  assert.match(sidebarText, /const recents = React\.useMemo\(\s*\(\) => pinnedFirst\(live\.filter\(\(c\) => !needsYouIds\.has\(c\.id\)\)\),/);
+  assert.match(sidebarText, /const recents = React\.useMemo\(\s*\(\) => pinnedFirst\(live\.filter\(\(c\) => !needsYouIds\.has\(c\.id\) && !agentConversationIds\.has\(c\.id\)\)\),/);
 
   // The Mac's generated enum, and the Mac's own test of it, say the same list.
   const generated = readFileSync(new URL("../native/macOS/JunoDesktop/App/Generated/JunoShellContract.swift", import.meta.url), "utf8");

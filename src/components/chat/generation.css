@@ -2,45 +2,87 @@
  * GENERATED MEDIA: the wait and the arrival.
  *
  * Read with generation-frame.ts (the numbers) and generated-media.tsx (the
- * phases). Two moments, both honest about what Alevr knows:
+ * phases). Visual language: Luminous Energy — translucent, hue-shifted
+ * chromatic light planes (periwinkle, sky-cyan, soft indigo-violet) blended
+ * calmly over Alevr's warm alabaster light / deep obsidian dark ground.
  *
- *   The wait. The frame is drawn at the ratio the request asked for and holds
- *   a soft, slowly evolving field: out-of-focus ink, one faint tone of the
- *   presence blue, film grain, and the four hairline corners of the
- *   construction. No partial image is shown because the provider sends none;
- *   the field is weather, not a fake preview. One quiet line names the stage
- *   and counts real seconds; a video adds its real percentage.
+ *   The wait. The frame holds the exact requested aspect ratio with a soft,
+ *   drifting multi-plane light-field prism canvas. Plane warmth, drift pace
+ *   and luminance respond truthfully to the live stage ([data-stage]) and
+ *   modality ([data-modality]). No partial image is fabricated. At bottom, a
+ *   translucent glass pill names the stage and counts real seconds; video
+ *   adds a hairline chromatic gradient progress ribbon when a real percentage
+ *   is reported.
  *
- *   The arrival. The real picture enters as a heavy blur over the field, then
- *   resolves from the top down: a 10px-blur layer leads, the sharp image
- *   follows, each behind a travelling soft edge (mask-position on a 250%-tall
- *   gradient). Meanwhile the frame morphs from the requested ratio to the
- *   picture's own, so it never sits letterboxed in a grey box.
+ *   The arrival. The real picture enters behind a top-down luminous de-blur
+ *   and soft chromatic edge sweep crystallizing into razor-sharp focus, while
+ *   the frame smoothly morphs from the requested ratio to its natural shape.
  *
- * Only transform, opacity and mask-position animate. The field pauses when
- * it is offscreen or the tab is hidden ([data-paused], set by the component).
- * Reduced motion: the field holds still and the picture crossfades.
+ * Only transform, opacity and mask-position animate. Drift pauses when
+ * offscreen or the tab is hidden ([data-paused]). Full reduced-motion
+ * support: planes hold still, dot holds still, progress fill keeps moving
+ * (Tier A state), and images crossfade without travel or edge sweep.
  */
 
 .gen-root {
   --gen-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  /* The edge travels: an even stride with a soft landing. Expo here would
-     resolve 80% of the picture in the first fifth and then crawl. */
   --gen-travel: cubic-bezier(0.4, 0, 0.2, 1);
   --gen-reveal: 1500ms;
   --gen-lead: 220ms;
-  --gen-presence: hsl(var(--presence) / 0.11);
-  --gen-ink: hsl(var(--foreground) / 0.075);
-  --gen-light: hsl(var(--background) / 0.75);
-  --gen-hair: hsl(var(--foreground) / 0.08);
-  --gen-tick: hsl(var(--foreground) / 0.2);
+  /* Luminous Energy chromatic plane palette (periwinkle -> sky-cyan -> violet). */
+  --gen-periwinkle: 228 100% 71%;
+  --gen-cyan: 195 85% 64%;
+  --gen-violet: 248 88% 73%;
+  --gen-plane-a: 0.24;
+  --gen-plane-b: 0.2;
+  --gen-plane-c: 0.18;
+  --gen-plane-d: 0.14;
+  --gen-canvas: hsl(225 22% 96.5%);
+  --gen-light-core: hsl(0 0% 100% / 0.72);
+  --gen-hair: hsl(var(--foreground) / 0.085);
+  --gen-glass-bg: hsl(var(--card) / 0.76);
+  --gen-glass-border: hsl(var(--foreground) / 0.09);
+  --gen-glass-ink: hsl(var(--foreground) / 0.9);
+  --gen-glass-sub: hsl(var(--foreground) / 0.58);
+  --gen-glass-shadow: 0 2px 10px hsl(var(--shadow-ink, 220 20% 10%) / 0.08), inset 0 1px 0 hsl(0 0% 100% / 0.65);
+  --gen-energy-pace: 1;
 }
+
 .dark .gen-root {
-  --gen-presence: hsl(var(--presence) / 0.13);
-  --gen-ink: hsl(var(--foreground) / 0.06);
-  --gen-light: hsl(var(--background) / 0.55);
-  --gen-hair: hsl(var(--foreground) / 0.1);
-  --gen-tick: hsl(var(--foreground) / 0.22);
+  --gen-plane-a: 0.22;
+  --gen-plane-b: 0.17;
+  --gen-plane-c: 0.16;
+  --gen-plane-d: 0.12;
+  --gen-canvas: hsl(226 14% 11%);
+  --gen-light-core: hsl(228 60% 92% / 0.08);
+  --gen-hair: hsl(var(--foreground) / 0.11);
+  --gen-glass-bg: hsl(225 12% 13% / 0.72);
+  --gen-glass-border: hsl(220 20% 94% / 0.13);
+  --gen-glass-ink: hsl(0 0% 98% / 0.94);
+  --gen-glass-sub: hsl(220 12% 84% / 0.68);
+  --gen-glass-shadow: 0 4px 16px hsl(0 0% 0% / 0.36), inset 0 1px 0 hsl(220 20% 96% / 0.08);
+}
+
+/* Stage-tuned luminous energy states: calm while queued, rich while composing
+   or rendering, settling cleanly while retrieving/saving. */
+.gen-root[data-stage="queued"] {
+  --gen-plane-a: 0.16;
+  --gen-plane-b: 0.13;
+  --gen-plane-c: 0.12;
+  --gen-energy-pace: 1.3;
+}
+.gen-root[data-stage="polling"] {
+  --gen-plane-a: 0.28;
+  --gen-plane-b: 0.24;
+  --gen-plane-c: 0.22;
+  --gen-energy-pace: 0.85;
+}
+.gen-root[data-stage="downloading"],
+.gen-root[data-stage="uploading"] {
+  --gen-plane-a: 0.18;
+  --gen-plane-b: 0.16;
+  --gen-plane-c: 0.15;
+  --gen-energy-pace: 1.15;
 }
 
 /* ---- The frame ------------------------------------------------------------ */
@@ -48,20 +90,24 @@
 .gen-frame {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
-  background: hsl(var(--muted));
+  border-radius: 16px;
+  background: var(--gen-canvas);
+  box-shadow: var(--elev-1);
   isolation: isolate;
 }
-.gen-grid .gen-frame { border-radius: 10px; }
-/* The hairline sits over the picture, not around it: an image with a white
-   sky still has an edge on a white page. */
+.gen-grid .gen-frame {
+  border-radius: 12px;
+}
+/* Inner hairline + top specular rim so bright photos never lose their edge. */
 .gen-frame::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 6;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--gen-hair);
+  box-shadow:
+    inset 0 0 0 1px var(--gen-hair),
+    inset 0 1px 0 hsl(var(--border-sheen));
   pointer-events: none;
 }
 
@@ -69,105 +115,359 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 4px;
+  gap: 6px;
 }
 
-/* ---- The field ------------------------------------------------------------ */
+/* Subtle bottom vignette on shown videos so native playback controls always read clearly. */
+.gen-root[data-modality="video"][data-phase="shown"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  height: 56px;
+  background: linear-gradient(to top, hsl(224 20% 6% / 0.26), transparent);
+  pointer-events: none;
+}
+
+/* ---- Luminous multi-plane prism field ------------------------------------- */
 
 .gen-field {
   position: absolute;
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: hsl(var(--muted));
+  background:
+    radial-gradient(120% 100% at 15% 10%, hsl(var(--gen-periwinkle) / 0.08), transparent 58%),
+    radial-gradient(110% 95% at 88% 90%, hsl(var(--gen-violet) / 0.08), transparent 62%),
+    var(--gen-canvas);
   contain: strict;
 }
-.gen-field__blob {
+
+.gen-field__plane {
   position: absolute;
   border-radius: 9999px;
-  will-change: transform;
-  animation: calc(var(--loop-beat) * 18) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite alternate both;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: gen-plane-a calc(var(--loop-beat) * 11 * var(--gen-energy-pace, 1)) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite alternate both;
 }
-/* Two pools of ink, one of light, one breath of presence. Positions are set
-   so the four never sit on one another at rest, and the periods are coprime
-   so the field never visibly loops. */
-.gen-field__blob--a { left: -20%; top: -25%; width: 85%; height: 95%; background: radial-gradient(closest-side, var(--gen-ink), transparent); animation-name: gen-drift-a; animation-duration: calc(var(--loop-beat) * 16); }
-.gen-field__blob--b { right: -25%; bottom: -30%; width: 90%; height: 100%; background: radial-gradient(closest-side, var(--gen-ink), transparent); animation-name: gen-drift-b; animation-duration: calc(var(--loop-beat) * 19); }
-.gen-field__blob--c { left: 20%; top: 15%; width: 70%; height: 75%; background: radial-gradient(closest-side, var(--gen-light), transparent); animation-name: gen-drift-c; animation-duration: calc(var(--loop-beat) * 24); }
-.gen-field__blob--p { left: 25%; top: 30%; width: 80%; height: 85%; background: radial-gradient(closest-side, var(--gen-presence), transparent); animation-name: gen-drift-p; animation-duration: calc(var(--loop-beat) * 26); }
 
-@keyframes gen-drift-a { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(22%, 14%, 0) scale(1.18); } 100% { transform: translate3d(8%, 30%, 0) scale(0.92); } }
-@keyframes gen-drift-b { 0% { transform: translate3d(0, 0, 0) scale(1.05); } 50% { transform: translate3d(-18%, -10%, 0) scale(0.9); } 100% { transform: translate3d(-30%, -24%, 0) scale(1.12); } }
-@keyframes gen-drift-c { 0% { transform: translate3d(-10%, 8%, 0) scale(0.9); } 50% { transform: translate3d(14%, -12%, 0) scale(1.1); } 100% { transform: translate3d(-4%, -20%, 0) scale(1); } }
-@keyframes gen-drift-p { 0% { transform: translate3d(10%, 6%, 0) scale(0.85); } 50% { transform: translate3d(-24%, -18%, 0) scale(1.15); } 100% { transform: translate3d(-8%, -34%, 0) scale(0.95); } }
+/* Coprime drift periods so overlapping chromatic light planes stay organic and never visibly loop. */
+.gen-field__plane--a {
+  left: -24%;
+  top: -30%;
+  width: 96%;
+  height: 108%;
+  background: radial-gradient(closest-side, hsl(var(--gen-periwinkle) / var(--gen-plane-a)), hsl(var(--gen-periwinkle) / 0.06) 55%, transparent 78%);
+  animation-name: gen-plane-a;
+  animation-duration: calc(var(--loop-beat) * 11 * var(--gen-energy-pace, 1));
+}
+.gen-field__plane--b {
+  right: -28%;
+  bottom: -34%;
+  width: 102%;
+  height: 112%;
+  background: radial-gradient(closest-side, hsl(var(--gen-violet) / var(--gen-plane-b)), hsl(var(--gen-violet) / 0.05) 56%, transparent 80%);
+  animation-name: gen-plane-b;
+  animation-duration: calc(var(--loop-beat) * 13 * var(--gen-energy-pace, 1));
+}
+.gen-field__plane--c {
+  left: 16%;
+  top: 22%;
+  width: 84%;
+  height: 88%;
+  background: radial-gradient(closest-side, hsl(var(--gen-cyan) / var(--gen-plane-c)), hsl(var(--gen-cyan) / 0.04) 58%, transparent 82%);
+  animation-name: gen-plane-c;
+  animation-duration: calc(var(--loop-beat) * 17 * var(--gen-energy-pace, 1));
+}
+.gen-field__plane--d {
+  left: 10%;
+  top: -12%;
+  width: 82%;
+  height: 84%;
+  background: radial-gradient(closest-side, var(--gen-light-core), transparent 72%);
+  animation-name: gen-plane-d;
+  animation-duration: calc(var(--loop-beat) * 19 * var(--gen-energy-pace, 1));
+}
 
-/* Grain, so the field reads as a picture out of focus rather than a gradient. */
+/* Soft diagonal translucent prism ribbon sweeping gently across the field. */
+.gen-field__prism {
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  opacity: 0.72;
+  background: linear-gradient(
+    118deg,
+    transparent 24%,
+    hsl(var(--gen-periwinkle) / 0.09) 42%,
+    hsl(var(--gen-cyan) / 0.12) 50%,
+    hsl(var(--gen-violet) / 0.08) 58%,
+    transparent 76%
+  );
+  will-change: transform, opacity;
+  animation: gen-prism-drift calc(var(--loop-beat) * 14 * var(--gen-energy-pace, 1)) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite alternate both;
+}
+
+@keyframes gen-plane-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.92; }
+  50% { transform: translate3d(20%, 16%, 0) scale(1.16); opacity: 1; }
+  100% { transform: translate3d(10%, 30%, 0) scale(0.95); opacity: 0.85; }
+}
+@keyframes gen-plane-b {
+  0% { transform: translate3d(0, 0, 0) scale(1.06); opacity: 0.88; }
+  50% { transform: translate3d(-18%, -14%, 0) scale(0.94); opacity: 1; }
+  100% { transform: translate3d(-26%, -22%, 0) scale(1.14); opacity: 0.82; }
+}
+@keyframes gen-plane-c {
+  0% { transform: translate3d(-14%, 10%, 0) scale(0.92); opacity: 0.8; }
+  50% { transform: translate3d(16%, -12%, 0) scale(1.12); opacity: 1; }
+  100% { transform: translate3d(-6%, -20%, 0) scale(0.98); opacity: 0.86; }
+}
+@keyframes gen-plane-d {
+  0% { transform: translate3d(8%, 4%, 0) scale(0.9); }
+  50% { transform: translate3d(-16%, 18%, 0) scale(1.08); }
+  100% { transform: translate3d(14%, -10%, 0) scale(1); }
+}
+@keyframes gen-prism-drift {
+  0% { transform: translate3d(-18%, -6%, 0) rotate(-4deg); opacity: 0.45; }
+  50% { transform: translate3d(4%, 2%, 0) rotate(2deg); opacity: 0.85; }
+  100% { transform: translate3d(18%, 8%, 0) rotate(6deg); opacity: 0.5; }
+}
+
+/* Whisper-subtle optical grain so light planes feel photographic, not banded. */
 .gen-field__grain {
   position: absolute;
   inset: 0;
-  opacity: 0.06;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   background-size: 160px 160px;
   mix-blend-mode: overlay;
+  pointer-events: none;
 }
-.dark .gen-field__grain { opacity: 0.09; }
-
-/* The construction: four hairline corners, the frame being measured out. */
-.gen-field__tick {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border-color: var(--gen-tick);
-  border-style: solid;
-  border-width: 0;
+.dark .gen-field__grain {
+  opacity: 0.055;
 }
-.gen-field__tick--tl { left: 10px; top: 10px; border-left-width: 1px; border-top-width: 1px; }
-.gen-field__tick--tr { right: 10px; top: 10px; border-right-width: 1px; border-top-width: 1px; }
-.gen-field__tick--bl { left: 10px; bottom: 10px; border-left-width: 1px; border-bottom-width: 1px; }
-.gen-field__tick--br { right: 10px; bottom: 10px; border-right-width: 1px; border-bottom-width: 1px; }
-.gen-grid .gen-field__tick { display: none; }
 
-.gen-field[data-paused] .gen-field__blob { animation-play-state: paused; }
+.gen-field[data-paused] .gen-field__plane,
+.gen-field[data-paused] .gen-field__prism {
+  animation-play-state: paused;
+}
 
-/* ---- The stage line --------------------------------------------------------- */
+/* ---- Audio compact prism accent ------------------------------------------- */
+
+.gen-root[data-modality="audio"] .gen-field__plane--a {
+  width: 68%;
+  height: 180%;
+  top: -40%;
+}
+.gen-root[data-modality="audio"] .gen-field__plane--b {
+  width: 68%;
+  height: 180%;
+  bottom: -45%;
+}
+.gen-root[data-modality="audio"] .gen-stage {
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+}
+
+/* ---- Editorial translucent glass stage indicator -------------------------- */
 
 .gen-stage {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 3;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 6px;
   pointer-events: none;
 }
-.gen-stage__row { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.gen-stage__word { color: hsl(var(--foreground) / 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gen-stage__time { color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
-.gen-stage__note { color: hsl(var(--muted-foreground)); text-wrap: pretty; }
-/* Corner ticks sit at 10px; at 16px the line clears the lower pair. */
 
-/* A determinate hairline, only when the provider reports a real percentage. */
+.gen-stage__pill.media-scrim {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  background: var(--gen-glass-bg);
+  border: 1px solid var(--gen-glass-border);
+  box-shadow: var(--gen-glass-shadow);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+.gen-stage__dot {
+  position: relative;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, hsl(var(--gen-periwinkle)), hsl(var(--gen-cyan)));
+  box-shadow: 0 0 8px hsl(var(--gen-periwinkle) / 0.55);
+  animation: gen-dot-pulse var(--loop-breathe) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite alternate;
+}
+
+@keyframes gen-dot-pulse {
+  from { opacity: 0.55; transform: scale(0.84); }
+  to { opacity: 1; transform: scale(1.12); }
+}
+
+.gen-stage__word {
+  color: var(--gen-glass-ink);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gen-stage__sep {
+  color: var(--gen-glass-sub);
+  opacity: 0.65;
+  flex: none;
+}
+.gen-stage__time {
+  color: var(--gen-glass-sub);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.gen-stage__note.media-scrim {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--gen-glass-bg);
+  border: 1px solid var(--gen-glass-border);
+  color: var(--gen-glass-sub);
+  text-wrap: pretty;
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+  backdrop-filter: blur(10px) saturate(125%);
+}
+
+/* ---- Luminous hairline progress ribbon (video real % only) ---------------- */
+
 .gen-progress {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 4;
-  height: 2px;
-  background: hsl(var(--foreground) / 0.06);
+  z-index: 5;
+  height: 3px;
+  background: hsl(var(--foreground) / 0.08);
 }
 .gen-progress__fill {
   position: absolute;
   inset: 0;
-  background: hsl(var(--foreground) / 0.5);
+  background: linear-gradient(
+    90deg,
+    hsl(var(--gen-violet)),
+    hsl(var(--gen-periwinkle)),
+    hsl(var(--gen-cyan))
+  );
+  box-shadow: 0 0 10px hsl(var(--gen-periwinkle) / 0.48);
   transform-origin: left center;
   transform: scaleX(var(--gen-pct, 0));
   transition: transform var(--dur-emphasis) var(--gen-ease);
 }
 
-/* ---- The arrival -------------------------------------------------------------- */
+/* ---- Floating monochrome gallery action bar ------------------------------- */
+
+.gen-action-bar.media-scrim {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: calc(100% - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--gen-glass-bg);
+  border: 1px solid var(--gen-glass-border);
+  box-shadow: var(--gen-glass-shadow);
+  color: var(--gen-glass-ink);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  backdrop-filter: blur(14px) saturate(145%);
+  opacity: 0;
+  transform: translate3d(0, -2px, 0);
+  transition:
+    opacity var(--dur-fast) var(--gen-ease),
+    transform var(--dur-fast) var(--gen-ease);
+}
+.gen-action-bar.media-scrim::-webkit-scrollbar {
+  display: none;
+}
+
+.group\/media:hover .gen-action-bar.media-scrim,
+.group\/media:focus-within .gen-action-bar.media-scrim,
+.group\/video:hover .gen-action-bar.media-scrim,
+.group\/video:focus-within .gen-action-bar.media-scrim {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (pointer: coarse) {
+  .gen-action-bar.media-scrim {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gen-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 28px;
+  padding-inline: 7px;
+  border-radius: 999px;
+  color: var(--gen-glass-ink);
+  transition:
+    background-color var(--dur-fast) var(--ease-out-soft),
+    transform var(--dur-press) var(--ease-out-soft);
+}
+.gen-action-btn:hover {
+  background: hsl(var(--foreground) / 0.09);
+}
+.dark .gen-action-btn:hover {
+  background: hsl(0 0% 100% / 0.13);
+}
+.gen-action-btn:active {
+  transform: scale(0.95);
+}
+.gen-action-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -1px;
+}
+.gen-action-btn--icon {
+  padding-inline: 0;
+  width: 28px;
+}
+.gen-action-sep {
+  width: 1px;
+  height: 14px;
+  margin-inline: 2px;
+  background: var(--gen-glass-border);
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .gen-action-btn {
+    height: 36px;
+    min-width: 36px;
+  }
+  .gen-action-btn--icon {
+    width: 36px;
+  }
+}
+
+/* ---- The arrival: Nano Banana 3 top-down luminous de-blur & edge sweep ---- */
 
 .gen-layer {
   position: absolute;
@@ -176,17 +476,71 @@
   height: 100%;
   object-fit: cover;
 }
-.gen-layer--blur { z-index: 1; filter: blur(28px) saturate(1.15); transform: scale(1.15); opacity: 0; }
-.gen-layer--mid { z-index: 2; filter: blur(9px) saturate(1.05); transform: scale(1.04); }
-.gen-sharp { position: absolute; inset: 0; z-index: 3; opacity: 0; transition: opacity 360ms var(--gen-ease); }
-.gen-sharp img, .gen-sharp video { object-fit: cover; }
+.gen-layer--blur {
+  z-index: 1;
+  filter: blur(28px) saturate(1.18);
+  transform: scale(1.15);
+  opacity: 0;
+}
+.gen-layer--mid {
+  z-index: 2;
+  filter: blur(9px) saturate(1.06);
+  transform: scale(1.04);
+}
+.gen-sharp {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--gen-ease);
+}
+.gen-sharp img,
+.gen-sharp video {
+  object-fit: cover;
+}
 
-.gen-root[data-phase="shown"] .gen-sharp { opacity: 1; }
-.gen-root[data-phase="failed"] .gen-sharp { opacity: 0; }
+/* Soft luminous chromatic frontier riding down behind the reveal mask. */
+.gen-edge-sweep {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 0;
+  z-index: 5;
+  height: 38%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    hsl(var(--gen-violet) / 0.14) 28%,
+    hsl(var(--gen-periwinkle) / 0.22) 50%,
+    hsl(var(--gen-cyan) / 0.16) 72%,
+    transparent 100%
+  );
+  will-change: transform, opacity;
+}
+.dark .gen-edge-sweep {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    hsl(var(--gen-violet) / 0.18) 28%,
+    hsl(var(--gen-periwinkle) / 0.26) 50%,
+    hsl(var(--gen-cyan) / 0.2) 72%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+}
 
-/* The travelling edge: a gradient 2.5 frames tall, black over its top 40%,
+.gen-root[data-phase="shown"] .gen-sharp {
+  opacity: 1;
+}
+.gen-root[data-phase="failed"] .gen-sharp {
+  opacity: 0;
+}
+
+/* The travelling edge: a gradient 2.5 frames tall, solid over its top 40%,
    clear below 60%. At mask-position 100% the frame sees only the clear part;
-   at 0% only the black. The 20% between is a soft edge half a frame tall. */
+   at 0% only the solid. The 20% between is a soft edge half a frame tall. */
 .gen-root[data-phase="revealing"] .gen-layer--mid,
 .gen-root[data-phase="revealing"] .gen-sharp {
   opacity: 1;
@@ -201,7 +555,9 @@
   mask-position: 0 100%;
   animation: gen-sweep var(--gen-reveal) var(--gen-travel) both;
 }
-.gen-root[data-phase="revealing"] .gen-layer--mid { animation-delay: var(--gen-delay, 0ms); }
+.gen-root[data-phase="revealing"] .gen-layer--mid {
+  animation-delay: var(--gen-delay, 0ms);
+}
 .gen-root[data-phase="revealing"] .gen-sharp {
   animation-name: gen-sweep, gen-settle;
   animation-timing-function: var(--gen-travel), var(--gen-ease);
@@ -215,10 +571,22 @@
   animation: gen-fade-out var(--dur-emphasis) var(--gen-ease) both;
   animation-delay: var(--gen-delay, 0ms);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .gen-root[data-phase="revealing"] .gen-edge-sweep {
+    animation: gen-frontier var(--gen-reveal) var(--gen-travel) both;
+    animation-delay: var(--gen-delay, 0ms);
+  }
+}
 
 @keyframes gen-sweep {
   from { -webkit-mask-position: 0 100%; mask-position: 0 100%; }
   to { -webkit-mask-position: 0 0; mask-position: 0 0; }
+}
+@keyframes gen-frontier {
+  0% { opacity: 0; transform: translate3d(0, -100%, 0); }
+  14% { opacity: 0.9; }
+  82% { opacity: 0.72; }
+  100% { opacity: 0; transform: translate3d(0, 265%, 0); }
 }
 /* Tier B (spec §4.7): the settle and the blur layer's arrival scale by
    --motion-shift, so under reduced motion the picture fades without the zoom.
@@ -246,6 +614,21 @@
 
 /* The progress fill keeps its transition: a fill is state (Tier A). */
 @media (prefers-reduced-motion: reduce) {
-  .gen-field__blob { animation: none; }
-  .gen-sharp { transition-duration: var(--dur-base); }
+  .gen-field__plane,
+  .gen-field__prism,
+  .gen-stage__dot,
+  .gen-edge-sweep,
+  .gen-root[data-phase="revealing"] .gen-edge-sweep {
+    animation: none;
+  }
+  .gen-edge-sweep {
+    opacity: 0;
+  }
+  .gen-sharp {
+    transition-duration: var(--dur-base);
+  }
+  .gen-action-bar.media-scrim {
+    transform: none;
+    transition: opacity var(--dur-fast) linear;
+  }
 }

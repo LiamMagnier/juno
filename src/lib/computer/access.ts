@@ -6,10 +6,10 @@
  *
  *   1. A provider is configured (`server_off` otherwise). Production ships
  *      with none, so nothing here exposes anyone today.
- *   2. The rollout (`AGENT_COMPUTER_ROLLOUT`): `allowlist` (the default) admits
- *      only the accounts in `AGENT_COMPUTER_ALLOWLIST`, so setting a provider
- *      alone exposes nobody; `plans` admits every plan that includes one; `off`
- *      admits nobody. Any other value reads as `off`, and says so once.
+ *   2. The rollout (`AGENT_COMPUTER_ROLLOUT`): `plans` (the default) admits
+ *      every plan that includes a computer; `allowlist` admits only the
+ *      accounts in `AGENT_COMPUTER_ALLOWLIST`; `off` admits nobody. Any other
+ *      value reads as `off`, and says so once.
  *   3. The plan: `PLAN_AGENT_COMPUTER[plan]` non-null and both caps above 0,
  *      after the env overrides. The upgrade it offers is worked out from the
  *      same effective caps, and is left out when no plan above the account's
@@ -71,8 +71,8 @@ export function resetComputerAccessWarningsForTest(): void {
 
 export function computerRollout(env: NodeJS.ProcessEnv = process.env): ComputerRollout {
   const raw = (env.AGENT_COMPUTER_ROLLOUT ?? "").trim().toLowerCase();
-  if (raw === "" || raw === "allowlist") return "allowlist";
-  if (raw === "plans" || raw === "off") return raw;
+  if (raw === "" || raw === "plans") return "plans";
+  if (raw === "allowlist" || raw === "off") return raw;
   warnOnce(`rollout:${raw}`, `AGENT_COMPUTER_ROLLOUT=${JSON.stringify(raw.slice(0, 40))} is not allowlist, plans or off; computers are off.`);
   return "off";
 }

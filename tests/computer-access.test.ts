@@ -54,20 +54,21 @@ afterEach(() => {
 });
 
 describe("the rollout and the allowlist", () => {
-  it("rollout defaults to allowlist and an empty allowlist exposes nobody", () => {
-    assert.equal(access.computerRollout({} as unknown as NodeJS.ProcessEnv), "allowlist");
+  it("rollout defaults to plans and admits Pro and up while keeping Free and Lite gated", () => {
+    assert.equal(access.computerRollout({} as unknown as NodeJS.ProcessEnv), "plans");
     for (const plan of ALL_PLANS) {
       const verdict = decide({}, user(plan));
-      assert.equal(verdict.ok, false, plan);
+      assert.equal(verdict.ok, plans.PLANS[plan].agents, plan);
       if (!verdict.ok) {
-        assert.equal(verdict.reason, "not_in_rollout", plan);
-        assert.equal(verdict.message, "Computers are in early access and aren’t open to your account.");
+        assert.equal(verdict.reason, "plan", plan);
+        assert.equal(verdict.upgradePlan, "PRO", plan);
       }
     }
   });
 
-  it("setting the provider alone exposes nobody", async () => {
+  it("explicit allowlist with an empty list exposes nobody even when a provider is set", async () => {
     process.env.AGENT_COMPUTER_PROVIDER = "fake";
+    process.env.AGENT_COMPUTER_ROLLOUT = "allowlist";
     const memDb = store.createInMemoryComputerPersistence();
     store.setComputerStorePersistenceForTest(memDb);
     memDb.accessUsers.set("owner_1", { id: "owner_1", email: "owner@example.com", emailVerified: new Date(), plan: "OWNER" });
@@ -80,7 +81,7 @@ describe("the rollout and the allowlist", () => {
   });
 
   it("allowlist matches ids exactly and emails case-insensitively", () => {
-    const env = { AGENT_COMPUTER_ALLOWLIST: " user_abc , Mira@Example.COM " };
+    const env = { AGENT_COMPUTER_ROLLOUT: "allowlist", AGENT_COMPUTER_ALLOWLIST: " user_abc , Mira@Example.COM " };
     const verified = new Date("2026-10-01T00:00:00Z");
     assert.equal(access.isAllowlisted({ id: "user_abc", email: null, emailVerified: null }, env as unknown as NodeJS.ProcessEnv), true);
     assert.equal(access.isAllowlisted({ id: "user_ABC", email: null, emailVerified: null }, env as unknown as NodeJS.ProcessEnv), false, "ids are exact");
@@ -91,14 +92,14 @@ describe("the rollout and the allowlist", () => {
   });
 
   it("an unverified account with a listed email is not_in_rollout", () => {
-    const env = { AGENT_COMPUTER_ALLOWLIST: "mira@example.com" };
+    const env = { AGENT_COMPUTER_ROLLOUT: "allowlist", AGENT_COMPUTER_ALLOWLIST: "mira@example.com" };
     const verdict = decide(env, user("MAX", { id: "squatter", email: "mira@example.com", emailVerified: null }));
     assert.equal(verdict.ok, false);
     if (!verdict.ok) assert.equal(verdict.reason, "not_in_rollout");
   });
 
   it("a listed user id matches whether or not the email is verified", () => {
-    const env = { AGENT_COMPUTER_ALLOWLIST: "user_42" };
+    const env = { AGENT_COMPUTER_ROLLOUT: "allowlist", AGENT_COMPUTER_ALLOWLIST: "user_42" };
     assert.equal(decide(env, user("PRO", { id: "user_42", email: "x@example.com", emailVerified: null })).ok, true);
     assert.equal(decide(env, user("PRO", { id: "user_42", email: "x@example.com", emailVerified: new Date() })).ok, true);
   });

@@ -35,8 +35,8 @@
   --cp-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --cp-ink: hsl(var(--foreground));
   --cp-sub: hsl(var(--muted-foreground));
-  --cp-hair: hsl(var(--foreground) / 0.08);
-  --cp-line: hsl(var(--foreground) / 0.13);
+  --cp-hair: hsl(var(--border-hairline));
+  --cp-line: hsl(var(--border-subtle));
   --cp-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
   --cp-serif: var(--font-serif), Newsreader, Georgia, serif;
 }
@@ -45,8 +45,8 @@
 .dark .cparams-length,
 .dark .cframe,
 .dark .cparams-tip {
-  --cp-hair: hsl(var(--foreground) / 0.09);
-  --cp-line: hsl(var(--foreground) / 0.15);
+  --cp-hair: hsl(var(--border-hairline));
+  --cp-line: hsl(var(--border-subtle));
 }
 
 /* ——— The row ——— */
@@ -57,10 +57,10 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
   min-height: 28px;
-  padding: 2px 3px;
+  padding: 2px 4px;
   margin: -2px 0;
   /* Wider than the shelf: scroll sideways inside the row, never wrap. Each
      edge fades ONLY when that edge actually has off-screen content (data-fade-*),
@@ -110,13 +110,16 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   height: 28px;
-  padding: 0 7px 0 8px;
+  padding: 0 8px 0 9px;
   border-radius: 14px;
-  border: 1px solid transparent;
+  border: 1px solid hsl(var(--border-hairline));
+  background-color: hsl(var(--surface-2) / 0.65);
+  box-shadow: inset 0 1px 0 hsl(var(--border-sheen));
   font-size: 12.5px;
   font-weight: 450;
+  letter-spacing: -0.004em;
   line-height: 1;
   color: hsl(var(--cmp-ink-2, var(--foreground)));
   white-space: nowrap;
@@ -124,6 +127,7 @@
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
     border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft),
     color var(--dur-fast) var(--ease-out-soft),
     transform var(--dur-press) var(--ease-out-soft);
 }
@@ -142,7 +146,8 @@
 @media (hover: hover) and (pointer: fine) {
   .cparams__chip:hover {
     background-color: hsl(var(--surface-2));
-    border-color: hsl(var(--border-hairline));
+    border-color: hsl(var(--border-subtle));
+    box-shadow: var(--elev-1);
     color: var(--cp-ink);
   }
 }
@@ -150,6 +155,7 @@
 .cparams__chip:active {
   background-color: hsl(var(--surface-2));
   border-color: hsl(var(--border-strong));
+  box-shadow: var(--elev-1);
   color: var(--cp-ink);
 }
 .cparams__chip:active {
@@ -161,27 +167,34 @@
   outline-offset: 2px;
 }
 
-/* The shape glyph: a ratio drawn as a hairline frame, centred in a square. */
+/* The shape glyph: a proportional viewfinder frame, centred in a square. */
 .cparams__glyph {
   display: inline-grid;
   flex: none;
   place-items: center;
 }
-/* Small and square-cornered (1px), so a 1:1 frame reads as a frame, not as a checkbox. */
 .cparams__frame {
   display: block;
-  border: 1.25px solid currentColor;
-  border-radius: 1px;
-  color: hsl(var(--foreground) / 0.62);
+  border: 1.35px solid currentColor;
+  border-radius: 1.5px;
+  background-color: hsl(var(--foreground) / 0.06);
+  color: hsl(var(--foreground) / 0.7);
   transition:
     width var(--dur-slow) var(--cp-ease),
-    height var(--dur-slow) var(--cp-ease);
+    height var(--dur-slow) var(--cp-ease),
+    background-color var(--dur-fast) var(--ease-out-soft);
+}
+.cparams__chip:hover .cparams__frame,
+.cparams__chip[data-state="open"] .cparams__frame {
+  color: var(--cp-ink);
+  background-color: hsl(var(--foreground) / 0.1);
 }
 .cparams__frame--auto {
   border-style: dashed;
+  background-color: transparent;
 }
 
-/* Segmented: one pill; the chosen segment is a raised thumb that glides. */
+/* Segmented: one elevated recessed capsule; the chosen segment is a raised thumb that glides. */
 .cparams__seg {
   position: relative;
   display: inline-flex;
@@ -194,7 +207,7 @@
   box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
 }
 .dark .cparams__seg {
-  background-color: hsl(0 0% 100% / 0.05);
+  background-color: hsl(0 0% 100% / 0.055);
 }
 .cparams__thumb {
   position: absolute;
@@ -202,10 +215,11 @@
   left: 0;
   height: 24px;
   border-radius: 12px;
-  background-color: hsl(var(--background));
+  background-color: hsl(var(--surface-2));
   box-shadow:
-    0 0 0 0.5px hsl(var(--foreground) / 0.09),
-    0 1px 2px hsl(var(--shadow-ink, 0 0% 0%) / 0.08);
+    0 0 0 0.5px hsl(var(--foreground) / 0.1),
+    0 1px 2px hsl(var(--shadow-ink, 0 0% 0%) / 0.09),
+    inset 0 1px 0 hsl(var(--border-sheen));
   opacity: 0;
   pointer-events: none;
   transition:
@@ -217,17 +231,20 @@
   opacity: 1;
 }
 .dark .cparams__thumb {
-  background-color: hsl(0 0% 100% / 0.12);
-  box-shadow: inset 0 0.5px 0 hsl(0 0% 100% / 0.08);
+  background-color: hsl(0 0% 100% / 0.13);
+  box-shadow:
+    0 1px 2px hsl(0 0% 0% / 0.3),
+    inset 0 0.5px 0 hsl(0 0% 100% / 0.12);
 }
 .cparams__seg-item {
   position: relative;
   z-index: 1;
   height: 24px;
-  padding: 0 8px;
+  padding: 0 9px;
   border-radius: 12px;
   font-size: 12.5px;
   font-weight: 450;
+  letter-spacing: -0.004em;
   line-height: 1;
   color: var(--cp-sub);
   white-space: nowrap;
@@ -241,6 +258,7 @@
 }
 .cparams__seg-item[aria-checked="true"] {
   color: var(--cp-ink);
+  font-weight: 500;
 }
 /* Ruled out by the rest of the combination: still pickable, drawn quieter;
    its tooltip says what picking it moves. */
@@ -416,14 +434,19 @@
   display: flex;
   flex-direction: column;
   min-height: 236px;
-  padding: 10px 14px 14px;
+  padding: 12px 14px 14px;
   /* Concentric with the shell: 18 − 6. */
   border-radius: 12px;
-  background-color: hsl(var(--foreground) / 0.025);
+  background:
+    radial-gradient(90% 80% at 50% 42%, hsl(var(--presence) / 0.055), transparent 72%),
+    hsl(var(--foreground) / 0.025);
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
   overflow: hidden;
 }
 .dark .cframe__stage {
-  background-color: hsl(0 0% 100% / 0.03);
+  background:
+    radial-gradient(90% 80% at 50% 42%, hsl(var(--presence) / 0.09), transparent 72%),
+    hsl(0 0% 100% / 0.03);
 }
 /* The stage: the construction in dots (DotRings, a finer pitch at this size)
    under the hairline frame, which stays a 1.25px line on top. */
@@ -458,9 +481,9 @@
    the stage's own ground so the construction passes BEHIND it. */
 .cframe__rect {
   fill: hsl(var(--popover));
-  fill-opacity: 0.6;
-  stroke: hsl(var(--foreground) / 0.82);
-  stroke-width: 1.25;
+  fill-opacity: 0.72;
+  stroke: hsl(var(--foreground) / 0.85);
+  stroke-width: 1.35;
   vector-effect: non-scaling-stroke;
   transform-box: fill-box;
   transform-origin: center;
@@ -563,12 +586,14 @@
 }
 .cframe__shape {
   display: block;
-  border: 1.25px solid hsl(var(--foreground) / 0.5);
-  border-radius: 1.5px;
-  transition: border-color var(--dur-base) var(--cp-ease);
+  border: 1.35px solid hsl(var(--foreground) / 0.55);
+  border-radius: 2px;
+  background-color: hsl(var(--foreground) / 0.045);
+  transition: border-color var(--dur-base) var(--cp-ease), background-color var(--dur-base) var(--cp-ease);
 }
 .cframe__shape[data-auto] {
   border-style: dashed;
+  background-color: transparent;
 }
 .cframe__label {
   font-family: var(--cp-mono);
@@ -580,15 +605,18 @@
 }
 .cframe__tile:hover .cframe__shape,
 .cframe__tile:focus-visible .cframe__shape {
-  border-color: hsl(var(--foreground) / 0.8);
+  border-color: hsl(var(--foreground) / 0.85);
+  background-color: hsl(var(--foreground) / 0.08);
 }
-/* The current frame: a presence hairline round the tile, its shape and
+/* The current frame: a presence hairline round the tile, subtle tint, its shape and
    number in presence. The one blue object in the panel. */
 .cframe__tile[aria-checked="true"] {
-  box-shadow: inset 0 0 0 1px hsl(var(--presence));
+  background-color: hsl(var(--presence) / 0.065);
+  box-shadow: inset 0 0 0 1px hsl(var(--presence) / 0.85);
 }
 .cframe__tile[aria-checked="true"] .cframe__shape {
   border-color: hsl(var(--presence));
+  background-color: hsl(var(--presence) / 0.14);
 }
 .cframe__tile[aria-checked="true"] .cframe__label {
   color: hsl(var(--presence-ink));

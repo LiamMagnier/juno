@@ -56,7 +56,7 @@ export async function GET(req: Request) {
       // Conversation soft-deletes with archivedAt rather than deletedAt; the
       // two Work tables use deletedAt. Reading each table's own column rather
       // than assuming one convention is why this is four queries.
-      where: { userId: user.id, archivedAt: null },
+      where: { userId: user.id, archivedAt: null, agentId: null },
       orderBy: [{ pinned: "desc" }, { lastMessageAt: "desc" }],
       take,
       select: {

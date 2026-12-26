@@ -1,15 +1,16 @@
 /*
- * Deep Field, in the language of the homepage and Memory (home.css,
- * memory.css): dot rules instead of boxes and hairlines — the construction's
- * dot matrix laid out as a line — Newsreader for what is read as a
- * page (the question, figures, claims), mono annotations for facts, and
- * presence blue for the one live object (the page being read now). Colours
- * resolve from the semantic theme; radii from the app's ladder.
+ * Research surface (Deep Field), in Alevr's editorial language blended with
+ * Luminous Energy: dot rules instead of boxes and hairlines — the
+ * construction's dot matrix laid out as a line — Newsreader for what is read
+ * as a page (the question, figures, claims, report prose), mono annotations
+ * for facts, and translucent hue-shifted chromatic light planes (periwinkle,
+ * sky-cyan, indigo-violet) marking live AI activity calmly over warm alabaster
+ * light / deep obsidian dark ground.
  *
- * Motion says what changed and nothing else: the section rises in once, a
- * source arrives where it was discovered and travels inward as it is read and
- * cited, the presence line draws to the page being read, figures roll. No
- * loops. Reduced motion places everything where it ends.
+ * Motion says what changed and nothing else: sections rise in once, sources
+ * arrive where discovered and travel inward as read and cited, the luminous
+ * reading beam reaches the page being read now, the centre orb breathes softly
+ * only while working, figures roll. Full reduced-motion support everywhere.
  */
 .rf {
   --rf-line: hsl(var(--border-subtle));
@@ -17,17 +18,24 @@
   --rf-presence-soft: hsl(var(--presence) / 0.1);
   --rf-attention: hsl(var(--attention));
   --rf-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Luminous Energy chromatic palette (periwinkle -> sky-cyan -> violet). */
+  --rf-periwinkle: 228 100% 71%;
+  --rf-cyan: 195 85% 64%;
+  --rf-violet: 248 88% 73%;
+  --rf-aura-a: 0.085;
+  --rf-aura-b: 0.06;
   /* The dot rule: the construction's matrix as a quiet divider, 4px pitch. */
   --rf-dot: hsl(var(--foreground) / 0.22);
   --rf-dot-soft: hsl(var(--foreground) / 0.13);
   --rf-rule-x: radial-gradient(circle at 1.5px 1px, var(--rf-dot) 0.7px, transparent 1.1px);
   --rf-rule-x-soft: radial-gradient(circle at 1.5px 1px, var(--rf-dot-soft) 0.7px, transparent 1.1px);
   --rf-rule-y: radial-gradient(circle at 1px 1.5px, var(--rf-dot) 0.7px, transparent 1.1px);
+  position: relative;
   container-type: inline-size;
   color: hsl(var(--foreground));
   margin-block: 12px 16px;
-  padding: 20px 22px 18px;
-  border-radius: 16px;
+  padding: 22px 24px 20px;
+  border-radius: 18px;
   border: 1px solid hsl(var(--border-hairline));
   background-color: hsl(var(--surface-2));
   box-shadow: var(--elev-1);
@@ -38,10 +46,18 @@
   --rf-line: hsl(var(--border-subtle));
   --rf-hair: hsl(var(--border-hairline));
   --rf-presence-soft: hsl(var(--presence) / 0.14);
+  --rf-aura-a: 0.12;
+  --rf-aura-b: 0.085;
+}
+/* Whisper-quiet luminous corner wash strictly while the research run is live. */
+.rf[data-research-workspace]:not([data-state="paused"]) {
+  background-image:
+    radial-gradient(64% 48% at 12% 0%, hsl(var(--rf-periwinkle) / var(--rf-aura-a)), transparent 68%),
+    radial-gradient(56% 42% at 88% 4%, hsl(var(--rf-cyan) / var(--rf-aura-b)), transparent 70%);
 }
 .rf ::selection { background: var(--rf-presence-soft); }
 
-/* Dot rules, by edge. Backgrounds, so a rule never shifts the layout by a pixel. */
+/* Dot rules, by edge. Backgrounds, so a rule never shifts layout by a pixel. */
 .rf-rule-b { background: var(--rf-rule-x) left bottom / 4px 2px repeat-x; }
 .rf-rule-t { background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
 
@@ -59,9 +75,9 @@
 .research-title {
   font-family: var(--font-serif), Newsreader, serif;
   font-optical-sizing: auto;
-  font-size: clamp(28px, 4.4cqi, 40px);
+  font-size: clamp(28px, 4.2cqi, 38px);
   font-weight: 400;
-  line-height: 1.08;
+  line-height: 1.09;
   letter-spacing: -0.028em;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -83,29 +99,121 @@
   text-wrap: pretty;
 }
 .rf-figure {
-  margin-top: 8px;
+  margin-top: 6px;
   font-family: var(--font-serif), Newsreader, serif;
   font-size: 30px;
   font-weight: 400;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.022em;
   font-variant-numeric: tabular-nums lining-nums;
 }
-.rf-link { text-decoration: underline; text-decoration-color: var(--rf-line); text-underline-offset: 3px; overflow-wrap: anywhere; transition: color 160ms, text-decoration-color 160ms; }
+.rf-link {
+  text-decoration: underline;
+  text-decoration-color: var(--rf-line);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  transition: color var(--dur-exit) var(--rf-ease), text-decoration-color var(--dur-exit) var(--rf-ease);
+}
 .rf-link:hover { color: hsl(var(--foreground)); text-decoration-color: currentColor; }
 
-/* The stage: the field beside the questions. */
+/* Live header status indicator dot (replaces static plain text header). */
+.rf-live-dot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, hsl(var(--rf-periwinkle)), hsl(var(--rf-cyan)));
+  box-shadow: 0 0 8px hsl(var(--rf-periwinkle) / 0.55);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-live-dot {
+    animation: rf-orb-pulse var(--loop-breathe) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite alternate;
+  }
+}
+
+/* Luminous hairline progress rule under the header during live runs. */
+.rf-header-progress {
+  position: relative;
+  height: 2px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.06);
+  overflow: hidden;
+}
+.rf-header-progress__fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    hsl(var(--rf-violet)),
+    hsl(var(--rf-periwinkle)),
+    hsl(var(--rf-cyan))
+  );
+  transform-origin: left center;
+  transition: transform var(--dur-emphasis) var(--rf-ease);
+}
+
+/* The stage: the luminous field beside the questions. */
 .rf-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 15.5rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
   gap: 8px 28px;
-  margin-top: 20px;
-  padding-block: 4px 20px;
+  margin-top: 16px;
+  padding-block: 4px 18px;
   background: var(--rf-rule-x) left bottom / 4px 2px repeat-x;
 }
-.rf-map { position: relative; min-height: 280px; aspect-ratio: 16 / 11; max-height: 340px; }
-.rf-dots { --dots-pitch: 3.6px; --dots-strength: 0.7; }
-.dark .rf-dots { --dots-strength: 0.82; }
+.rf-map {
+  position: relative;
+  min-height: 280px;
+  aspect-ratio: 16 / 11;
+  max-height: 332px;
+}
+.rf-dots { --dots-pitch: 3.6px; --dots-strength: 0.72; }
+.dark .rf-dots { --dots-strength: 0.84; }
+
+/* Soft luminous energy wash radiating calmly behind the active centre orb. */
+.rf-field-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--rf-ease);
+  background:
+    radial-gradient(36% 42% at 50% 50%, hsl(var(--rf-periwinkle) / 0.16), hsl(var(--rf-violet) / 0.06) 54%, transparent 78%),
+    radial-gradient(28% 32% at 54% 48%, hsl(var(--rf-cyan) / 0.11), transparent 72%);
+}
+.rf-map[data-working="true"] .rf-field-glow {
+  opacity: 1;
+}
+.dark .rf-field-glow {
+  background:
+    radial-gradient(36% 42% at 50% 50%, hsl(var(--rf-periwinkle) / 0.22), hsl(var(--rf-violet) / 0.09) 54%, transparent 78%),
+    radial-gradient(28% 32% at 54% 48%, hsl(var(--rf-cyan) / 0.14), transparent 72%);
+}
+
+/* Luminous SVG beam to the currently read source. */
+.rf-beam-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.rf-beam-line {
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  opacity: 0.82;
+}
+.rf-beam-glow {
+  stroke-width: 5px;
+  stroke-linecap: round;
+  opacity: 0.22;
+}
+
+/* The luminous centre orb. */
 .rf-centre {
   position: absolute;
   left: 50%;
@@ -113,122 +221,415 @@
   translate: -50% -50%;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
-  background: hsl(var(--background));
-  outline: 1px solid var(--rf-line);
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px hsl(var(--border-subtle)),
+    0 2px 10px hsl(var(--shadow-ink, 220 20% 10%) / 0.08);
   color: hsl(var(--foreground));
+  z-index: 2;
+  transition: box-shadow var(--dur-slow) var(--rf-ease);
 }
+.dark .rf-centre {
+  background: hsl(var(--surface-3));
+  box-shadow:
+    0 0 0 1px hsl(var(--border-subtle)),
+    0 4px 14px hsl(0 0% 0% / 0.35);
+}
+.rf-map[data-working="true"] .rf-centre {
+  box-shadow:
+    0 0 0 1px hsl(var(--rf-periwinkle) / 0.42),
+    0 0 0 6px hsl(var(--rf-periwinkle) / 0.09),
+    0 8px 26px -6px hsl(var(--rf-periwinkle) / 0.36);
+}
+.rf-centre::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  border: 1px solid hsl(var(--rf-periwinkle) / 0.38);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-map[data-working="true"] .rf-centre::before {
+    animation: rf-centre-halo calc(var(--loop-beat) * 2.5) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite alternate;
+  }
+}
+
+/* Source nodes on their orbits. */
 .rf-point {
   position: absolute;
   width: 7px;
   height: 7px;
   translate: -50% -50%;
   border-radius: 999px;
-  background: hsl(var(--background));
-  box-shadow: inset 0 0 0 1px hsl(var(--muted-foreground) / 0.7);
+  background: hsl(var(--card));
+  box-shadow: inset 0 0 0 1.25px hsl(var(--muted-foreground) / 0.65);
+  z-index: 2;
 }
-.rf-point[data-state="read"] { background: hsl(var(--foreground) / 0.72); box-shadow: none; }
-.rf-point[data-state="cited"] { width: 9px; height: 9px; background: hsl(var(--foreground)); box-shadow: 0 0 0 3px hsl(var(--background)); }
-.rf-point[data-current] { background: hsl(var(--presence)); box-shadow: 0 0 0 4px var(--rf-presence-soft); }
+.rf-point[data-state="read"] {
+  background: hsl(var(--foreground) / 0.78);
+  box-shadow: 0 0 0 2px hsl(var(--surface-2) / 0.9);
+}
+.rf-point[data-state="cited"] {
+  width: 9px;
+  height: 9px;
+  background: hsl(var(--foreground));
+  box-shadow:
+    0 0 0 2.5px hsl(var(--surface-2)),
+    0 0 0 3.5px hsl(var(--rf-periwinkle) / 0.38);
+}
+.rf-point[data-current] {
+  width: 9px;
+  height: 9px;
+  background: linear-gradient(135deg, hsl(var(--rf-periwinkle)), hsl(var(--rf-cyan)));
+  box-shadow:
+    0 0 0 3px hsl(var(--surface-2)),
+    0 0 0 5px hsl(var(--rf-periwinkle) / 0.24),
+    0 0 14px hsl(var(--rf-cyan) / 0.45);
+  z-index: 3;
+}
+.rf-point[data-current]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1.5px solid hsl(var(--rf-cyan) / 0.55);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rf-map[data-working="true"] .rf-point[data-current]::after {
+    animation: rf-node-ping var(--loop-galaxy) var(--rf-ease) infinite;
+  }
+}
+
+/* Crisp editorial non-overlapping source pills. */
 .rf-label {
   position: absolute;
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
-  max-width: 42%;
-  translate: 9px -50%;
+  max-width: 40%;
+  translate: 11px -50%;
   font-family: var(--font-mono), "JetBrains Mono", monospace;
   font-size: 11px;
   line-height: 16px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  /* Sits over the dotted orbits: a ground of its own keeps it legible. */
-  padding-inline: 3px;
-  border-radius: 4px;
-  background: hsl(var(--background) / 0.86);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: hsl(var(--card) / 0.94);
+  box-shadow:
+    0 0 0 1px hsl(var(--border-hairline)),
+    0 1px 3px hsl(var(--shadow-ink, 220 20% 10%) / 0.06);
+  z-index: 3;
+  transition:
+    left var(--dur-emphasis) var(--rf-ease),
+    top var(--dur-emphasis) var(--rf-ease),
+    color var(--dur-slow) var(--rf-ease),
+    box-shadow var(--dur-fast) var(--rf-ease);
 }
-.rf-label[data-side="start"] { translate: calc(-100% - 9px) -50%; }
-.rf-label sup { top: 0; font-size: 10px; font-weight: 600; color: hsl(var(--foreground)); }
-.rf-label[data-current] { color: hsl(var(--presence-ink)); }
-a.rf-label:hover { color: hsl(var(--foreground)); }
-.rf-more { position: absolute; right: 2%; bottom: 4%; font-family: var(--font-mono), "JetBrains Mono", monospace; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.dark .rf-label {
+  background: hsl(var(--surface-3) / 0.95);
+  box-shadow:
+    0 0 0 1px hsl(var(--border-subtle)),
+    0 2px 6px hsl(0 0% 0% / 0.25);
+}
+.rf-label[data-side="start"] { translate: calc(-100% - 11px) -50%; }
+.rf-label sup {
+  top: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  line-height: 1;
+}
+.rf-label[data-current] {
+  color: hsl(var(--presence-ink));
+  font-weight: 500;
+  box-shadow:
+    0 0 0 1px hsl(var(--rf-periwinkle) / 0.45),
+    0 2px 10px hsl(var(--rf-periwinkle) / 0.18);
+  z-index: 4;
+}
+a.rf-label:hover {
+  color: hsl(var(--foreground));
+  box-shadow:
+    0 0 0 1px hsl(var(--border-strong)),
+    0 2px 6px hsl(var(--shadow-ink, 220 20% 10%) / 0.1);
+}
+.rf-more {
+  position: absolute;
+  right: 2%;
+  bottom: 4%;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: hsl(var(--card) / 0.9);
+  box-shadow: 0 0 0 1px hsl(var(--border-hairline));
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
 
 /* The questions column. */
-.rf-rail { min-width: 0; padding-top: 18px; }
-.rf-questions { display: grid; gap: 16px; margin-top: 16px; }
+.rf-rail { min-width: 0; padding-top: 14px; }
+.rf-rail-meter {
+  position: relative;
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.08);
+  overflow: hidden;
+}
+.rf-rail-meter__fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, hsl(var(--rf-periwinkle)), hsl(var(--rf-cyan)));
+  transform-origin: left center;
+  transition: transform var(--dur-slow) var(--rf-ease);
+}
+.rf-questions { display: grid; gap: 12px; margin-top: 14px; }
 .rf-questions li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
-.rf-question { font-size: 13px; line-height: 19px; color: hsl(var(--muted-foreground)); text-wrap: pretty; transition: color var(--dur-slow); }
-.rf-questions li:is([data-state="covered"], [data-state="searching"], [data-state="partial"]) .rf-question { color: hsl(var(--foreground)); }
-.rf-mark { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; outline: 1px solid var(--rf-line); transition: background-color var(--dur-slow) var(--rf-ease), outline-color var(--dur-slow); }
+.rf-question {
+  font-size: 13px;
+  line-height: 18px;
+  color: hsl(var(--muted-foreground));
+  text-wrap: pretty;
+  transition: color var(--dur-slow);
+}
+.rf-questions li:is([data-state="covered"], [data-state="searching"], [data-state="partial"]) .rf-question {
+  color: hsl(var(--foreground));
+}
+.rf-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  outline: 1px solid var(--rf-line);
+  transition: background-color var(--dur-slow) var(--rf-ease), outline-color var(--dur-slow), box-shadow var(--dur-slow);
+}
 .rf-mark svg { width: 12px; height: 12px; }
-.rf-questions li[data-state="covered"] .rf-mark { background: hsl(var(--foreground)); color: hsl(var(--background)); outline-color: transparent; }
-.rf-questions li[data-state="searching"] .rf-mark { outline-color: transparent; }
-.rf-questions li[data-state="partial"] .rf-mark { background: linear-gradient(90deg, hsl(var(--foreground) / 0.72) 50%, transparent 50%); }
+.rf-questions li[data-state="covered"] .rf-mark {
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+  outline-color: transparent;
+}
+.rf-questions li[data-state="searching"] .rf-mark {
+  outline-color: hsl(var(--rf-periwinkle) / 0.4);
+  box-shadow: 0 0 0 3px hsl(var(--rf-periwinkle) / 0.1);
+}
+.rf-questions li[data-state="partial"] .rf-mark {
+  background: linear-gradient(90deg, hsl(var(--foreground) / 0.72) 50%, transparent 50%);
+}
 .rf-questions li[data-state="thin"] .rf-mark { outline: 1px dashed var(--rf-attention); }
-.rf-more-toggle { margin-top: 14px; min-height: 32px; }
+.rf-source-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  height: 18px;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.045);
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  line-height: 1;
+  color: hsl(var(--muted-foreground));
+  transition: background-color var(--dur-fast) var(--rf-ease), color var(--dur-fast) var(--rf-ease);
+}
+.rf-source-chip:hover {
+  background: hsl(var(--foreground) / 0.08);
+  color: hsl(var(--foreground));
+}
+.rf-more-toggle { margin-top: 12px; min-height: 30px; }
 .rf-more-toggle:hover { color: hsl(var(--foreground)); }
 
-/* Figures, as Memory's. */
-.rf-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block: 18px; background: var(--rf-rule-x) left bottom / 4px 2px repeat-x; }
-.rf-figures > div { display: flex; flex-direction: column; min-width: 0; padding-inline: 16px; background: var(--rf-rule-y) left top / 2px 4px repeat-y; }
+/* Figures, as Memory's — dot rules preserved. */
+.rf-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-block: 16px;
+  background: var(--rf-rule-x) left bottom / 4px 2px repeat-x;
+}
+.rf-figures > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline: 16px;
+  background: var(--rf-rule-y) left top / 2px 4px repeat-y;
+}
 .rf-figures > div:first-child { padding-inline-start: 0; background: none; }
 
 /* Evidence in the sources' own words. */
-.rf-evidence { padding-block: 20px 4px; }
-.rf-evidence ul { display: grid; gap: 16px; margin-top: 12px; }
-.rf-finding { display: grid; gap: 6px; padding-inline-start: 16px; background: var(--rf-rule-y) left top / 2px 4px repeat-y; }
-.rf-claim { font-family: var(--font-serif), Newsreader, serif; font-size: 18px; line-height: 1.4; letter-spacing: -0.006em; text-wrap: pretty; }
+.rf-evidence { padding-block: 18px 4px; }
+.rf-evidence ul { display: grid; gap: 14px; margin-top: 12px; }
+.rf-finding {
+  display: grid;
+  gap: 5px;
+  padding-inline-start: 16px;
+  background: var(--rf-rule-y) left top / 2px 4px repeat-y;
+}
+.rf-claim {
+  font-family: var(--font-serif), Newsreader, serif;
+  font-size: 18px;
+  line-height: 1.42;
+  letter-spacing: -0.006em;
+  text-wrap: pretty;
+}
 
-/* The finished cover. */
+/* The finished cover & executive audit callout. */
 .rf-verdict { color: hsl(var(--foreground)); }
 .rf-verdict[data-tone="attention"] { color: var(--rf-attention); }
 .rf-verdict[data-tone="error"] { color: hsl(var(--destructive)); }
 .rf-figure-of { font-size: 0.6em; color: hsl(var(--muted-foreground)); letter-spacing: 0; }
-.rf-stage-still .rf-map { max-height: 300px; }
-.rf-audit { display: flex; align-items: center; gap: 10px; padding-block: 16px; background: var(--rf-rule-x) left bottom / 4px 2px repeat-x; font-size: 14px; line-height: 20px; }
+.rf-stage-still .rf-map { max-height: 292px; }
+.rf-audit {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: hsl(var(--foreground) / 0.03);
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.dark .rf-audit {
+  background: hsl(0 0% 100% / 0.04);
+}
+.rf-audit[data-clean="true"] {
+  background:
+    linear-gradient(90deg, hsl(var(--rf-periwinkle) / 0.06), hsl(var(--rf-cyan) / 0.04) 55%, transparent),
+    hsl(var(--foreground) / 0.025);
+}
 
 /* Controls, guidance, details. */
-.rf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
-.rf-guidance { margin-top: 16px; padding-block: 18px; background: var(--rf-rule-x) left top / 4px 2px repeat-x, var(--rf-rule-x) left bottom / 4px 2px repeat-x; }
-.rf-guidance textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid hsl(var(--input)); border-radius: 10px; background: hsl(var(--surface-1)); padding: 12px 14px; font-size: 14px; line-height: 1.5; caret-color: hsl(var(--presence-ink)); transition: border-color var(--dur-exit); }
+.rf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.rf-guidance {
+  margin-top: 14px;
+  padding-block: 16px;
+  background: var(--rf-rule-x) left top / 4px 2px repeat-x, var(--rf-rule-x) left bottom / 4px 2px repeat-x;
+}
+.rf-guidance textarea {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  border: 1px solid hsl(var(--input));
+  border-radius: 12px;
+  background: hsl(var(--surface-1));
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  caret-color: hsl(var(--presence-ink));
+  transition: border-color var(--dur-exit);
+}
 .rf-guidance textarea:focus-visible { outline: none; border-color: hsl(var(--foreground) / 0.4); }
 .rf-guidance textarea::placeholder { color: hsl(var(--muted-foreground)); }
-.rf-steering { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 14px; font-size: 13px; line-height: 19px; }
-.rf-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding-block: 12px; background: var(--rf-rule-x) left top / 4px 2px repeat-x, var(--rf-rule-x) left bottom / 4px 2px repeat-x; font-size: 13px; color: var(--rf-attention); overflow-wrap: anywhere; }
-/* A notice straight after a ruled block shares its rule instead of doubling it. */
+.rf-steering { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 12px; font-size: 13px; line-height: 19px; }
+.rf-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-block: 12px;
+  background: var(--rf-rule-x) left top / 4px 2px repeat-x, var(--rf-rule-x) left bottom / 4px 2px repeat-x;
+  font-size: 13px;
+  color: var(--rf-attention);
+  overflow-wrap: anywhere;
+}
 :is(.rf-figures, .rf-audit) + .rf-notice { margin-top: 0; background: var(--rf-rule-x) left bottom / 4px 2px repeat-x; }
-.rf-gate { margin-top: 18px; padding-top: 6px; background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
-.rf-details { margin-top: 18px; background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
-.rf-disclosure { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; gap: 12px; font-size: 13px; color: hsl(var(--muted-foreground)); transition: color var(--dur-fast); }
+.rf-gate { margin-top: 16px; padding-top: 6px; background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
+.rf-details { margin-top: 16px; background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
+.rf-disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  gap: 12px;
+  font-size: 13px;
+  color: hsl(var(--muted-foreground));
+  transition: color var(--dur-fast);
+}
 .rf-disclosure:hover { color: hsl(var(--foreground)); }
-.rf-tabs { display: flex; gap: 22px; overflow-x: auto; background: var(--rf-rule-x) left bottom / 4px 2px repeat-x; scrollbar-width: none; }
-.rf-tabs button { position: relative; flex-shrink: 0; min-height: 40px; font-family: var(--font-mono), "JetBrains Mono", monospace; font-size: 11px; letter-spacing: 0.02em; color: hsl(var(--muted-foreground)); transition: color var(--dur-fast); }
-.rf-tabs button::after { content: ""; position: absolute; inset: auto 0 0; height: 1.5px; background: hsl(var(--foreground)); transform: scaleX(0); transition: transform var(--dur-slow) var(--rf-ease); }
+.rf-tabs {
+  display: flex;
+  gap: 22px;
+  overflow-x: auto;
+  background: var(--rf-rule-x) left bottom / 4px 2px repeat-x;
+  scrollbar-width: none;
+}
+.rf-tabs button {
+  position: relative;
+  flex-shrink: 0;
+  min-height: 40px;
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: hsl(var(--muted-foreground));
+  transition: color var(--dur-fast);
+}
+.rf-tabs button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, hsl(var(--rf-periwinkle)), hsl(var(--rf-cyan)));
+  transform: scaleX(0);
+  transition: transform var(--dur-slow) var(--rf-ease);
+}
 .rf-tabs button:hover { color: hsl(var(--foreground)); }
 .rf-tabs button[aria-selected="true"] { color: hsl(var(--foreground)); }
 .rf-tabs button[aria-selected="true"]::after { transform: none; }
-.rf-rows > li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 12px; font-size: 14px; background: var(--rf-rule-x-soft) left bottom / 4px 2px repeat-x; }
+.rf-rows > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 11px;
+  font-size: 14px;
+  background: var(--rf-rule-x-soft) left bottom / 4px 2px repeat-x;
+}
 .rf-rows > li:last-child { background: none; }
 
 /* The engine recovering, in its own words (RESEARCH_V2 F3–F7). */
 .rf-recovery { display: flex; align-items: center; gap: 8px; color: hsl(var(--foreground) / 0.78); }
 
 /* What we know so far: each question's strongest note, under dot rules. */
-.rf-known { padding-block: 20px 4px; }
+.rf-known { padding-block: 18px 4px; }
 .rf-known-list { display: grid; margin-top: 6px; }
-.rf-known-row { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding-block: 16px; background: var(--rf-rule-x-soft) left bottom / 4px 2px repeat-x; }
+.rf-known-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding-block: 15px;
+  background: var(--rf-rule-x-soft) left bottom / 4px 2px repeat-x;
+}
 .rf-known-row:last-child { background: none; padding-bottom: 8px; }
-.rf-known-n { padding-top: 1px; text-align: end; font-family: var(--font-mono), "JetBrains Mono", monospace; font-size: 11px; line-height: 19px; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.rf-known-n {
+  padding-top: 1px;
+  text-align: end;
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-size: 11px;
+  line-height: 19px;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
 .rf-known-q { font-size: 13px; line-height: 19px; color: hsl(var(--muted-foreground)); text-wrap: pretty; }
 .rf-known-note { margin-top: 4px; padding-top: 12px; background: var(--rf-rule-x-soft) left top / 4px 2px repeat-x; }
 
 /* Go further: what the run left open, one press from the composer. */
-.rf-next { margin-top: 20px; padding-top: 16px; background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
+.rf-next { margin-top: 18px; padding-top: 16px; background: var(--rf-rule-x) left top / 4px 2px repeat-x; }
 .rf-next-list { display: grid; margin-top: 6px; }
 .rf-next-row {
   display: grid;
@@ -237,20 +638,114 @@ a.rf-label:hover { color: hsl(var(--foreground)); }
   gap: 4px 16px;
   width: 100%;
   min-height: 44px;
-  padding-block: 14px;
+  padding: 13px 6px;
+  margin-inline: -6px;
   text-align: start;
   background: var(--rf-rule-x-soft) left bottom / 4px 2px repeat-x;
-  border-radius: 0;
+  border-radius: 10px;
   color: hsl(var(--foreground));
+  transition: background-color var(--dur-fast) var(--rf-ease);
 }
-.rf-next-row:last-child { background: none; }
-.rf-next-row:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 6px; }
-.rf-next-q { font-family: var(--font-serif), Newsreader, serif; font-size: 17px; line-height: 1.4; letter-spacing: -0.006em; text-wrap: pretty; }
-.rf-next-arrow { align-self: center; color: hsl(var(--muted-foreground)); transition: transform var(--dur-slow) var(--rf-ease), color var(--dur-base); }
+.rf-next-row:hover { background-color: hsl(var(--foreground) / 0.03); }
+.rf-next-row:last-child { background-image: none; }
+.rf-next-row:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 8px; }
+.rf-next-q {
+  font-family: var(--font-serif), Newsreader, serif;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: -0.006em;
+  text-wrap: pretty;
+}
+.rf-next-arrow {
+  align-self: center;
+  color: hsl(var(--muted-foreground));
+  transition: transform var(--dur-slow) var(--rf-ease), color var(--dur-base);
+}
 .rf-next-row:hover .rf-next-arrow { color: hsl(var(--foreground)); transform: translate(2px, -2px); }
 .rf-next-row:hover .rf-next-why { color: hsl(var(--foreground)); }
-/* The one now in the composer is the live object. */
 .rf-next-row[data-seeded] .rf-next-arrow { color: hsl(var(--presence-ink)); }
+
+/* Source deck domain cards. */
+.rf-source-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+@container (min-width: 560px) {
+  .rf-source-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.rf-source-card {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: hsl(var(--card) / 0.72);
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
+  transition:
+    background-color var(--dur-fast) var(--rf-ease),
+    box-shadow var(--dur-fast) var(--rf-ease);
+}
+.dark .rf-source-card {
+  background: hsl(var(--surface-3) / 0.55);
+}
+a.rf-source-card:hover {
+  background: hsl(var(--card));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--border-subtle)),
+    var(--elev-1);
+}
+.dark a.rf-source-card:hover {
+  background: hsl(var(--surface-3) / 0.85);
+}
+
+/* Scope card option tiles (clean elevated monochrome, no cheap pills). */
+.rf-scope-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: hsl(var(--surface-1));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
+  font-size: 12.5px;
+  font-weight: 450;
+  color: hsl(var(--muted-foreground));
+  transition:
+    background-color var(--dur-fast) var(--rf-ease),
+    box-shadow var(--dur-fast) var(--rf-ease),
+    color var(--dur-fast) var(--rf-ease);
+}
+.rf-scope-option:hover:not(:disabled) {
+  color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1px hsl(var(--border-subtle));
+}
+.rf-scope-option[aria-checked="true"] {
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--foreground) / 0.28),
+    var(--elev-1);
+}
+.dark .rf-scope-option[aria-checked="true"] {
+  background: hsl(var(--surface-3));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--foreground) / 0.34),
+    var(--elev-1);
+}
+.rf-scope-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.rf-scope-option:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
 
 /* The scope card's note when nobody (or a simpler planner) drafted the plan. */
 .rf-planned-by { max-width: 40rem; text-wrap: pretty; }
@@ -261,7 +756,7 @@ a.rf-label:hover { color: hsl(var(--foreground)); }
   .rf-map { min-height: 200px; max-height: 240px; }
   .rf-label:not([data-current]) { display: none; }
   .rf-rail { padding-top: 4px; }
-  .rf-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .rf-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
   .rf-figures > div:nth-child(3) { padding-inline-start: 0; background: none; }
   .rf-next-row { grid-template-columns: minmax(0, 1fr) 16px; }
   .rf-next-why { grid-column: 1 / -1; }
@@ -272,11 +767,11 @@ a.rf-label:hover { color: hsl(var(--foreground)); }
   /* `backwards` fills: a finished entrance leaves nothing running. */
   .rf-rise { animation: rf-rise-in var(--dur-emphasis) var(--rf-ease) backwards; animation-delay: calc(min(var(--i, 0), var(--stagger-max) - 1) * var(--stagger-tile)); }
   .rf-point { animation: rf-arrive var(--dur-emphasis) var(--rf-ease) backwards; transition: left var(--dur-emphasis) var(--rf-ease), top var(--dur-emphasis) var(--rf-ease), width var(--dur-slow), height var(--dur-slow), background-color var(--dur-slow), box-shadow var(--dur-slow); }
-  .rf-label { animation: rf-fade var(--dur-emphasis) var(--rf-ease) var(--dur-base) backwards; transition: left var(--dur-emphasis) var(--rf-ease), top var(--dur-emphasis) var(--rf-ease), color var(--dur-slow); }
+  .rf-label { animation: rf-fade var(--dur-emphasis) var(--rf-ease) var(--dur-base) backwards; }
   .rf-finding { animation: rf-rise-in var(--dur-emphasis) var(--rf-ease) backwards; }
   .rf-known-row { animation: rf-rise-in var(--dur-emphasis) var(--rf-ease) backwards; }
   .rf-recovery { animation: rf-fade var(--dur-slow) var(--rf-ease) backwards; }
-  .rf-view-enter { animation: rf-rise-in 360ms var(--rf-ease) backwards; }
+  .rf-view-enter { animation: rf-rise-in var(--dur-slow) var(--rf-ease) backwards; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .rf-map[data-still] :is(.rf-point, .rf-label) { animation: none; }
@@ -284,50 +779,60 @@ a.rf-label:hover { color: hsl(var(--foreground)); }
 @keyframes rf-rise-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes rf-arrive { from { opacity: 0; scale: 0.3; } }
 @keyframes rf-fade { from { opacity: 0; } }
+@keyframes rf-orb-pulse { from { opacity: 0.6; transform: scale(0.88); } to { opacity: 1; transform: scale(1.1); } }
+@keyframes rf-centre-halo { from { opacity: 0.25; transform: scale(0.95); } to { opacity: 0.72; transform: scale(1.08); } }
+@keyframes rf-node-ping { 0% { opacity: 0.75; transform: scale(0.85); } 100% { opacity: 0; transform: scale(2.15); } }
 
 /* The plan gate and clarify gate sit inside the section, flat. */
-.rf-gate [role="group"] > div:first-child { padding-inline: 0; padding-top: 20px; }
-.rf-gate .rf-scope > div:first-child > :where(:not(:first-child)) { margin-top: 28px; }
+.rf-gate [role="group"] > div:first-child { padding-inline: 0; padding-top: 18px; }
+.rf-gate .rf-scope > div:first-child > :where(:not(:first-child)) { margin-top: 24px; }
 .rf-gate [role="group"] > footer { padding-inline: 0; background: transparent; }
 
-/* The report document's headings (report-document.tsx). */
+/* The report document's editorial typography (report-document.tsx). */
 .research-document :is(h3, h4, h5) {
   font-family: var(--font-serif), Newsreader, serif;
   font-optical-sizing: auto;
   font-weight: 400;
-  line-height: 1.25;
-  letter-spacing: -0.016em;
+  line-height: 1.24;
+  letter-spacing: -0.018em;
 }
-.research-document h3 { font-size: 26px; }
+.research-document h3 { font-size: 27px; }
 .research-document :is(h4, h5) { font-size: 21px; line-height: 1.3; }
 
-/*
- * The report's rhythm and its edges (report-document.tsx, report-fullscreen.tsx).
- *
- * The document is rendered as many small Markdown blocks (one per cited
- * group, so each can carry its support mark), which is why the spacing lives
- * here rather than in `.prose-juno`: the prose's own `> * + *` margins never
- * reach across two blocks, and the gaps between them were a flat 12 px, so
- * headings, paragraphs and lists all read as one compacted run.
- *
- * Long tokens (URLs, identifiers, an unbroken run of maths) wrap or scroll in
- * their own box; nothing may widen the column over the sources rail.
- */
 .research-document {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-/* The article sets the measure (70ch); the prose's own 75ch cap would fight it. */
 .research-document .prose-juno { max-inline-size: none; }
-.research-document-reader .prose-juno { font-size: 1.0625rem; line-height: 1.75; }
+.research-document-reader .prose-juno {
+  font-size: 1.0625rem;
+  line-height: 1.76;
+  letter-spacing: -0.004em;
+}
 
-/* Sections, then the groups inside them. */
-.research-document .report-section + .report-section { margin-top: 3.5rem; }
+/* Editorial blockquote executive accent inside reports. */
+.research-document .prose-juno blockquote {
+  margin-block: 1.4rem;
+  padding: 0.9rem 1.2rem;
+  border-inline-start: 2.5px solid hsl(228 100% 71% / 0.65);
+  border-radius: 0 10px 10px 0;
+  background: hsl(var(--foreground) / 0.028);
+  font-family: var(--font-serif), Newsreader, serif;
+  font-size: 1.08em;
+  line-height: 1.55;
+}
+.dark .research-document .prose-juno blockquote {
+  background: hsl(0 0% 100% / 0.035);
+}
+
+/* Sections, separated by subtle dot rules, then groups inside them. */
+.research-document .report-section + .report-section {
+  margin-top: 3rem;
+  padding-top: 2.25rem;
+  background: radial-gradient(circle at 1.5px 1px, hsl(var(--foreground) / 0.18) 0.7px, transparent 1.1px) left top / 4px 2px repeat-x;
+}
 .research-document .report-group + .report-group { margin-top: 1.25rem; }
-/* A heading sits close to what it introduces, and far from what came before. */
 .research-document .report-group:has(> .prose-juno > :is(h3, h4, h5):last-child) + .report-group { margin-top: 0.75rem; }
-/* One selector per tag, keyed on markdown.tsx's heading attribute (see the
-   prose-juno heading rhythm in globals.css). Same elements, same (0,3,1). */
 .research-document .prose-juno.prose-juno > h3:where([data-md-heading]) + *,
 .research-document .prose-juno.prose-juno > h4:where([data-md-heading]) + *,
 .research-document .prose-juno.prose-juno > h5:where([data-md-heading]) + * { margin-top: 0.75rem; }
@@ -337,11 +842,6 @@ a.rf-label:hover { color: hsl(var(--foreground)); }
 /* Lists breathe: one item is one claim with its sources. */
 .research-document .prose-juno :is(ul, ol) { padding-left: 1.35em; }
 .research-document .prose-juno li { margin-block: 0.6em; padding-left: 0.2em; }
-/* On the first paragraph of each pair, not the second: the left side of
-   `p + p` is only a tag, which Chrome cannot key, so it restyled the page on
-   every insertion anywhere (globals.css, the prose-juno rhythm rule). The
-   margins collapse, so the gap is the same 0.5em of the same font, at the same
-   (0,2,3). */
 .research-document .prose-juno li > p:has(+ p) { margin-bottom: 0.5em; }
 
 /* Code, display maths and tables scroll inside their own box, never over a rail. */
@@ -351,22 +851,29 @@ a.rf-label:hover { color: hsl(var(--foreground)); }
 .research-document .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-block: 0.35em; }
 .research-document .katex { overflow-wrap: normal; }
 .research-document .prose-juno :is(th, td) { overflow-wrap: break-word; }
-.research-document .prose-juno table { min-width: 34rem; }
+.research-document .prose-juno table { min-width: 34rem; border-collapse: separate; border-spacing: 0; }
 .research-document .prose-juno td:first-child { min-width: 9rem; }
 .research-document .prose-juno code:not(pre code) { overflow-wrap: anywhere; }
 
-/* A support mark belongs to the group above it. */
-.research-document .report-group > .prose-juno + p { margin-top: 0.4rem; }
+/* Support mark pill beneath cited claim groups. */
+.research-document .report-group > .prose-juno + p { margin-top: 0.5rem; }
+.rf-support-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.035);
+  box-shadow: inset 0 0 0 1px hsl(var(--border-hairline));
+  font-size: 11.5px;
+  line-height: 16px;
+}
 
-/*
- * The reader's rails: sticky in the scroller, scrolling on their own, and
- * never taller than the window under the reader's header.
- */
+/* The reader's rails: sticky in the scroller, scrolling on their own. */
 .report-rail { max-height: calc(100dvh - 3.5rem - 4rem); scrollbar-width: thin; }
 
-/* (The dev gallery's reduced-motion switch needs no copy here: the
-   no-preference blocks above are compiled to skip any subtree marked
-   data-motion="reduced", postcss/motion-preference.cjs.) */
-
-/* The embedded scope card's sticky footer: a dot rule over the card ground. */
-.rf-gate .rf-scope > footer { border-top-color: transparent; background: var(--rf-rule-x) left top / 4px 2px repeat-x, hsl(var(--surface-2)); }
+/* Embedded scope card footer: dot rule over surface ground. */
+.rf-gate .rf-scope > footer {
+  border-top-color: transparent;
+  background: var(--rf-rule-x) left top / 4px 2px repeat-x, hsl(var(--surface-2));
+}

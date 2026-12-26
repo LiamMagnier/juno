@@ -20,6 +20,11 @@ import {
   personalSandboxDesktopInput,
   pickLiveDesktopAgent,
 } from "@/components/agents/orbit-live-desktop-launcher";
+import {
+  BuiltinDesktopSurface,
+  ComputerPoster,
+} from "@/components/agents/agent-computer";
+import { ORBIT_EXPANDED_KEY, sortOrbitAgents } from "@/components/app/sidebar-lists";
 import { AgentProfile, normalizeAgentPanelTab } from "@/components/agents/agent-panel";
 import { AgentThreadHeader } from "@/components/agents/agent-thread-header";
 
@@ -402,18 +407,77 @@ test("computer provider auto-detects local Linux Docker broker when unset, and h
     });
     assert.equal(viaSudoBroker?.name, "docker");
 
-    // Stays off on non-Linux or when no broker is present
+    // Falls back to lightweight built-in sandbox provider when unset and no Linux Docker broker exists
     assert.equal(
-      resolveComputerProvider({ mode: "", platform: "win32", checkExists: () => true }),
-      null,
+      resolveComputerProvider({ mode: "", platform: "win32", checkExists: () => false })?.name,
+      "builtin",
     );
     assert.equal(
-      resolveComputerProvider({ mode: "", platform: "linux", checkExists: () => false }),
-      null,
+      resolveComputerProvider({ mode: "", platform: "linux", checkExists: () => false })?.name,
+      "builtin",
+    );
+    // Explicit builtin mode always returns builtin
+    assert.equal(
+      resolveComputerProvider({ mode: "builtin", platform: "linux", checkExists: () => true })?.name,
+      "builtin",
     );
   } finally {
     mod._load = origLoad;
   }
+});
+
+// ---------------------------------------------------------------------------
+// 5b. Sidebar Orbit expansion & strict separation from Recent chats
+// ---------------------------------------------------------------------------
+
+test("sidebar Orbit expands inline with accessible rotating chevron, zero + rotation, and excludes agent threads from Recent", () => {
+  assert.equal(ORBIT_EXPANDED_KEY, "juno:sidebar:orbit:expanded");
+
+  const sorted = sortOrbitAgents([
+    { name: "Zoe", state: "idle", pinnedAt: null, updatedAt: "2026-12-01T00:00:00.000Z" },
+    { name: "Alice", state: "idle", pinnedAt: null, updatedAt: "2026-12-01T00:00:00.000Z" },
+    { name: "Pinny", state: "idle", pinnedAt: "2026-12-02T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" },
+    { name: "Worker", state: "working", pinnedAt: null, updatedAt: "2026-12-01T00:00:00.000Z" },
+    { name: "Waiter", state: "waiting", pinnedAt: null, updatedAt: "2026-12-01T00:00:00.000Z" },
+    { name: "Blocker", state: "blocked", pinnedAt: null, updatedAt: "2026-12-03T00:00:00.000Z" },
+  ]);
+  assert.deepEqual(
+    sorted.map((a) => a.name),
+    ["Blocker", "Waiter", "Worker", "Pinny", "Alice", "Zoe"],
+  );
+
+  const sidebar = read("src/components/app/app-sidebar.tsx");
+  assert.match(sidebar, /href="\/agents"/);
+  assert.match(sidebar, /aria-expanded=\{orbitExpanded\}/);
+  assert.match(sidebar, /Collapse Orbit agents/);
+  assert.match(sidebar, /Show all Orbit agents/);
+  assert.match(sidebar, /orbitExpanded && "rotate-90"/);
+  assert.match(sidebar, /ORBIT_EXPANDED_KEY/);
+  assert.match(sidebar, /Start your first agent/);
+  assert.match(sidebar, /<Plus className="size-4" motion="none" \/>/);
+  assert.match(sidebar, /agentConversationIds = React\.useMemo/);
+  assert.match(sidebar, /!agentConversationIds\.has\(c\.id\)/);
+
+  const queries = read("src/lib/queries.ts");
+  assert.match(queries, /includeAgents\?: boolean/);
+  assert.match(queries, /\.\.\.\(opts\.includeAgents \? \{\} : \{ agentId: null \}\)/);
+
+  const recents = read("src/app/api/recents/route.ts");
+  assert.match(recents, /agentId: null/);
+});
+
+test("BuiltinDesktopSurface renders live JPEG frame, safe URL preview, and interactive command bar", () => {
+  assert.ok(ComputerPoster);
+  const html = renderWithProviders(
+    React.createElement(BuiltinDesktopSurface, {
+      agentId: "scout",
+      agentName: "Scout",
+    }),
+  );
+  assert.match(html, /data-builtin-desktop="scout"/);
+  assert.match(html, /\/api\/agents\/scout\/computer\/poster\?live=1&amp;v=/);
+  assert.match(html, /Open URL preview/);
+  assert.match(html, /Run command in \/home\/agent\/work/);
 });
 
 // ---------------------------------------------------------------------------

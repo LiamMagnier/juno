@@ -5,6 +5,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { computerErrorBody } from "@/lib/computer/errors";
+import { computerProvider } from "@/lib/computer/provider";
 import {
   DEFAULT_SANDBOX_QUOTAS,
   buildSandboxHandleForAgent,
@@ -50,6 +51,7 @@ export async function GET(_req: Request, { params }: Params) {
     const row = await prisma.agentComputer.findFirst({
       where: { userId: user.id, agentId: id },
       select: {
+        provider: true,
         status: true,
         driver: true,
         isolationMode: true,
@@ -66,7 +68,8 @@ export async function GET(_req: Request, { params }: Params) {
       },
     });
 
-    const driver = (row?.driver || resolveSandboxDriverKind() || "docker") as SandboxDriverKind;
+    const isBuiltin = row?.provider === "builtin" || (!row?.provider && computerProvider()?.name === "builtin");
+    const driver = (isBuiltin ? "builtin" : row?.driver || resolveSandboxDriverKind() || "docker") as SandboxDriverKind;
     const isolationMode = (row?.isolationMode || "persistent_workspace") as SandboxIsolationMode;
     const quotas = {
       ...DEFAULT_SANDBOX_QUOTAS,
@@ -99,7 +102,7 @@ export async function GET(_req: Request, { params }: Params) {
     });
 
     let live: Partial<SandboxTelemetry> | null = null;
-    if (runtimeInstance && row && (row.status === "awake" || row.status === "resting")) {
+    if (!isBuiltin && runtimeInstance && row && (row.status === "awake" || row.status === "resting")) {
       live = await runtimeInstance.telemetry(handle).catch(() => null);
     }
 
@@ -115,8 +118,9 @@ export async function GET(_req: Request, { params }: Params) {
 
     const now = new Date();
     const cpuPct = live?.cpuPct ?? storedLast.cpuPct ?? 0;
-    const memoryMb = live?.memoryMb ?? storedLast.memoryMb ?? 0;
-    const pids = live?.pids ?? storedLast.pids ?? 0;
+    const processMemMb = isBuiltin ? Math.round(process.memoryUsage().heapUsed / (1024 * 1024)) : 0;
+    const memoryMb = live?.memoryMb ?? (isBuiltin ? processMemMb : (storedLast.memoryMb ?? 0));
+    const pids = live?.pids ?? (isBuiltin && status === "awake" ? 1 : (storedLast.pids ?? 0));
     const diskMb = live?.diskMb ?? row?.diskMb ?? 0;
     const egressBytesUsed = live?.egressBytesUsed ?? storedLast.egressBytesUsed ?? 0;
     const egressBlockedCount = live?.egressBlockedCount ?? storedLast.egressBlockedCount ?? 0;

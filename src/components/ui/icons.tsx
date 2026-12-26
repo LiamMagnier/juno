@@ -1,22 +1,17 @@
 /**
- * Alevr's unified bespoke icon set (Alevr Line). The ONLY module in the web app
+ * Alevr's unified icon set (Alevr Line). The ONLY module in the web app
  * that call sites import a glyph from: every component, page, menu, and dialog
- * draws here. Zero third-party stock icon dependencies.
+ * draws here. Static 24×24 SVG geometry derived from Lucide (v1.22.0, ISC) in
+ * `alevr-glyphs.ts` — zero runtime `lucide-react` import, zero hooks, calm
+ * static icons with zero hover rotation or motion.
  *
- * UNIFIED OPTICAL SYSTEM (24×24 bespoke grid, exact optical stroke ladder):
- *   - <= 13px : 1.25px optical stroke (prevents chunky 12px chevrons/pins)
- *   - 14–17px : 1.38px optical stroke (airy Claude-caliber weight across
+ * UNIFIED OPTICAL SYSTEM (24×24 grid, balanced optical stroke ladder):
+ *   - <= 13px : 1.25px optical stroke (keeps 12px chevrons/pins crisp)
+ *   - 14–17px : 1.35px optical stroke (airy Lucide-balanced weight across
  *               sidebar, menu, toolbar, and inline controls)
  *   - 18–20px : 1.45px optical stroke (crisp composer & header controls)
  *   - 21–28px : 1.65px optical stroke
  *   - > 28px  : proportional (px * 0.065, capped at 2.15px)
- *
- * PER-PART HOVER MICRO-MOTION (`data-m`, played by `signature.css §6`):
- *   Each bespoke glyph in `alevr-glyphs.ts` declares its gesture and isolates
- *   its moving parts (`.gm`, `.gm2`, `.gw`, `.gink`, `.gtrack`, `.gdraw`, `.gline`)
- *   around true mechanical pivots. Opt-in controls articulate on fine-pointer
- *   hover and keyboard focus, never inside menus/options/tabs, and respect
- *   `prefers-reduced-motion`.
  *
  * NAMES ARE STABLE. Every `export const Name = glyph("concept", "DisplayName")`
  * preserves its exact concept identifier so `scripts/generate-native-icons.mjs`
@@ -110,9 +105,9 @@ function numeric(value: number | string | undefined): number | undefined {
 
 /**
  * Optical stroke width in 24-unit viewBox coordinates so every interface icon
- * renders with Claude-caliber airy, razor-sharp visual weight:
+ * renders with crisp, Lucide-balanced visual weight:
  *   - <= 13px : 1.25px screen stroke
- *   - 14–17px : 1.38px screen stroke
+ *   - 14–17px : 1.35px screen stroke
  *   - 18–20px : 1.45px screen stroke
  *   - 21–28px : 1.65px screen stroke
  *   - > 28px  : proportional (px * 0.065, capped at 2.15px)
@@ -123,7 +118,7 @@ export function lineFor(px: number): number {
     safePx <= 13
       ? 1.25
       : safePx <= 17
-        ? 1.38
+        ? 1.35
         : safePx <= 20
           ? 1.45
           : safePx <= 28
@@ -202,7 +197,7 @@ export const JunoProjects = glyph("projects", "JunoProjects");
 export const JunoActivity = glyph("activity-feed", "JunoActivity");
 /** Agents (Alevr Orbit): teammates. An individual agent in a run is `Bot`. */
 export const JunoAgents = glyph("crew", "JunoAgents");
-/** Orbit, where your agents live: planet with tilted elliptical orbital ring. Static at rest, glides on hover. */
+/** Orbit, where your agents live: planet with tilted elliptical orbital ring. Calm and static. */
 export const JunoOrbit = glyph("orbit", "JunoOrbit");
 
 // The voice call's controls.

@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Pressable } from "@/components/ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ActionIcons, AppIcons, StatusIcons } from "@/lib/app-icons";
 import { GenerationPlaceholder } from "@/components/chat/generation-placeholder";
@@ -12,7 +11,6 @@ import { outputCount, requestedRatio } from "@/components/chat/generation-frame"
 import { useUiLocale } from "@/lib/i18n-format";
 import { shellString, type ShellStringKey } from "@/lib/strings";
 import { imageEditSupport, resolveModel } from "@/lib/models";
-import { cn } from "@/lib/utils";
 import type { ClientImageGeneration, ImageFailureCode, ImageGenerationFailure } from "@/lib/media/image-generation";
 import type { ClientAttachment } from "@/types/chat";
 
@@ -20,20 +18,13 @@ import type { ClientAttachment } from "@/types/chat";
  * A PICTURE MADE IN CHAT (G04): the `imageGeneration` activity row of a
  * `generate_image` call, drawn where the answer's media goes.
  *
- *   generating  the generation placeholder at the shape the call asked for
- *               (generation-placeholder.tsx: the drifting field, the truthful
- *               stage word and real seconds; its motion is generation.css'
- *               tokens and stops under reduced motion)
- *   done        the pictures, landing in that same box and resolving
- *               (generated-media.tsx' reveal, skipped under reduced motion),
- *               each with Download · Copy · Vary · Open in Library, the
- *               on-image Edit, and one quiet line: which model, where it was
- *               saved, that it is AI-generated
- *   failed      a calm card that names the real cause (the shell string for
- *               the failure code), never "something went wrong"
- *
- * Every word is the shared string table's (contracts/product/juno-shell-v1.json),
- * so the web, the Mac and the iPhone say the same thing in English and French.
+ *   generating  the luminous prism placeholder at the asked ratio
+ *               (generation-placeholder.tsx)
+ *   done        the pictures crystallizing into sharp focus inside that exact
+ *               frame, unified translucent monochrome gallery action bar
+ *               (Edit · Vary · Copy · Download · Open in Library), and a
+ *               single quiet provenance line underneath
+ *   failed      a calm elevated card naming the real cause in plain language
  */
 
 const FAILURE_KEY: Record<ImageFailureCode, ShellStringKey> = {
@@ -62,8 +53,6 @@ export function imageFailureSentence(
 ): string {
   const key = FAILURE_KEY[failure.code];
   const model = failure.model ?? modelName;
-  // A sentence that needs a model the row does not have falls back to the
-  // server's own words rather than printing "{model}".
   if (!key || (!model && /\{model\}/.test(shellString(key, {}, "en")))) return failure.message;
   return shellString(key, { model: model ?? "", plan: planName(failure.plan) }, locale);
 }
@@ -112,8 +101,6 @@ async function downloadImage(attachment: ClientAttachment) {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(href), 1_000);
   } catch {
-    // A storage URL the page cannot read as a blob still opens: the browser
-    // saves it from there.
     window.open(attachment.url, "_blank", "noopener,noreferrer");
   }
 }
@@ -121,8 +108,6 @@ async function downloadImage(attachment: ClientAttachment) {
 async function copyImage(attachment: ClientAttachment, locale: string) {
   try {
     if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) throw new Error("unsupported");
-    // The promise form keeps Safari's user-activation window open while the
-    // bytes download.
     await navigator.clipboard.write([new ClipboardItem({ "image/png": fetchBlob(attachment.url).then(asPng) })]);
     toast.success(shellString("image.copied", {}, locale));
   } catch {
@@ -135,7 +120,7 @@ async function copyImage(attachment: ClientAttachment, locale: string) {
   }
 }
 
-function CardAction({
+function OverlayAction({
   label,
   onClick,
   href,
@@ -146,18 +131,18 @@ function CardAction({
   href?: string;
   children: React.ReactNode;
 }) {
-  const body = href ? (
-    <Pressable kind="icon" size="md" asChild aria-label={label}>
-      <Link href={href}>{children}</Link>
-    </Pressable>
-  ) : (
-    <Pressable kind="icon" size="md" onClick={onClick} aria-label={label}>
+  const trigger = href ? (
+    <Link href={href} aria-label={label} className="gen-action-btn gen-action-btn--icon">
       {children}
-    </Pressable>
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} aria-label={label} className="gen-action-btn gen-action-btn--icon">
+      {children}
+    </button>
   );
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{body}</TooltipTrigger>
+      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
@@ -178,7 +163,6 @@ export interface ImageGenerationCardProps {
 export function ImageGenerationCard({ generation, attachments, live, onEdit, onVary }: ImageGenerationCardProps) {
   const locale = useUiLocale();
   const say = (key: ShellStringKey, vars: Record<string, string | number> = {}) => shellString(key, vars, locale);
-  // The shape the call asked for, so the result lands in the placeholder's box.
   const handoff = React.useMemo<GenerationHandoff | null>(
     () =>
       live
@@ -194,7 +178,7 @@ export function ImageGenerationCard({ generation, attachments, live, onEdit, onV
           progress={{ modality: "image", stage: "generating", aspect: generation.aspect ?? undefined, count: generation.count }}
         />
         {generation.modelName && (
-          <figcaption className="font-mono text-label text-muted-foreground">{generation.modelName}</figcaption>
+          <figcaption className="truncate text-label text-muted-foreground">{generation.modelName}</figcaption>
         )}
       </figure>
     );
@@ -207,7 +191,7 @@ export function ImageGenerationCard({ generation, attachments, live, onEdit, onV
         role="status"
         data-image-generation="failed"
         data-failure={failure.code}
-        className="mb-3 flex max-w-[480px] items-start gap-2.5 rounded-field border border-border/70 bg-muted/40 px-3.5 py-3 text-ui"
+        className="mb-3 flex max-w-[480px] items-start gap-2.5 rounded-panel border border-hairline bg-surface-2 px-4 py-3 text-ui shadow-elev-1"
       >
         <StatusIcons.error className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
         <div className="min-w-0 space-y-0.5">
@@ -226,59 +210,70 @@ export function ImageGenerationCard({ generation, attachments, live, onEdit, onV
         : say("image.madeWith", { model: generation.modelName })
       : null,
     say("image.savedToLibrary"),
-    // AI Act art. 50: plain small words under what a model made (the files
-    // carry the machine-readable marking too).
     say("image.aiGenerated"),
   ].filter((part): part is string => !!part);
 
-  const actions = (attachment: ClientAttachment) => (
-    <div className="flex items-center gap-0.5 text-muted-foreground" role="group" aria-label={attachment.fileName}>
-      <CardAction label={say("image.download")} onClick={() => void downloadImage(attachment)}>
-        <ActionIcons.download className="size-4" aria-hidden="true" />
-      </CardAction>
-      <CardAction label={say("image.copy")} onClick={() => void copyImage(attachment, locale)}>
-        <ActionIcons.copy className="size-4" aria-hidden="true" />
-      </CardAction>
+  const captionText = caption.join(" · ");
+
+  const overlayActions = (attachment: ClientAttachment) => (
+    <>
       {onVary && varyModel && (
-        <CardAction label={say("image.vary")} onClick={() => onVary(attachment, varyModel)}>
-          <ActionIcons.refresh className="size-4" aria-hidden="true" />
-        </CardAction>
+        <OverlayAction label={say("image.vary")} onClick={() => onVary(attachment, varyModel)}>
+          <ActionIcons.refresh className="size-3.5" aria-hidden="true" />
+        </OverlayAction>
       )}
-      <CardAction label={say("image.openLibrary")} href="/library?view=files">
-        <AppIcons.library className="size-4" aria-hidden="true" />
-      </CardAction>
-    </div>
+      <OverlayAction label={say("image.copy")} onClick={() => void copyImage(attachment, locale)}>
+        <ActionIcons.copy className="size-3.5" aria-hidden="true" />
+      </OverlayAction>
+      <OverlayAction label={say("image.download")} onClick={() => void downloadImage(attachment)}>
+        <ActionIcons.download className="size-3.5" aria-hidden="true" />
+      </OverlayAction>
+      <OverlayAction label={say("image.openLibrary")} href="/library?view=files">
+        <AppIcons.library className="size-3.5" aria-hidden="true" />
+      </OverlayAction>
+    </>
   );
 
   const editFor = (attachment: ClientAttachment) =>
     onEdit ? (origin?: DOMRect) => onEdit(attachment, origin, generation.modelId) : undefined;
 
   return (
-    <figure className="mb-3 space-y-1" data-image-generation="done" aria-label={generation.prompt || say("image.create")}>
+    <figure className="mb-3 space-y-1.5" data-image-generation="done" aria-label={generation.prompt || say("image.create")}>
       {attachments.length > 1 ? (
         <GeneratedImageGrid
           attachments={attachments}
           handoff={handoff}
           renderTile={(attachment, index) => (
-            <div key={attachment.id} className="min-w-0 space-y-0.5">
-              <GeneratedImage attachment={attachment} handoff={handoff} index={index} tile onEdit={editFor(attachment)} />
-              {actions(attachment)}
-            </div>
+            <GeneratedImage
+              key={attachment.id}
+              attachment={attachment}
+              handoff={handoff}
+              index={index}
+              tile
+              onEdit={editFor(attachment)}
+              overlayActions={overlayActions(attachment)}
+            />
           )}
         />
       ) : (
         attachments.map((attachment) => (
-          <div key={attachment.id} className="space-y-0.5">
-            <GeneratedImage attachment={attachment} handoff={handoff} onEdit={editFor(attachment)} />
-            {actions(attachment)}
-          </div>
+          <GeneratedImage
+            key={attachment.id}
+            attachment={attachment}
+            handoff={handoff}
+            onEdit={editFor(attachment)}
+            overlayActions={overlayActions(attachment)}
+          />
         ))
       )}
-      <figcaption className={cn("flex flex-wrap gap-x-1.5 text-label text-muted-foreground")}>
+      <figcaption
+        title={captionText}
+        className="flex max-w-[560px] items-center gap-1.5 overflow-hidden whitespace-nowrap text-label text-muted-foreground"
+      >
         {caption.map((part, index) => (
           <React.Fragment key={part}>
-            {index > 0 && <span aria-hidden="true">·</span>}
-            <span>{part}</span>
+            {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
+            <span className={index === 0 ? "min-w-0 truncate" : "shrink-0"}>{part}</span>
           </React.Fragment>
         ))}
       </figcaption>

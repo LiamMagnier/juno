@@ -118,6 +118,7 @@ export interface AgentForComputer {
 export interface PublicAgentComputerState {
   enabled: boolean;
   configured: boolean;
+  provider?: string;
   status: ComputerStatus;
   streamOn: boolean;
   leaseRunId: string | null;
@@ -1093,6 +1094,7 @@ export async function getPublicComputerState(
     return {
       enabled: false,
       configured,
+      provider: computerProvider()?.name,
       status: "asleep",
       streamOn: false,
       leaseRunId: null,
@@ -1111,6 +1113,7 @@ export async function getPublicComputerState(
   return {
     enabled: true,
     configured,
+    provider: row.provider,
     status: row.status,
     streamOn: row.streamOn,
     leaseRunId: row.leaseRunId,
@@ -1129,6 +1132,7 @@ export async function getPublicComputerState(
 
 export interface AgentComputerApiPayload {
   enabled: boolean;
+  provider?: string;
   status: ComputerStatus;
   streamOn: boolean;
   lastActiveAt: string | null;
@@ -1190,6 +1194,7 @@ export async function loadAgentComputerStatusPayload(
 
   return {
     enabled: state.enabled,
+    provider: state.provider,
     status: state.status,
     streamOn: state.streamOn,
     lastActiveAt: state.lastActiveAt,

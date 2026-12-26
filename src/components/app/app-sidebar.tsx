@@ -23,11 +23,13 @@ import { chordLabel } from "@/components/app/key-chord";
 import {
   needsYouSlice,
   OPEN_PROJECTS_KEY,
+  ORBIT_EXPANDED_KEY,
   orbitRowLimit,
   orbitRows,
   parseOpenProjects,
   pinnedFirst,
   SHORT_WINDOW_QUERY,
+  sortOrbitAgents,
   withProjectOpen,
 } from "@/components/app/sidebar-lists";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -599,6 +601,7 @@ export function AppSidebar({
   const [needsYouOnly, setNeedsYouOnly] = React.useState(false);
   /** Per agent, the finished task the reader has opened (its `lastActivityAt`); see ORBIT_SEEN_KEY. */
   const [orbitSeen, setOrbitSeen] = React.useState<Record<string, string>>({});
+  const [orbitExpanded, setOrbitExpanded] = React.useState(false);
   /** The pinned projects the reader has unfolded, remembered (OPEN_PROJECTS_KEY). */
   const [openProjects, setOpenProjects] = React.useState<string[]>([]);
   const [recentsLimit, setRecentsLimit] = React.useState(RECENTS_PAGE);
@@ -668,6 +671,10 @@ export function AppSidebar({
       }
     } catch {}
     try {
+      const raw = localStorage.getItem(ORBIT_EXPANDED_KEY);
+      if (raw) setOrbitExpanded(raw === "1" || JSON.parse(raw) === true);
+    } catch {}
+    try {
       setOpenProjects(parseOpenProjects(localStorage.getItem(OPEN_PROJECTS_KEY)));
     } catch {}
     const handleSync = () => loadProjects();
@@ -707,6 +714,16 @@ export function AppSidebar({
       const next = { ...prev, [key]: !prev[key] };
       try {
         localStorage.setItem(SECTION_KEYS[key], JSON.stringify(next[key]));
+      } catch {}
+      return next;
+    });
+  };
+
+  const toggleOrbitExpanded = () => {
+    setOrbitExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(ORBIT_EXPANDED_KEY, JSON.stringify(next));
       } catch {}
       return next;
     });
@@ -1069,16 +1086,19 @@ export function AppSidebar({
       return next;
     });
   }, [agents, orbitSeen, pathname, activeConversationId]);
+  const allOrbitAgents = React.useMemo(() => sortOrbitAgents(agents), [agents]);
+  const agentConversationIds = React.useMemo(
+    () => new Set(agents.map((a) => a.conversationId).filter((id): id is string => Boolean(id))),
+    [agents]
+  );
+
   // PINNED CHATS LEAD RECENT (owner decision, 2026-10-26; INTERACTION_SPEC
   // S11): no "Pinned chats" section. The pinned chats are the first rows
   // under the Recent heading, each with its pin mark, then every other chat
-  // newest first (`pinnedFirst`). The order follows the flag, so Unpin drops
-  // a row into its place by date. Project chats stay in Recent as well as
-  // under their project, because a project is a workspace rather than a
-  // filing.
+  // newest first (`pinnedFirst`). Agent threads stay in Orbit, never Recent.
   const recents = React.useMemo(
-    () => pinnedFirst(live.filter((c) => !needsYouIds.has(c.id))),
-    [live, needsYouIds]
+    () => pinnedFirst(live.filter((c) => !needsYouIds.has(c.id) && !agentConversationIds.has(c.id))),
+    [live, needsYouIds, agentConversationIds]
   );
   // The page in view. After the pinned head the list is newest-first, so
   // order carries the recency the date folds used to spell out in four
@@ -1696,7 +1716,7 @@ export function AppSidebar({
                         rows at most do not need folding away. */}
                     {!needsYouOnly && (
                       <section data-sidebar-section="" className="group/section mt-4 first:mt-0" aria-label={`${BRAND.orbit.label}, ${BRAND.orbit.description.toLowerCase()}`}>
-                        <div className="flex items-center">
+                        <div className="group/orbit flex items-center">
                           <Link
                             href="/agents"
                             onClick={() => setSidebarOpen(false)}
@@ -1704,25 +1724,42 @@ export function AppSidebar({
                             aria-current={pathname === "/agents" ? "page" : undefined}
                             aria-description={`${BRAND.orbit.description}${orbitCount > orbitLimit ? ", active or recently finished" : ""}`}
                             className={cn(
-                              "group/orbit flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control px-2 text-label transition-colors duration-fast ease-out-soft coarse:h-11",
+                              "flex h-7 min-w-0 items-center gap-2 rounded-control pl-2 pr-1 text-label transition-colors duration-fast ease-out-soft coarse:h-11",
                               pathname === "/agents" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                             )}
                           >
                             <span className="shell-annot flex min-w-0 items-center">
                               <span className="min-w-0 truncate">{BRAND.orbit.label}</span>
                               {/* The rows past the cap, as a number (see ORBIT_LIVE_STATES). */}
-                              {orbitCount > orbitLimit && (
+                              {!orbitExpanded && orbitCount > orbitLimit && (
                                 <span className="shrink-0 whitespace-pre tabular-nums">
                                   {" · "}
                                   {orbitCount}
                                 </span>
                               )}
                             </span>
+                          </Link>
+                          <button
+                            type="button"
+                            aria-expanded={orbitExpanded}
+                            aria-label={orbitExpanded ? "Collapse Orbit agents" : "Show all Orbit agents"}
+                            onClick={toggleOrbitExpanded}
+                            className={cn(
+                              "flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-[opacity,color] duration-fast ease-out-soft hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 coarse:size-9 coarse:opacity-100",
+                              orbitExpanded
+                                ? "opacity-100"
+                                : "opacity-0 group-hover/orbit:opacity-100 group-focus-within/orbit:opacity-100 group-hover/section:opacity-100"
+                            )}
+                          >
                             <ChevronRight
                               aria-hidden
-                              className="-ml-1 size-3 shrink-0 opacity-0 transition-opacity duration-fast ease-out-soft group-hover/orbit:opacity-100 group-focus-visible/orbit:opacity-100 coarse:opacity-100"
+                              className={cn(
+                                "size-3 shrink-0 transition-transform duration-fast ease-out-soft",
+                                orbitExpanded && "rotate-90"
+                              )}
                             />
-                          </Link>
+                          </button>
+                          <span className="min-w-0 flex-1" aria-hidden />
                           <SectionAction
                             label={FEATURE_NAMES.createAgent.label}
                             onClick={() => {
@@ -1731,20 +1768,44 @@ export function AppSidebar({
                             }}
                             always
                           >
-                            <Plus className="size-4" />
+                            <Plus className="size-4" motion="none" />
                           </SectionAction>
                         </div>
-                        {orbitRoster.length > 0 && (
+                        {orbitExpanded ? (
                           <div className="pt-1">
-                            {orbitRoster.map((agent) => (
-                              <AgentRow
-                                key={agent.id}
-                                agent={agent}
-                                active={agentIsOpen(agent, pathname, activeConversationId ?? null)}
-                                onNavigate={() => setSidebarOpen(false)}
-                              />
-                            ))}
+                            {allOrbitAgents.length > 0 ? (
+                              allOrbitAgents.map((agent) => (
+                                <AgentRow
+                                  key={agent.id}
+                                  agent={agent}
+                                  active={agentIsOpen(agent, pathname, activeConversationId ?? null)}
+                                  onNavigate={() => setSidebarOpen(false)}
+                                />
+                              ))
+                            ) : (
+                              <Link
+                                href="/agents/new"
+                                onClick={() => setSidebarOpen(false)}
+                                prefetch={false}
+                                className="flex h-8 items-center rounded-control px-2 text-nav text-muted-foreground transition-colors duration-fast ease-out-soft hover:bg-sidebar-hover hover:text-foreground coarse:h-11"
+                              >
+                                Start your first agent
+                              </Link>
+                            )}
                           </div>
+                        ) : (
+                          orbitRoster.length > 0 && (
+                            <div className="pt-1">
+                              {orbitRoster.map((agent) => (
+                                <AgentRow
+                                  key={agent.id}
+                                  agent={agent}
+                                  active={agentIsOpen(agent, pathname, activeConversationId ?? null)}
+                                  onNavigate={() => setSidebarOpen(false)}
+                                />
+                              ))}
+                            </div>
+                          )
                         )}
                       </section>
                     )}

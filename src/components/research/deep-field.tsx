@@ -15,16 +15,14 @@ const RAIL_COPY = {
 };
 
 /**
- * Deep Field, live: the homepage's research map drawn from the run itself.
- * The question sits at the centre; every source the run has met is a point on
- * the orbit for how far it got (found, read, cited), and moves inward when it
- * gets further. The one presence line runs to the page being read now.
+ * The field map, live: every source the run has met sits on the orbit for how
+ * far it got (found, read, cited) and moves inward when it gets further. While
+ * working, a calm luminous energy glow radiates around the centre orb and a
+ * fine chromatic beam reaches the page being read now.
  *
- * Motion is state, never a loop: the orbits draw on once, a point arrives when
- * its source is discovered and travels when its state changes, and the line
- * draws when a new page is opened. The centre mark is the brand's thinking
- * mark, which passes only when a real step happens. Reduced motion places
- * everything where it ends.
+ * Motion is state: orbits draw on once, points arrive when discovered and
+ * glide when promoted, the orb halo pulses softly only while working, and
+ * reduced motion places everything where it ends.
  */
 export function DeepField({
   sources,
@@ -41,10 +39,11 @@ export function DeepField({
   /** Changes once per real step of work (the newest event's seq). */
   eventKey?: number;
   counts: { found: number; read: number; cited: number | null };
-  /** A finished run's map: drawn where it ended, with nothing arriving (history should not replay). */
+  /** A finished run's map: drawn where it ended, with nothing arriving. */
   still?: boolean;
   className?: string;
 }) {
+  const beamId = `rf-beam-${React.useId().replace(/[^A-Za-z0-9]/g, "")}`;
   const model = React.useMemo(() => deepField(sources, { currentHost }), [sources, currentHost]);
   const lines = React.useMemo(
     () =>
@@ -56,17 +55,61 @@ export function DeepField({
           x2: node.x,
           y2: node.y,
           tone: node.current ? ("presence" as const) : ("ink" as const),
-          strength: node.current ? 0.55 : 0.18,
+          strength: node.current ? 0.58 : 0.2,
         })),
     [model.nodes],
   );
   const summary = `${counts.found} sources found, ${counts.read} read${counts.cited != null ? `, ${counts.cited} cited` : ""}`;
+  const active = model.current && working && !still ? model.current : null;
 
   return (
-    <div className={className ? `rf-map ${className}` : "rf-map"} data-still={still || undefined} role="img" aria-label={summary}>
+    <div
+      className={className ? `rf-map ${className}` : "rf-map"}
+      data-still={still || undefined}
+      data-working={working && !still ? "true" : undefined}
+      role="img"
+      aria-label={summary}
+    >
+      <div className="rf-field-glow" aria-hidden="true" />
       <DotRings rings={FIELD_RINGS} lines={lines} animate={!still} className="rf-dots" />
+      {active && (
+        <svg className="rf-beam-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient
+              id={beamId}
+              gradientUnits="userSpaceOnUse"
+              x1={FIELD_CENTRE.x * 100}
+              y1={FIELD_CENTRE.y * 100}
+              x2={active.x * 100}
+              y2={active.y * 100}
+            >
+              <stop offset="0%" stopColor="hsl(248 88% 73% / 0.55)" />
+              <stop offset="52%" stopColor="hsl(228 100% 71% / 0.85)" />
+              <stop offset="100%" stopColor="hsl(195 85% 64% / 0.95)" />
+            </linearGradient>
+          </defs>
+          <line
+            x1={FIELD_CENTRE.x * 100}
+            y1={FIELD_CENTRE.y * 100}
+            x2={active.x * 100}
+            y2={active.y * 100}
+            stroke={`url(#${beamId})`}
+            className="rf-beam-glow"
+            vectorEffect="non-scaling-stroke"
+          />
+          <line
+            x1={FIELD_CENTRE.x * 100}
+            y1={FIELD_CENTRE.y * 100}
+            x2={active.x * 100}
+            y2={active.y * 100}
+            stroke={`url(#${beamId})`}
+            className="rf-beam-line"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
       <span className="rf-centre" aria-hidden>
-        <GalaxyMark phase={working ? "working" : "idle"} eventKey={eventKey} size={18} />
+        <GalaxyMark phase={working ? "working" : "idle"} eventKey={eventKey} size={20} />
       </span>
       {model.nodes.map((node) => (
         <span
@@ -127,10 +170,9 @@ export function Figure({ label, children }: { label: string; children: React.Rea
 }
 
 /**
- * The questions the run is answering, as the homepage's plan column: a check
- * for an answered one, the thinking mark on the one being investigated while
- * the run works, an empty ring for the rest. Under each, the hosts that
- * actually support it, or its state in words (never colour alone).
+ * The questions the run is answering: live answered count and hairline
+ * luminous meter, crisp status marks, and clean source host chips under each
+ * question.
  */
 export function QuestionRail({ questions, working, language, sources, eventKey }: {
   questions: WorkspaceQuestion[]; working: boolean; language: string | null | undefined;
@@ -138,12 +180,20 @@ export function QuestionRail({ questions, working, language, sources, eventKey }
 }) {
   const [all, setAll] = React.useState(false);
   const shown = all ? questions : questions.slice(0, 4);
+  const answered = answeredCount(questions);
+  const ratio = questions.length > 0 ? Math.min(1, answered / questions.length) : 0;
+
   return (
     <aside className="rf-rail" aria-label={RAIL_COPY.questions}>
       <p className="rf-annot flex items-baseline justify-between gap-3">
         <span className="text-foreground">{RAIL_COPY.questions}</span>
-        {questions.length > 0 && <span className="tabular-nums">{answeredCount(questions)}/{questions.length} {RAIL_COPY.answered}</span>}
+        {questions.length > 0 && <span className="tabular-nums">{answered}/{questions.length} {RAIL_COPY.answered}</span>}
       </p>
+      {questions.length > 0 && (
+        <div className="rf-rail-meter" aria-hidden="true">
+          <span className="rf-rail-meter__fill" style={{ transform: `scaleX(${ratio})` }} />
+        </div>
+      )}
       {questions.length === 0 ? (
         <p className="mt-4 text-caption text-muted-foreground">{RAIL_COPY.planningQuestions}</p>
       ) : (
@@ -162,9 +212,16 @@ export function QuestionRail({ questions, working, language, sources, eventKey }
                 <div className="min-w-0">
                   <p lang={language ?? undefined} className="rf-question">{question.question}</p>
                   {hosts.length > 0 ? (
-                    <p className="rf-annot mt-1 flex flex-wrap gap-x-2">
+                    <p className="mt-1.5 flex flex-wrap gap-1">
                       {hosts.map(source => (
-                        <a key={source.id} href={isRenderableSourceUrl(source.url) ? source.url : undefined} target="_blank" rel="noopener noreferrer" title={source.title} className="rf-link">
+                        <a
+                          key={source.id}
+                          href={isRenderableSourceUrl(source.url) ? source.url : undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={source.title}
+                          className="rf-source-chip"
+                        >
                           <bdi translate="no">{hostOf(source.url)}</bdi>
                         </a>
                       ))}

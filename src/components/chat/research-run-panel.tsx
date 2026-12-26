@@ -86,7 +86,7 @@ export function ResearchRunPanel({
     const trouble = failed || disconnected;
     return <section className={cn("rf", className)} aria-label={FEATURE_NAMES.research.accessibleLabel} aria-busy={!trouble || undefined}>
       <p className="rf-annot flex items-center gap-2">
-        <span className="shrink-0 whitespace-nowrap text-foreground">{FEATURE_NAMES.research.label}</span>
+        <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{FEATURE_NAMES.research.label}</span>
         <span aria-hidden>·</span>
         {!trouble && <GalaxyMark phase="working" size={14} />}
         <span role={trouble ? "alert" : "status"} data-tone={trouble ? "attention" : undefined} className="rf-annot">

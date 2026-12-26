@@ -205,7 +205,7 @@ describe("adding a file to the computer's inbox", () => {
     assert.match(String(limited.body.message), /up to 30 files an hour/);
     rateLimited = false;
 
-    process.env.AGENT_COMPUTER_PROVIDER = "";
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     const off = await upload("agent_1", "a.txt", Buffer.from("x"));
     assert.equal(off.status, 403);

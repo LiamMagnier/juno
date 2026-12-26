@@ -27,11 +27,14 @@ import {
  * generation.css; the numbers are in generation-frame.ts.
  *
  * Phases, on the root's [data-phase]:
- *   loading    the frame holds the field (still for history, alive for a
- *              fresh result) while the browser fetches and decodes
- *   revealing  fresh only: blur → top-down resolve, frame morphs to the
- *              picture's real ratio
- *   shown      the picture, at its own ratio, with a hairline
+ *   loading    the frame holds the luminous light-field prism canvas (still
+ *              for history, alive for a fresh result) while the browser
+ *              fetches and decodes
+ *   revealing  fresh only: top-down luminous de-blur & soft chromatic edge
+ *              sweep crystallizing into sharp focus; frame morphs smoothly
+ *              to the picture's natural ratio
+ *   shown      the picture, at its own ratio, with inner hairline sheen and
+ *              unified translucent monochrome gallery action bar
  *   failed     a quiet note and a link to the original
  */
 
@@ -115,13 +118,7 @@ function useFrameMorph(ref: React.RefObject<HTMLElement | null>, shapeKey: strin
   }, [ref, shapeKey, enabled]);
 }
 
-/**
- * The frame's height, in flow: padding-top as a share of the width. Every
- * other child of a frame is absolutely positioned, so without this the frame's
- * height rested on CSS `aspect-ratio` alone, and a frame that lost it (seen in
- * production after a reload: 480 × 0 with the picture fully loaded) had no
- * height at all. This holds in every layout and browser.
- */
+/** Holds the frame's aspect height in layout flow across all browsers. */
 function FrameSpacer({ ratio }: { ratio: number }) {
   const safe = clampRatio(ratio);
   return <span aria-hidden="true" className="block" style={{ paddingTop: `${(100 / safe).toFixed(4)}%` }} />;
@@ -155,24 +152,21 @@ function useFieldPause(ref: React.RefObject<HTMLElement | null>) {
 }
 
 /**
- * The waiting field: soft ink, light and one breath of presence blue drifting
- * under grain, inside the four hairline corners of the construction. `still`
- * holds it motionless (a history picture loading, or reduced motion).
+ * The luminous multi-plane light-field prism canvas: soft hue-shifted planes
+ * drifting organically on coprime periods over subtle optical grain. `still`
+ * holds it motionless (history picture loading, or reduced motion).
  */
 export function GenerationField({ still = false }: { still?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   useFieldPause(ref);
   return (
     <div ref={ref} className="gen-field" aria-hidden="true" data-paused={still ? "" : undefined}>
-      <span className="gen-field__blob gen-field__blob--a" />
-      <span className="gen-field__blob gen-field__blob--b" />
-      <span className="gen-field__blob gen-field__blob--c" />
-      <span className="gen-field__blob gen-field__blob--p" />
+      <span className="gen-field__plane gen-field__plane--a" />
+      <span className="gen-field__plane gen-field__plane--b" />
+      <span className="gen-field__plane gen-field__plane--c" />
+      <span className="gen-field__plane gen-field__plane--d" />
+      <span className="gen-field__prism" />
       <span className="gen-field__grain" />
-      <span className="gen-field__tick gen-field__tick--tl" />
-      <span className="gen-field__tick gen-field__tick--tr" />
-      <span className="gen-field__tick gen-field__tick--bl" />
-      <span className="gen-field__tick gen-field__tick--br" />
     </div>
   );
 }
@@ -193,21 +187,26 @@ interface GeneratedImageProps {
   tile?: boolean;
   /** Opens the editor. Handed the frame's rect so the editor can grow out of this picture. */
   onEdit?: (origin?: DOMRect) => void;
+  /** Optional unified floating gallery actions rendered inside the frame's translucent bar. */
+  overlayActions?: React.ReactNode;
 }
 
-export function GeneratedImage({ attachment, handoff, index = 0, tile = false, onEdit }: GeneratedImageProps) {
+export function GeneratedImage({
+  attachment,
+  handoff,
+  index = 0,
+  tile = false,
+  onEdit,
+  overlayActions,
+}: GeneratedImageProps) {
   const reduced = usePrefersReducedMotion();
   const protectedLocalUrl = requiresViewerCredentials(attachment.url);
   const [ratio, setRatio] = React.useState(() => attachmentRatio(attachment) ?? handoff?.ratio ?? 1);
   const [phase, setPhase] = React.useState<Phase>("loading");
   const [layerSrc, setLayerSrc] = React.useState<string | null>(null);
   const sharpRef = React.useRef<HTMLAnchorElement>(null);
-  // Reveal once per mount, and only for a turn that was generating here.
   const fresh = React.useRef(!!handoff);
   const frameRef = React.useRef<HTMLDivElement>(null);
-  // Only a picture that arrived in this session morphs from its placeholder.
-  // One loaded from history (a reload) never animates its box: a height
-  // morph measured from a collapsed first frame left it 0px tall.
   useFrameMorph(frameRef, ratio.toFixed(4), !reduced && !!handoff);
 
   React.useEffect(() => {
@@ -234,8 +233,7 @@ export function GeneratedImage({ attachment, handoff, index = 0, tile = false, o
     });
   };
   const onLoad = (event: React.SyntheticEvent<HTMLImageElement>) => settle(event.currentTarget);
-  // A cached picture can finish loading before React attaches onLoad (a page
-  // reload): it would then sit hidden in the frame for good. Settle it here.
+
   React.useEffect(() => {
     const image = sharpRef.current?.querySelector("img");
     if (image?.complete && image.naturalWidth > 0) settle(image);
@@ -247,10 +245,6 @@ export function GeneratedImage({ attachment, handoff, index = 0, tile = false, o
   const style = {
     "--gen-delay": `${index * TILE_STAGGER_MS}ms`,
     aspectRatio: String(ratio),
-    // A definite width capped by the column, not `min(100%, …)` alone: inside
-    // an answer column that sizes to its content, a percentage has nothing to
-    // resolve against and the frame collapsed to nothing once the arrival
-    // morph (which sets explicit pixels) ended. Tiles fill their grid cell.
     width: tile ? "100%" : `${frameWidth("image", ratio)}px`,
     maxWidth: "100%",
   } as React.CSSProperties;
@@ -286,8 +280,6 @@ export function GeneratedImage({ attachment, handoff, index = 0, tile = false, o
           src={attachment.url}
           alt={attachment.fileName}
           fill
-          // The protected local-storage route requires the browser's session
-          // cookie. Next's internal optimizer fetch does not forward it.
           unoptimized={protectedLocalUrl}
           sizes={tile ? "(max-width: 640px) 50vw, 280px" : "(max-width: 640px) calc(100vw - 2rem), 480px"}
           onLoad={onLoad}
@@ -295,28 +287,53 @@ export function GeneratedImage({ attachment, handoff, index = 0, tile = false, o
           className="object-cover"
         />
       </a>
+      {phase === "revealing" && <span aria-hidden="true" className="gen-edge-sweep" />}
       {failed && (
         <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="gen-note">
           <span className="flex flex-col items-center gap-2">
             <ImageOff className="size-5" aria-hidden="true" />
-            <span className="font-mono text-caption">Preview unavailable · open original</span>
+            <span className="font-mono text-label">Preview unavailable · open original</span>
           </span>
           <span role="status" aria-live="polite" className="sr-only">
             Preview unavailable for {attachment.fileName}. Open the original file instead.
           </span>
         </a>
       )}
-      {onEdit && (
-        <button
-          type="button"
-          onClick={() => onEdit(frameRef.current?.getBoundingClientRect())}
-          aria-label={`Edit ${attachment.fileName}`}
-          // The media-overlay action: caption mono, hairline, a press that dips.
-          className="absolute right-1 top-1 z-20 inline-flex h-8 items-center gap-1.5 rounded-control border border-border/60 bg-card px-2.5 font-mono text-caption text-foreground opacity-0 shadow-soft transition-[transform,opacity,color] duration-fast ease-out-soft active:scale-[0.97] active:duration-press group-hover/media:opacity-100 focus-visible:opacity-100 coarse:h-10 coarse:opacity-100 motion-reduce:transition-[color,background-color,border-color,opacity,box-shadow,filter] motion-reduce:active:scale-100"
+      {!failed && (overlayActions ? (
+        <div
+          className="gen-action-bar media-scrim"
+          role="group"
+          aria-label={attachment.fileName}
         >
-          <ActionIcons.edit className="size-3.5" aria-hidden="true" /> Edit
-        </button>
-      )}
+          {onEdit && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit(frameRef.current?.getBoundingClientRect())}
+                aria-label={`Edit ${attachment.fileName}`}
+                className="gen-action-btn text-label font-medium"
+              >
+                <ActionIcons.edit className="size-3.5" aria-hidden="true" />
+                {!tile && <span>Edit</span>}
+              </button>
+              <span className="gen-action-sep" aria-hidden="true" />
+            </>
+          )}
+          {overlayActions}
+        </div>
+      ) : onEdit ? (
+        <div className="gen-action-bar media-scrim">
+          <button
+            type="button"
+            onClick={() => onEdit(frameRef.current?.getBoundingClientRect())}
+            aria-label={`Edit ${attachment.fileName}`}
+            className="gen-action-btn text-label font-medium"
+          >
+            <ActionIcons.edit className="size-3.5" aria-hidden="true" />
+            <span>Edit</span>
+          </button>
+        </div>
+      ) : null)}
     </div>
   );
 }
@@ -345,7 +362,8 @@ export function GeneratedImageGrid({
 /**
  * A generated clip: the stage takes the video's own ratio once its metadata
  * is in. Fresh, the first frame is painted to a canvas behind a heavy blur and
- * the clip resolves over it top-down; the controls appear once it has.
+ * resolves top-down behind the luminous chromatic frontier; controls appear
+ * once settled alongside a quiet floating monochrome action capsule.
  */
 export function GeneratedVideo({ attachment, handoff }: { attachment: ClientAttachment; handoff?: GenerationHandoff | null }) {
   const reduced = usePrefersReducedMotion();
@@ -379,7 +397,6 @@ export function GeneratedVideo({ attachment, handoff }: { attachment: ClientAtta
     }
     if (fresh.current && !reduced) {
       fresh.current = false;
-      // The blurred approximation is the clip's own first frame.
       const canvas = canvasRef.current;
       if (canvas && video.videoWidth) {
         canvas.width = Math.min(320, video.videoWidth);
@@ -424,11 +441,12 @@ export function GeneratedVideo({ attachment, handoff }: { attachment: ClientAtta
           className={cn("absolute inset-0 size-full", ready ? "pointer-events-auto" : "pointer-events-none")}
         />
       </div>
+      {phase === "revealing" && <span aria-hidden="true" className="gen-edge-sweep" />}
       {failed && (
         <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="gen-note">
           <span className="flex flex-col items-center gap-2">
             <VideoIcon className="size-5 opacity-70" aria-hidden="true" />
-            <span className="font-mono text-caption">Video preview unavailable · open original</span>
+            <span className="font-mono text-label">Video preview unavailable · open original</span>
           </span>
         </a>
       )}
@@ -436,18 +454,28 @@ export function GeneratedVideo({ attachment, handoff }: { attachment: ClientAtta
         {accessibleStatus}
       </span>
       {ready && (
-        <a
-          href={attachment.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${attachment.fileName} in a new tab`}
-          // The same media-overlay action as an image's Edit: out of the way of
-          // the native controls along the bottom edge.
-          className="absolute right-1 top-1 z-20 inline-flex h-8 items-center gap-1.5 rounded-control border border-border/60 bg-card px-2.5 font-mono text-caption text-foreground opacity-0 shadow-soft transition-[transform,opacity,color] duration-fast ease-out-soft active:scale-[0.97] active:duration-press group-hover/video:opacity-100 focus-visible:opacity-100 coarse:h-10 coarse:opacity-100 motion-reduce:transition-[color,background-color,border-color,opacity,box-shadow,filter] motion-reduce:active:scale-100"
-        >
-          Open
-          <ActionIcons.external className="size-3.5" aria-hidden="true" />
-        </a>
+        <div className="gen-action-bar media-scrim">
+          <a
+            href={attachment.url}
+            download={attachment.fileName}
+            aria-label={`Download ${attachment.fileName}`}
+            title={`Download ${attachment.fileName}`}
+            className="gen-action-btn gen-action-btn--icon"
+          >
+            <ActionIcons.download className="size-3.5" aria-hidden="true" />
+          </a>
+          <span className="gen-action-sep" aria-hidden="true" />
+          <a
+            href={attachment.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${attachment.fileName} in a new tab`}
+            className="gen-action-btn text-label font-medium"
+          >
+            <span>Open</span>
+            <ActionIcons.external className="size-3.5" aria-hidden="true" />
+          </a>
+        </div>
       )}
     </div>
   );

@@ -127,3 +127,41 @@ export function withProjectOpen(list: readonly string[], id: string, open: boole
   if (open) next.push(id);
   return next;
 }
+
+/** Whether the Orbit section is expanded to show every agent inline. */
+export const ORBIT_EXPANDED_KEY = "juno:sidebar:orbit:expanded";
+
+const ORBIT_WORKING_STATES: ReadonlySet<string> = new Set(["working", "thinking", "listening"]);
+
+/**
+ * Full inline Orbit ordering when the chevron is expanded:
+ * needs-attention (waiting / blocked) first, then working, then pinned,
+ * then most recently active/updated, then alphabetical by name.
+ */
+export function sortOrbitAgents<
+  T extends {
+    name: string;
+    state: string;
+    pinnedAt?: string | null;
+    updatedAt?: string | null;
+    task?: { lastActivityAt?: string | null } | null;
+  },
+>(agents: readonly T[]): T[] {
+  const rank = (agent: T): number => {
+    if (agent.state === "waiting" || ORBIT_ATTENTION_STATES.has(agent.state)) return 0;
+    if (ORBIT_WORKING_STATES.has(agent.state)) return 1;
+    if (agent.pinnedAt) return 2;
+    return 3;
+  };
+  const recentAt = (agent: T): number => {
+    const t = Date.parse(agent.task?.lastActivityAt ?? agent.updatedAt ?? "");
+    return Number.isFinite(t) ? t : 0;
+  };
+  return [...agents].sort((a, b) => {
+    const r = rank(a) - rank(b);
+    if (r !== 0) return r;
+    const t = recentAt(b) - recentAt(a);
+    if (t !== 0) return t;
+    return a.name.localeCompare(b.name);
+  });
+}

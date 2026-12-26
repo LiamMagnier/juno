@@ -32,6 +32,11 @@ export interface ListConversationsOptions {
    * keeps them reachable from search.
    */
   archived?: "exclude" | "only" | "include";
+  /**
+   * Orbit agent threads (`agentId != null`) live in Orbit, never in Recent
+   * chats, unless a caller explicitly opts in.
+   */
+  includeAgents?: boolean;
 }
 
 export async function listConversations(
@@ -43,6 +48,7 @@ export async function listConversations(
   const convos = await prisma.conversation.findMany({
     where: {
       userId,
+      ...(opts.includeAgents ? {} : { agentId: null }),
       ...(opts.folderId ? { folderId: opts.folderId } : {}),
       ...(archived === "only" ? { archivedAt: { not: null } } : archived === "exclude" ? { archivedAt: null } : {}),
       // Message bodies are encrypted at rest (see message-crypto.ts), so SQL

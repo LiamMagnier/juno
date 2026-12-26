@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2 } from "@/components/ui/icons";
+import { Eye, EyeOff, Loader2, ShieldCheck } from "@/components/ui/icons";
 import { StatusIcons } from "@/lib/app-icons";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -330,55 +330,50 @@ export function AuthForm({ mode, googleEnabled, appleEnabled, emailLinkEnabled }
 
       {/* Hidden during the code step: there is nothing to choose there, and a
           provider button mid-challenge would abandon a half-finished sign-in. */}
-      {step === "credentials" && googleEnabled && (
-        <>
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            disabled={busy}
-            aria-busy={googleLoading}
-            onClick={() => {
-              setGoogleLoading(true);
-              signIn("google", { callbackUrl });
-            }}
-          >
-            {/* motion-safe:, which is what eleven of the product's nineteen
-                spinners already do and these four did not. A control that spins
-                forever is the plainest case prefers-reduced-motion exists for,
-                and nothing is lost: the button is disabled and aria-busy, so the
-                busy state is still both announced and drawn. The mark and the
-                spinner share one cell and cross-fade, so the press reads as the
-                same button going to work, not a glyph being swapped out. */}
-            <IconSwap
-              swapped={googleLoading}
-              from={<GoogleIcon />}
-              to={<Loader2 className={cn("size-4", googleLoading && "motion-safe:animate-spin")} />}
-            />
-            Continue with Google
-          </Button>
-        </>
-      )}
+      {step === "credentials" && (googleEnabled || appleEnabled) && (
+        <div className="space-y-2.5">
+          {googleEnabled && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="alv-oauth-btn w-full"
+              disabled={busy}
+              aria-busy={googleLoading}
+              onClick={() => {
+                setGoogleLoading(true);
+                signIn("google", { callbackUrl });
+              }}
+            >
+              <IconSwap
+                swapped={googleLoading}
+                from={<GoogleIcon />}
+                to={<Loader2 className={cn("size-4", googleLoading && "motion-safe:animate-spin")} />}
+              />
+              Continue with Google
+            </Button>
+          )}
 
-      {step === "credentials" && appleEnabled && (
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full"
-          disabled={busy}
-          aria-busy={appleLoading}
-          onClick={() => {
-            setAppleLoading(true);
-            signIn("apple", { callbackUrl });
-          }}
-        >
-          <IconSwap
-            swapped={appleLoading}
-            from={<AppleIcon />}
-            to={<Loader2 className={cn("size-4", appleLoading && "motion-safe:animate-spin")} />}
-          />
-          Continue with Apple
-        </Button>
+          {appleEnabled && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="alv-oauth-btn w-full"
+              disabled={busy}
+              aria-busy={appleLoading}
+              onClick={() => {
+                setAppleLoading(true);
+                signIn("apple", { callbackUrl });
+              }}
+            >
+              <IconSwap
+                swapped={appleLoading}
+                from={<AppleIcon />}
+                to={<Loader2 className={cn("size-4", appleLoading && "motion-safe:animate-spin")} />}
+              />
+              Continue with Apple
+            </Button>
+          )}
+        </div>
       )}
 
       {step === "credentials" && (googleEnabled || appleEnabled) && (
@@ -487,14 +482,13 @@ export function AuthForm({ mode, googleEnabled, appleEnabled, emailLinkEnabled }
         </div>
 
         {step === "code" && (
-          // One block rising in on the base rung: the credentials above are
-          // hidden in the same frame, so without an entrance the card silently
-          // becomes a different card under the reader's pointer.
           <div className="space-y-4 motion-safe:animate-rise-in">
-            <p className="text-body text-muted-foreground">
-              This account uses two-step verification. Enter the 6-digit code from your authenticator app, or one of
-              your recovery codes if you can&apos;t reach it.
-            </p>
+            <div className="alv-mfa-header">
+              <ShieldCheck aria-hidden="true" />
+              <span>
+                Two-step verification is enabled on this account. Enter the 6-digit code from your authenticator app or a recovery code.
+              </span>
+            </div>
             <Field
               ref={codeRef}
               id="mfa-code"
@@ -505,9 +499,6 @@ export function AuthForm({ mode, googleEnabled, appleEnabled, emailLinkEnabled }
               onChange={(e) => setCode(e.target.value)}
               error={fieldErrors.code}
               placeholder="123456"
-              // one-time-code so iOS and password managers offer the code from
-              // the keyboard; text rather than number so a recovery code (which
-              // has letters and a dash) can be typed into the same field.
               autoComplete="one-time-code"
               inputMode="text"
               autoCapitalize="characters"

@@ -75,8 +75,11 @@ test("the web draws one Recent section whose first rows are the pinned chats", (
   assert.doesNotMatch(read(path), /label="Pinned chats"/, "no Pinned chats section");
   assert.doesNotMatch(sidebar, /sectionCollapsed\.pinned|toggleSection\("pinned"\)|juno:sidebar:starred:collapsed/, "no fold of its own");
   assert.match(sidebar, /import \{[^}]*\bpinnedFirst\b[^}]*\} from "@\/components\/app\/sidebar-lists"/);
-  // Needs you still takes its rows out first; everything else is Recent.
-  assert.match(sidebar, /const recents = React\.useMemo\(\s*\(\) => pinnedFirst\(live\.filter\(\(c\) => !needsYouIds\.has\(c\.id\)\)\),\s*\[live, needsYouIds\]\s*\);/);
+  // Needs you and Orbit agent threads take their rows out first; everything else is Recent.
+  assert.match(
+    sidebar,
+    /const recents = React\.useMemo\(\s*\(\) => pinnedFirst\(live\.filter\(\(c\) => !needsYouIds\.has\(c\.id\) && !agentConversationIds\.has\(c\.id\)\)\),\s*\[live, needsYouIds, agentConversationIds\]\s*\);/
+  );
   assert.doesNotMatch(sidebar, /live\.filter\(\(c\) => !c\.pinned/, "pinned chats are not filtered out of Recent");
   // Recent is still the one folding Section, and pages through `visibleRecents`.
   assert.match(sidebar, /<Section\s+label="Recent"\s+isCollapsed=\{sectionCollapsed\.recents\}\s+onToggleCollapse=\{\(\) => toggleSection\("recents"\)\}\s*>\s*\{visibleRecents\.map\(/);

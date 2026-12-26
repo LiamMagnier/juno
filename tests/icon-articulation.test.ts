@@ -46,21 +46,10 @@ function hoverSelectors(css: string): string[] {
   return out;
 }
 
-test("hover articulation targets destinations and icon-only buttons, not every link, row or menu item", () => {
+test("juno-icons/icons.css has zero hover articulation or hover scale lift", () => {
   const selectors = hoverSelectors(icons);
-  assert.ok(selectors.length >= 5, `found ${selectors.length} hover selectors`);
-  for (const selector of selectors) {
-    // Destinations opt in; since the 2026-10 pass an icon-only button (its
-    // glyph the whole label: data-solo, or an aria-labelled button whose only
-    // child is the glyph) answers the pointer too.
-    assert.match(
-      selector,
-      /^(?::is\(\[data-jicon-articulate\]|:is\(\.jicon-trigger, button\[aria-label\]|button\[aria-label\]|\.jicon-trigger:)/,
-      `not opt-in: ${selector}`,
-    );
-    if (!selector.startsWith(":is([data-jicon-articulate]")) assert.match(selector, /data-solo|:only-child/, `not an icon-only button: ${selector}`);
-    assert.doesNotMatch(selector, /role="menuitem|role="option|role="tab"|\bsummary\b|(?<!aria-)\blabel\b/, `a scanned control articulates: ${selector}`);
-  }
+  assert.deepEqual(selectors, [], `icons.css must keep icons calm and static on hover: ${selectors.join(", ")}`);
+  assert.doesNotMatch(icons, /--ji-amp|scale:\s*1\.08/, "icons.css removes hover lift and articulation amp");
 });
 
 test("the icon motion runs on the product's duration and curve tokens", () => {
@@ -95,30 +84,25 @@ test("destinations opt in: sidebar destination rows and empty-state actions", ()
  * that owns the glyph; these hold it to never a menu row, option or tab.
  */
 const signatureRaw = read("src/components/ui/signature.css");
-const section6 = strip(signatureRaw.slice(signatureRaw.indexOf("/* ── 6. The icons move"), signatureRaw.indexOf("/* ── 8.")));
+const section6 = strip(signatureRaw.slice(signatureRaw.indexOf("/* ── 6."), signatureRaw.indexOf("/* ── 8.")));
 
-test("the live family's gestures never play in a menu row, an option, a tab or a disabled control", () => {
+test("the live family keeps icons calm and static with zero hover motion in signature.css §6", () => {
   const posed: string[] = [];
   for (const match of section6.matchAll(/([^{}]+)\{/g)) {
     const prelude = match[1].trim();
     if (prelude.startsWith("@")) continue;
     for (const selector of splitList(prelude)) {
-      if (/\.ag\b/.test(selector) && /:hover|:focus-visible/.test(selector)) posed.push(selector.trim());
+      if (/:hover|:focus-visible|\[data-m=/.test(selector)) posed.push(selector.trim());
     }
   }
-  assert.ok(posed.length >= 20, `found ${posed.length} posed selectors`);
-  for (const selector of posed) {
-    for (const excluded of ['[role^="menuitem"]', '[role="option"]', '[role="tab"]', ":disabled", '[aria-disabled="true"]', ".jicon-quiet"]) {
-      assert.ok(selector.includes(excluded), `${selector} does not exclude ${excluded}`);
-    }
-    assert.doesNotMatch(selector, /^:is\(button, a, label/, `the old blanket trigger: ${selector}`);
-  }
+  assert.deepEqual(posed, [], `signature.css §6 must not animate icons on hover or focus: ${posed.join(", ")}`);
+  assert.ok(section6.includes(".ag .gf"), "retains filled optical mark helper");
+  assert.ok(section6.includes(".ag .gdraw"), "retains non-hover confirmation draw helper");
 });
 
-test("the live family moves on the duration tokens and only inside no-preference", () => {
-  assert.ok(section6.length > 2000, "found §6");
-  // The one literal allowed is a stagger step, `calc(var(--i) * 45ms)`.
-  assert.doesNotMatch(section6.replace(/calc\(var\(--i\) \* \d+ms\)/g, ""), /\b\d+ms\b/, "a literal duration");
+test("signature.css §6 uses duration tokens and only prefers-reduced-motion: no-preference media blocks", () => {
+  assert.ok(section6.length > 200, "found §6");
+  assert.doesNotMatch(section6, /\b\d+ms\b/, "a literal duration");
   assert.doesNotMatch(section6, /cubic-bezier\(/);
   for (const block of section6.matchAll(/@media ([^{]+)\{/g)) assert.match(block[1], /prefers-reduced-motion: no-preference/, block[1]);
 });

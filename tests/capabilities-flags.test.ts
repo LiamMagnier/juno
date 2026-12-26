@@ -100,6 +100,13 @@ for (const [id, gate] of Object.entries(GATES)) {
   test(`${id}: off with none of its switches, on with exactly the registry's, off without any one`, () => {
     const flags = CANONICAL_CAPABILITY_REGISTRY[id].featureFlags!;
     const all = Object.fromEntries(flags.map((name) => [name, ON[name]]));
+    if (id === "computer_cloud") {
+      // Built-in lightweight sandbox is the unset default; explicit "off" disables computers.
+      assert.equal(withEnv({ COMPUTER_PROVIDER: "off" }, gate), false, "off with COMPUTER_PROVIDER=off");
+      assert.equal(withEnv({}, gate), true, "falls back to builtin when unset");
+      assert.equal(withEnv(all, gate), true, `on with ${flags.join(" + ")}`);
+      return;
+    }
     assert.equal(withEnv({}, gate), false, "off by default");
     assert.equal(withEnv(all, gate), true, `on with ${flags.join(" + ")}`);
     for (const missing of flags) {

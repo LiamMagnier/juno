@@ -399,22 +399,22 @@ function ScopeCardBody({
                     {clarification.question}
                   </p>
                   {clarification.options.length > 0 ? (
-                    <div role="radiogroup" aria-labelledby={`clarify-${run.id}-${clarification.id}`} className="flex flex-wrap gap-1.5">
+                    <div role="radiogroup" aria-labelledby={`clarify-${run.id}-${clarification.id}`} className="flex flex-wrap gap-2">
                       {clarification.options.map((option) => {
                         const selected = answer === option;
                         return (
-                          <Pressable
+                          <button
                             key={option}
-                            kind="chip"
+                            type="button"
                             role="radio"
                             aria-checked={selected}
-                            selected={selected}
                             disabled={locked}
                             lang={contentLang}
                             onClick={() => setDraft((d) => setAnswer(d, clarification.id, selected ? "" : option))}
+                            className="rf-scope-option"
                           >
                             {option}
-                          </Pressable>
+                          </button>
                         );
                       })}
                     </div>
@@ -444,26 +444,25 @@ function ScopeCardBody({
             // Own sources: what the run reads, the web and the person's own,
             // each a switch. The server offered these; the last one on stays on.
             <div className="space-y-1.5">
-              <div role="group" aria-label={readsFromName} className="flex flex-wrap gap-1.5">
+              <div role="group" aria-label={readsFromName} className="flex flex-wrap gap-2">
                 {[{ key: WEB_SOURCE_KEY, kind: "web" as const, label: undefined as string | undefined }, ...run.plan.sources.options].map((option) => {
                   const on = sourceOn(draft, option.key);
                   const last = isLastSource(draft, option.key);
                   return (
-                    <Pressable
+                    <button
                       key={option.key}
-                      kind="chip"
+                      type="button"
                       role="switch"
                       aria-checked={on}
-                      selected={on}
                       disabled={locked || last}
                       title={last ? keepOneName : undefined}
                       data-source-kind={option.kind}
                       onClick={() => setDraft((d) => toggleSource(d, option.key))}
-                      className="gap-1.5"
+                      className="rf-scope-option"
                     >
-                      <PrivateSourceIcon kind={option.kind} className="size-3.5" />
+                      <PrivateSourceIcon kind={option.kind} className="size-3.5 shrink-0" />
                       {option.label ? <bdi translate="no">{option.label}</bdi> : <Phrase text={OWN_KIND_COPY[option.kind]} />}
-                    </Pressable>
+                    </button>
                   );
                 })}
               </div>

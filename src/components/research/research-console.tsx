@@ -19,7 +19,7 @@ import { recoveryLine } from "./next-steps";
 import { formatMicroUsd } from "./run-format";
 import { headerModelLabel, modelsLine, panelControls, researchClock, rowLine } from "./research-view";
 import { phaseOfRun } from "@/lib/research/phase";
-import { readingHost, researchWorkspace } from "./workspace-model";
+import { answeredCount, readingHost, researchWorkspace } from "./workspace-model";
 import { isWorkingResearchState, type ResearchEventDTO, type ResearchState } from "@/lib/research/domain";
 import type { ResearchRunView } from "./use-research-run";
 import { cn } from "@/lib/utils";
@@ -99,13 +99,16 @@ export function ResearchConsole({ run, state, events, busy, notice, post, classN
   // Which models are doing the work, beside what it costs (recorded, never guessed).
   const modelName = headerModelLabel(run.models);
   const models = modelsLine(run.models, false);
+  const totalQuestions = model.questions.length;
+  const headerProgress = totalQuestions > 0 ? Math.min(1, Math.max(0.08, answeredCount(model.questions) / totalQuestions)) : writing ? 0.92 : 0.14;
 
   return (
     <section aria-label={FEATURE_NAMES.research.accessibleLabel} data-research-workspace data-state={state} className={cn("rf min-w-0", className)}>
       <header className="rf-rise" style={{ ["--i" as string]: 0 }}>
         <div className="rf-annot flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 whitespace-nowrap text-foreground">{FEATURE_NAMES.research.label}</span>
+            {working && <span className="rf-live-dot" aria-hidden="true" />}
+            <span className="shrink-0 whitespace-nowrap font-medium text-foreground">{FEATURE_NAMES.research.label}</span>
             <span aria-hidden>·</span>
             <span className="min-w-0 truncate" aria-live="polite">
               {controls.finishing ? WORKSPACE_COPY.finishing : <PhraseWithArgs spec={rowLine(phase, run)} />}
@@ -122,12 +125,17 @@ export function ResearchConsole({ run, state, events, busy, notice, post, classN
           {run.title || run.goal}
         </h3>
         {subtitle && <p lang={run.language ?? undefined} className="mt-2 max-w-[38rem] text-pretty text-ui text-muted-foreground">{subtitle}</p>}
-        {models && <PhraseWithArgs spec={models} className="rf-annot rf-models mt-3 block" />}
+        {models && <PhraseWithArgs spec={models} className="rf-annot rf-models mt-2.5 block" />}
         {recovery && (
           <p key={recovery} role="status" className="rf-annot rf-recovery mt-3">
             <GalaxyMark phase="working" size={12} />
             {recovery}
           </p>
+        )}
+        {!atGate && (
+          <div className="rf-header-progress" aria-hidden="true">
+            <span className="rf-header-progress__fill" style={{ transform: `scaleX(${headerProgress})` }} />
+          </div>
         )}
       </header>
 

@@ -18,17 +18,13 @@ import type { MediaModality } from "@/lib/models";
  * Media-generation work surface shown while /api/generate runs
  * (INTERACTION_SPEC M9). The motion spec is at the top of generation.css.
  *
- * The frame is drawn at the ratio the request asked for (`progress.aspect`,
- * stamped when the generation starts; the modality's default otherwise), at
- * the same width the finished picture will take, so the result lands in this
- * box and morphs to its own shape rather than replacing it. Inside: a soft,
- * slowly drifting field, and one quiet line with the truthful stage and real
- * seconds.
- *
- * No preview, because the provider sends no partial image: the field is
- * weather, not a picture of progress. A percentage only when the provider
- * reports one (video), with a determinate hairline under it. No logo, no
- * spinner, no pill.
+ * The frame holds the exact ratio the request asked for (`progress.aspect`)
+ * at the same width the finished picture will occupy, so the result lands in
+ * this box and morphs to its own natural shape rather than jumping. Inside: a
+ * luminous multi-plane light-field prism canvas tuned to the live stage, a
+ * crisp translucent glass pill naming the stage and real seconds, and a
+ * luminous hairline gradient progress ribbon when a video reports a real
+ * percentage.
  */
 
 const STAGE_DETAILS: Record<MediaModality, Record<string, string>> = {
@@ -80,12 +76,6 @@ export function GenerationPlaceholder({ progress }: GenerationPlaceholderProps) 
   const { modality, stage, pct } = progress;
   const seconds = useLiveSeconds(true);
   const detail = stageDetail(modality, stage, pct);
-  /*
-   * Said once the wait is long enough to doubt: renders genuinely can run past
-   * a minute, and a reader who is not told that will assume a stall and leave.
-   * Per-modality thresholds because the doubt arrives at different times.
-   * Inside the frame, so it never moves the thread.
-   */
   const longWait = seconds >= LONG_WAIT_SECONDS[modality];
   const hasPct = typeof pct === "number" && Number.isFinite(pct) && pct > 0;
   const count = modality === "image" ? outputCount(progress.count) : 1;
@@ -93,20 +83,27 @@ export function GenerationPlaceholder({ progress }: GenerationPlaceholderProps) 
 
   const line = (
     <div className="gen-stage">
-      {/* The line names the work for a screen reader too: the stage word
-          alone ("Refining") means nothing spoken. The clock is not read. */}
-      <p className="gen-stage__row text-ui">
+      {/* The screen reader hears the modality and stage word; the clock stays decorative. */}
+      <p className="gen-stage__pill media-scrim text-ui">
+        <span className="gen-stage__dot" aria-hidden="true" />
         <span className="gen-stage__word" role="status" aria-live="polite">
           <span className="sr-only">{MODALITY_NAME[modality]} generation: </span>
           {detail}
         </span>
         {seconds >= 1 && (
-          <span className="gen-stage__time font-mono text-caption" aria-hidden="true">
-            {formatElapsed(seconds)}
-          </span>
+          <>
+            <span className="gen-stage__sep" aria-hidden="true">·</span>
+            <span className="gen-stage__time font-mono text-label" aria-hidden="true">
+              {formatElapsed(seconds)}
+            </span>
+          </>
         )}
       </p>
-      {longWait && <p className="gen-stage__note text-caption motion-safe:animate-fade-in">{LONG_WAIT_NOTE[modality]}</p>}
+      {longWait && (
+        <p className="gen-stage__note media-scrim text-label motion-safe:animate-fade-in">
+          {LONG_WAIT_NOTE[modality]}
+        </p>
+      )}
     </div>
   );
 
@@ -139,13 +136,15 @@ export function GenerationPlaceholder({ progress }: GenerationPlaceholderProps) 
 
   return (
     <div
-      // A definite width capped by the column: a percentage alone collapses
-      // in an answer column that sizes to its content.
       className={cn("gen-root gen-frame", modality === "audio" && "h-[104px]")}
       data-modality={modality}
       data-stage={stage}
       data-phase="loading"
-      style={modality === "audio" ? { width: "480px", maxWidth: "100%" } : { width: `${frameWidth(modality, ratio)}px`, maxWidth: "100%", aspectRatio: String(ratio) }}
+      style={
+        modality === "audio"
+          ? { width: "480px", maxWidth: "100%" }
+          : { width: `${frameWidth(modality, ratio)}px`, maxWidth: "100%", aspectRatio: String(ratio) }
+      }
     >
       <GenerationField />
       {line}

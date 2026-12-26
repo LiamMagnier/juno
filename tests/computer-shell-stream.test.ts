@@ -444,7 +444,7 @@ describe("the shell route returns only the owner's rows", () => {
     for (const query of ["?runId=run_mine&after=-1", "?runId=../../x&after=0", "?after=0", "?runId=run_mine&after=1e9"]) {
       assert.equal((await get("agent_1", query)).status, 400, query);
     }
-    delete process.env.AGENT_COMPUTER_PROVIDER;
+    process.env.AGENT_COMPUTER_PROVIDER = "off";
     resetComputerProviderCache();
     const off = await get("agent_1", "?runId=run_mine&after=0");
     assert.equal(off.body.error, "server_off");

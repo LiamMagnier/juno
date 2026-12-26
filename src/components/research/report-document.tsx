@@ -105,8 +105,8 @@ const MARKS: Record<SupportMarkKind, { Icon: typeof CheckCircle2; text: string; 
 export function SupportMark({ mark }: { mark: SupportMarkKind }) {
   const { Icon, text, tone } = MARKS[mark];
   return (
-    <p className={cn("mt-1 inline-flex items-center gap-1 text-caption", tone, mark === "notChecked" && "[&_svg]:[stroke-dasharray:2_2]")}>
-      <Icon aria-hidden className="size-3.5" />
+    <p className={cn("rf-support-chip", tone, mark === "notChecked" && "[&_svg]:[stroke-dasharray:2_2]")}>
+      <Icon aria-hidden className="size-3.5 shrink-0" />
       <Phrase text={text} />
     </p>
   );
@@ -217,9 +217,9 @@ export function ReportSources({ sections }: { sections: SourceSections }) {
   // the reader knows the report leans on their data as well as the web.
   const ownCited = sections.cited.filter((row) => isPrivateSourceUrl(row.url)).length;
   return (
-    <section className="space-y-3 border-t border-border/60 pt-5">
+    <section className="rf-rule-t space-y-4 pt-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h4 className="text-ui font-medium text-foreground">
+        <h4 className="rf-h4 text-foreground">
           <Phrase text={RESEARCH_COPY.report.sources} />
         </h4>
         {ownCited > 0 && (
