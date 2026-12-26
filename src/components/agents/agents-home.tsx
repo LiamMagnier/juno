@@ -154,13 +154,13 @@ export function AgentsHome({
         heading={BRAND.orbit.label}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <nav aria-label="Orbit workspace" className="orbit-workspace-nav m-0">
+            <nav aria-label="Orbit workspace" data-jicon-articulate="within" className="orbit-workspace-nav m-0">
               <Link href="/activity"><Workflow className="size-3.5" aria-hidden="true" />Activity</Link>
               <Link href="/automations"><CalendarClock className="size-3.5" aria-hidden="true" />Automations</Link>
               <Link href="/connections">Connections<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
             </nav>
             {canHire ? (
-              <Button type="button" size="sm" onClick={focusNewAgent} className="rounded-full px-3.5">
+              <Button type="button" size="sm" data-icon-host="" onClick={focusNewAgent} className="rounded-full px-3.5">
                 <Plus className="size-4" aria-hidden="true" />
                 New agent
               </Button>

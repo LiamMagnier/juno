@@ -39,6 +39,7 @@ test("Auth.js token.uid takes precedence over OAuth sub on expired session cooki
   const header = `${name}=${encodeURIComponent(token)}`;
   const claims = await readSessionCookieClaims({ cookieHeader: header, secret });
   assert.equal(claims?.userId, "user_prisma_id");
+  assert.equal(claims?.sub, "oauth_subject_id");
   assert.equal(claims?.email, null);
   assert.equal(claims?.expired, true);
   assert.equal(claims?.hasUid, true);

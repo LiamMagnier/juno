@@ -93,23 +93,71 @@ async function main() {
           console.error("[smoke-token] JUNO_SMOKE_COOKIE carries no Auth.js session cookie");
           return;
         }
-        if (claims.userId) {
+        const candidateIds = [claims.userId, claims.sub].filter(
+          (value, index, list): value is string => Boolean(value) && list.indexOf(value) === index
+        );
+        for (const candidateId of candidateIds) {
           const user = await prisma.user.findUnique({
-            where: { id: claims.userId },
+            where: { id: candidateId },
+            select: { id: true, email: true, sessionVersion: true, bannedAt: true },
+          });
+          if (!user) continue;
+          if (user.bannedAt) {
+            console.error(`[smoke-token] no active account for ${user.email?.toLowerCase() ?? user.id}`);
+            return;
+          }
+          userId = user.id;
+          sessionVersion = user.sessionVersion;
+          email = user.email?.toLowerCase() ?? undefined;
+          break;
+        }
+        if (!userId && claims.email) {
+          const cookieEmail = claims.email.toLowerCase();
+          const user = await prisma.user.findUnique({
+            where: { email: cookieEmail },
             select: { id: true, email: true, sessionVersion: true, bannedAt: true },
           });
           if (user) {
             if (user.bannedAt) {
-              console.error(`[smoke-token] no active account for ${user.email?.toLowerCase() ?? user.id}`);
+              console.error(`[smoke-token] no active account for ${cookieEmail}`);
               return;
             }
             userId = user.id;
             sessionVersion = user.sessionVersion;
-            email = user.email?.toLowerCase() ?? undefined;
+            email = user.email?.toLowerCase() ?? cookieEmail;
           }
         }
         if (!userId) {
-          email ??= claims.email?.toLowerCase() ?? undefined;
+          const activeSmoke = await prisma.nativeDeviceSession.findFirst({
+            where: { name: SMOKE_DEVICE_NAME, revokedAt: null, user: { bannedAt: null } },
+            select: { id: true, userId: true, user: { select: { email: true, sessionVersion: true } } },
+            orderBy: [{ lastSeenAt: "desc" }, { createdAt: "desc" }],
+          });
+          if (activeSmoke) {
+            userId = activeSmoke.userId;
+            sessionVersion = activeSmoke.user.sessionVersion;
+            deviceSessionId = activeSmoke.id;
+            email = activeSmoke.user.email?.toLowerCase() ?? undefined;
+            console.error("[smoke-token] expired cookie user missing; fell back to active release-smoke session");
+          } else {
+            const ownerEmails = (process.env.OWNER_EMAILS ?? "")
+              .split(",")
+              .map((s) => s.trim().toLowerCase())
+              .filter(Boolean);
+            if (ownerEmails.length > 0) {
+              const ownerUser = await prisma.user.findFirst({
+                where: { email: { in: ownerEmails }, bannedAt: null },
+                select: { id: true, email: true, sessionVersion: true },
+                orderBy: { createdAt: "asc" },
+              });
+              if (ownerUser) {
+                userId = ownerUser.id;
+                sessionVersion = ownerUser.sessionVersion;
+                email = ownerUser.email?.toLowerCase() ?? undefined;
+                console.error("[smoke-token] expired cookie user missing; fell back to OWNER_EMAILS account");
+              }
+            }
+          }
         }
         console.error(
           `[smoke-token] session cookie ${claims.expired ? "has expired" : "is still valid"}; account ${email ?? userId ?? "unknown"}`
@@ -140,25 +188,27 @@ async function main() {
     }
 
     if (userId) {
-      const existing = await prisma.nativeDeviceSession.findFirst({
-        where: { userId, name: SMOKE_DEVICE_NAME, revokedAt: null },
-        select: { id: true },
-        orderBy: { createdAt: "desc" },
-      });
-      deviceSessionId =
-        existing?.id ??
-        (
-          await prisma.nativeDeviceSession.create({
-            data: {
-              userId,
-              installationIdHash: `smoke:${issuer}`,
-              name: SMOKE_DEVICE_NAME,
-              platform: "ci",
-              appVersion: process.env.JUNO_SMOKE_EXPECTED_SHA?.slice(0, 12) ?? "release",
-            },
-            select: { id: true },
-          })
-        ).id;
+      if (!deviceSessionId) {
+        const existing = await prisma.nativeDeviceSession.findFirst({
+          where: { userId, name: SMOKE_DEVICE_NAME, revokedAt: null },
+          select: { id: true },
+          orderBy: { createdAt: "desc" },
+        });
+        deviceSessionId =
+          existing?.id ??
+          (
+            await prisma.nativeDeviceSession.create({
+              data: {
+                userId,
+                installationIdHash: `smoke:${issuer}`,
+                name: SMOKE_DEVICE_NAME,
+                platform: "ci",
+                appVersion: process.env.JUNO_SMOKE_EXPECTED_SHA?.slice(0, 12) ?? "release",
+              },
+              select: { id: true },
+            })
+          ).id;
+      }
     } else if (stored) {
       let claims;
       try {

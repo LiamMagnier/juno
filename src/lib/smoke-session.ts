@@ -55,6 +55,7 @@ async function derivedKey(secret: string, salt: string, enc: string): Promise<Ui
 
 export interface SessionCookieClaims {
   userId: string | null;
+  sub: string | null;
   email: string | null;
   expired: boolean;
   hasUid: boolean;
@@ -91,5 +92,5 @@ export async function readSessionCookieClaims(input: {
   const userId = uid ?? sub ?? id;
   const email = typeof payload.email === "string" && payload.email ? payload.email : null;
   const expired = typeof payload.exp === "number" ? payload.exp * 1000 <= Date.now() : false;
-  return { userId, email, expired, hasUid: Boolean(uid), hasSub: Boolean(sub) };
+  return { userId, sub, email, expired, hasUid: Boolean(uid), hasSub: Boolean(sub) };
 }

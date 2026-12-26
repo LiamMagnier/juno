@@ -1,30 +1,37 @@
 /**
- * Alevr's unified icon set. The ONLY module in the web app that call sites
- * import a glyph from: every component, page, menu, and dialog draws here.
+ * Alevr's unified bespoke icon set (Alevr Line). The ONLY module in the web app
+ * that call sites import a glyph from: every component, page, menu, and dialog
+ * draws here. Zero third-party stock icon dependencies.
  *
- * UNIFIED OPTICAL SYSTEM (Lucide 24x24 geometry, exact 1.5px stroke ladder):
+ * UNIFIED OPTICAL SYSTEM (24×24 bespoke grid, exact optical stroke ladder):
  *   - <= 13px : 1.25px optical stroke (prevents chunky 12px chevrons/pins)
- *   - 14–20px : 1.5px  optical stroke (exact uniform weight across every
+ *   - 14–20px : 1.50px optical stroke (uniform crisp weight across every
  *               sidebar, toolbar, composer, menu, and settings control)
  *   - 21–28px : 1.75px optical stroke
  *   - > 28px  : proportional (px * 0.068, capped at 2.25px)
  *
+ * PER-PART HOVER MICRO-MOTION (`data-m`, played by `signature.css §6`):
+ *   Each bespoke glyph in `alevr-glyphs.ts` declares its gesture and isolates
+ *   its moving parts (`.gm`, `.gm2`, `.gw`, `.gink`, `.gtrack`, `.gdraw`, `.gline`)
+ *   around true mechanical pivots. Opt-in controls articulate on fine-pointer
+ *   hover and keyboard focus, never inside menus/options/tabs, and respect
+ *   `prefers-reduced-motion`.
+ *
  * NAMES ARE STABLE. Every `export const Name = glyph("concept", "DisplayName")`
- * keeps its exact concept identifier so `scripts/generate-native-icons.mjs`
- * stays 100% in sync with macOS/iOS `.symbolset` catalogs while the web renders
- * one razor-sharp, optically balanced icon family.
+ * preserves its exact concept identifier so `scripts/generate-native-icons.mjs`
+ * stays 100% in sync with macOS/iOS `.symbolset` catalogs.
  *
  * Server-component safe: pure static SVG markup, zero hooks, zero context.
  */
 import type { ComponentPropsWithoutRef, JSX, Ref } from "react";
-import * as Lucide from "lucide-react";
 
+import { DISPLAY_OVERRIDES, GLYPHS, type Glyph } from "@/components/ui/alevr-glyphs";
 import { cn } from "@/lib/utils";
 
 /** Kept for call sites written against the previous set; the family has one weight and an "on" drawing. */
 export type IconWeight = "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
 
-/** Kept for call sites written against the previous set. Motion is handled via CSS opt-in. */
+/** Kept for call sites written against the previous set. Motion is declared per glyph via `data-m`. */
 export type IconMotion =
   | "nudge-r"
   | "nudge-l"
@@ -42,7 +49,7 @@ export type IconMotion =
 
 export type IconProps = Omit<ComponentPropsWithoutRef<"svg">, "fill" | "strokeWidth"> & {
   ref?: Ref<SVGSVGElement>;
-  /** Pixel size of the box when no class sizes it. Defaults to 16 for crisp interface controls. */
+  /** Pixel size of the box when no class sizes it. Defaults to 20 for crisp interface controls. */
   size?: number | string;
   /** `fill` asks for the drawing's "on" form. Other weights render in the optical stroke ladder. */
   weight?: IconWeight;
@@ -51,7 +58,7 @@ export type IconProps = Omit<ComponentPropsWithoutRef<"svg">, "fill" | "strokeWi
   absoluteStrokeWidth?: boolean;
   /** Any non-`none` value asks for the "on" form, as `weight="fill"` does. */
   fill?: string;
-  /** Accepted for old call sites and ignored: motion is opt-in on the control. */
+  /** Accepted for old call sites; `"none"` suppresses hover motion on this instance. */
   motion?: IconMotion | "none";
   /** Draws the glyph mirrored left to right. */
   mirrored?: boolean;
@@ -79,21 +86,6 @@ const PX: Record<string, number> = {
   "11": 44,
   "12": 48,
 };
-
-/** Concepts that support a solid filled "on" form when weight="fill" or fill-current is passed. */
-const FILLABLE_CONCEPTS = new Set([
-  "pin",
-  "star",
-  "square",
-  "stop",
-  "circle",
-  "play",
-  "pause",
-  "bookmark",
-  "thumbs-up",
-  "thumbs-down",
-  "chat",
-]);
 
 /** The size a class asks for (`size-4`, `h-5 w-5`, `size-[18px]`, `size-[1.125rem]`), ignoring variant-prefixed classes. */
 function classSize(className: string | undefined): number | undefined {
@@ -123,281 +115,19 @@ function numeric(value: number | string | undefined): number | undefined {
  *   - 21–28px : 1.75px screen stroke
  *   - > 28px  : proportional (capped at 2.25px)
  */
-function lineFor(px: number): number {
+export function lineFor(px: number): number {
   const safePx = Math.max(8, px);
   const target =
     safePx <= 13 ? 1.25 : safePx <= 20 ? 1.5 : safePx <= 28 ? 1.75 : Math.min(2.25, safePx * 0.068);
   return Math.round(((target * 24) / safePx) * 1000) / 1000;
 }
 
-type LucideSvg = Lucide.LucideIcon;
-
-/** Map every displayName to its optically uniform Lucide 24x24 icon. */
-const BY_DISPLAY: Record<string, LucideSvg> = {
-  // Places
-  JunoChat: Lucide.MessageCircle,
-  JunoCode: Lucide.Code2,
-  JunoDesign: Lucide.Shapes,
-  JunoLibrary: Lucide.BookMarked,
-  JunoProjects: Lucide.Folder,
-  JunoActivity: Lucide.Activity,
-  JunoAgents: Lucide.Users,
-  JunoOrbit: Lucide.Orbit,
-
-  // Call controls
-  CallMic: Lucide.Mic,
-  CallMicOff: Lucide.MicOff,
-  CallSettings: Lucide.SlidersHorizontal,
-  CallStop: Lucide.Square,
-  CallEnd: Lucide.PhoneOff,
-
-  // Direction & navigation
-  ChevronDown: Lucide.ChevronDown,
-  ChevronUp: Lucide.ChevronUp,
-  ChevronLeft: Lucide.ChevronLeft,
-  ChevronRight: Lucide.ChevronRight,
-  ChevronsUpDown: Lucide.ChevronsUpDown,
-  ArrowLeft: Lucide.ArrowLeft,
-  ArrowRight: Lucide.ArrowRight,
-  ArrowUp: Lucide.ArrowUp,
-  ArrowDown: Lucide.ArrowDown,
-  AtSign: Lucide.AtSign,
-  CornerDownLeft: Lucide.CornerDownLeft,
-  ArrowUpRight: Lucide.ArrowUpRight,
-  ArrowUpToLine: Lucide.ArrowUpToLine,
-  ArrowDownToLine: Lucide.ArrowDownToLine,
-  CornerDownRight: Lucide.CornerDownRight,
-  ExternalLink: Lucide.ExternalLink,
-  LogOut: Lucide.LogOut,
-  Undo2: Lucide.Undo2,
-  Redo2: Lucide.Redo2,
-  RefreshCw: Lucide.RefreshCw,
-  RotateCcw: Lucide.RotateCcw,
-  Repeat: Lucide.Repeat,
-  History: Lucide.History,
-  Maximize2: Lucide.Maximize2,
-  Minimize2: Lucide.Minimize2,
-  UnfoldVertical: Lucide.UnfoldVertical,
-  FoldVertical: Lucide.FoldVertical,
-  WrapText: Lucide.WrapText,
-  Menu: Lucide.Menu,
-  MoreHorizontal: Lucide.MoreHorizontal,
-  GripVertical: Lucide.GripVertical,
-  PanelLeft: Lucide.PanelLeft,
-  PanelLeftOpen: Lucide.PanelLeftOpen,
-  PanelLeftClose: Lucide.PanelLeftClose,
-  SidebarOpen: Lucide.PanelLeftOpen,
-  SidebarClose: Lucide.PanelLeftClose,
-  PanelRightOpen: Lucide.PanelRightOpen,
-  PanelRightClose: Lucide.PanelRightClose,
-
-  // Actions
-  Plus: Lucide.Plus,
-  Minus: Lucide.Minus,
-  X: Lucide.X,
-  Check: Lucide.Check,
-  Copy: Lucide.Copy,
-  Trash2: Lucide.Trash2,
-  Archive: Lucide.Archive,
-  ArchiveRestore: Lucide.ArchiveRestore,
-  Download: Lucide.Download,
-  Upload: Lucide.Upload,
-  UploadCloud: Lucide.UploadCloud,
-  FileUp: Lucide.FileUp,
-  Save: Lucide.Save,
-  Send: Lucide.Send,
-  Share2: Lucide.Share2,
-  Printer: Lucide.Printer,
-  Search: Lucide.Search,
-  SearchX: Lucide.SearchX,
-  TextSearch: Lucide.TextSearch,
-  FileSearch: Lucide.FileSearch,
-  Pencil: Lucide.Pencil,
-  Edit3: Lucide.Edit3,
-  SquarePen: Lucide.SquarePen,
-  NotebookPen: Lucide.NotebookPen,
-  PenTool: Lucide.PenTool,
-  Eraser: Lucide.Eraser,
-  Pin: Lucide.Pin,
-  PinOff: Lucide.PinOff,
-  Star: Lucide.Star,
-  BookmarkPlus: Lucide.BookmarkPlus,
-  ThumbsUp: Lucide.ThumbsUp,
-  ThumbsDown: Lucide.ThumbsDown,
-  Link2: Lucide.Link2,
-  Link2Off: Lucide.Link2Off,
-  Crop: Lucide.Crop,
-  Scan: Lucide.Scan,
-  ListPlus: Lucide.ListPlus,
-  ListMinus: Lucide.ListMinus,
-  ArrowUpCircle: Lucide.ArrowUpCircle,
-
-  // Media & voice
-  Play: Lucide.Play,
-  PlayCircle: Lucide.PlayCircle,
-  Pause: Lucide.Pause,
-  PauseCircle: Lucide.PauseCircle,
-  StopCircle: Lucide.StopCircle,
-  Square: Lucide.Square,
-  SkipBack: Lucide.SkipBack,
-  Mic: Lucide.Mic,
-  MicOff: Lucide.MicOff,
-  AudioLines: Lucide.AudioLines,
-  Volume2: Lucide.Volume2,
-  PhoneOff: Lucide.PhoneOff,
-  Radio: Lucide.Radio,
-  Video: Lucide.Video,
-  Film: Lucide.Film,
-  Camera: Lucide.Camera,
-  Music2: Lucide.Music2,
-  Image: Lucide.Image,
-  ImagePlus: Lucide.ImagePlus,
-  ImageOff: Lucide.ImageOff,
-  MonitorUp: Lucide.MonitorUp,
-  MonitorX: Lucide.MonitorX,
-
-  // Objects & places
-  MessageCircle: Lucide.MessageCircle,
-  MessageCircleQuestion: Lucide.MessageCircleQuestion,
-  MessageSquare: Lucide.MessageSquare,
-  MessageSquareText: Lucide.MessageSquareText,
-  MessageSquarePlus: Lucide.MessageSquarePlus,
-  MessagesSquare: Lucide.MessagesSquare,
-  TextQuote: Lucide.TextQuote,
-  Folder: Lucide.Folder,
-  FolderClosed: Lucide.FolderClosed,
-  FolderOpen: Lucide.FolderOpen,
-  FolderCode: Lucide.FolderCode,
-  FolderInput: Lucide.FolderInput,
-  FolderLock: Lucide.FolderLock,
-  FolderKanban: Lucide.FolderKanban,
-  FileText: Lucide.FileText,
-  FilePlus: Lucide.FilePlus,
-  Calculator: Lucide.Calculator,
-  FileCode: Lucide.FileCode,
-  FileCode2: Lucide.FileCode2,
-  FileSpreadsheet: Lucide.FileSpreadsheet,
-  Paperclip: Lucide.Paperclip,
-  Inbox: Lucide.Inbox,
-  Bell: Lucide.Bell,
-  Mail: Lucide.Mail,
-  MailWarning: Lucide.MailWarning,
-  BookOpen: Lucide.BookOpen,
-  ScrollText: Lucide.ScrollText,
-  ReceiptText: Lucide.ReceiptText,
-  Layers: Lucide.Layers,
-  Layers3: Lucide.Layers3,
-  Boxes: Lucide.Boxes,
-  Component: Lucide.Component,
-  Shapes: Lucide.Shapes,
-  Frame: Lucide.Frame,
-  Group: Lucide.Group,
-  SquareDashed: Lucide.SquareDashed,
-  SquareDashedMousePointer: Lucide.SquareDashedMousePointer,
-  MousePointer2: Lucide.MousePointer2,
-  Crosshair: Lucide.Crosshair,
-  Hand: Lucide.Hand,
-  Type: Lucide.Type,
-  LayoutGrid: Lucide.LayoutGrid,
-  LayoutTemplate: Lucide.LayoutTemplate,
-  Columns2: Lucide.Columns2,
-  List: Lucide.List,
-  ListChecks: Lucide.ListChecks,
-  ListTodo: Lucide.ListTodo,
-  Table: Lucide.Table,
-  Table2: Lucide.Table2,
-  Presentation: Lucide.Presentation,
-  Map: Lucide.Map,
-  Globe: Lucide.Globe,
-  Cloud: Lucide.Cloud,
-  Database: Lucide.Database,
-  Cpu: Lucide.Cpu,
-  Cube: Lucide.Box,
-  Monitor: Lucide.Monitor,
-  Laptop: Lucide.Laptop,
-  Smartphone: Lucide.Smartphone,
-  Tablet: Lucide.Tablet,
-  Keyboard: Lucide.Keyboard,
-  Terminal: Lucide.Terminal,
-  Code2: Lucide.Code2,
-  Braces: Lucide.Braces,
-  GitBranch: Lucide.GitBranch,
-  GitFork: Lucide.GitFork,
-  GitCompare: Lucide.GitCompare,
-  GitPullRequest: Lucide.GitPullRequest,
-  GitPullRequestDraft: Lucide.GitPullRequestDraft,
-  Plug: Lucide.Plug,
-  Wrench: Lucide.Wrench,
-  Settings: Lucide.Settings,
-  Settings2: Lucide.Settings2,
-  SlidersHorizontal: Lucide.SlidersHorizontal,
-  Workflow: Lucide.Workflow,
-  Bot: Lucide.Bot,
-  Brain: Lucide.Brain,
-  Telescope: Lucide.Telescope,
-  Sparkles: Lucide.Sparkles,
-  Zap: Lucide.Zap,
-  Flame: Lucide.Flame,
-  PartyPopper: Lucide.PartyPopper,
-  Megaphone: Lucide.Megaphone,
-  GraduationCap: Lucide.GraduationCap,
-  BriefcaseBusiness: Lucide.BriefcaseBusiness,
-  Target: Lucide.Target,
-  Coins: Lucide.Coins,
-  CreditCard: Lucide.CreditCard,
-  Sigma: Lucide.Sigma,
-  Slash: Lucide.Slash,
-  Activity: Lucide.Activity,
-  Timer: Lucide.Timer,
-  Clock: Lucide.Clock,
-  CalendarClock: Lucide.CalendarClock,
-
-  // People, access & appearance
-  User: Lucide.User,
-  Users: Lucide.Users,
-  UserPen: Lucide.UserPen,
-  KeyRound: Lucide.KeyRound,
-  Fingerprint: Lucide.Fingerprint,
-  Lock: Lucide.Lock,
-  LockOpen: Lucide.LockOpen,
-  ShieldCheck: Lucide.ShieldCheck,
-  ShieldAlert: Lucide.ShieldAlert,
-  ShieldOff: Lucide.ShieldOff,
-  Eye: Lucide.Eye,
-  EyeOff: Lucide.EyeOff,
-  Sun: Lucide.Sun,
-  Moon: Lucide.Moon,
-
-  // Status
-  Loader2: Lucide.Loader2,
-  Circle: Lucide.Circle,
-  CircleDashed: Lucide.CircleDashed,
-  CheckCircle2: Lucide.CheckCircle2,
-  XCircle: Lucide.XCircle,
-  AlertCircle: Lucide.AlertCircle,
-  AlertTriangle: Lucide.AlertTriangle,
-  TriangleAlert: Lucide.TriangleAlert,
-  Info: Lucide.Info,
-  HelpCircle: Lucide.HelpCircle,
-  BadgeCheck: Lucide.BadgeCheck,
-  Ban: Lucide.Ban,
-  CircleSlash: Lucide.CircleSlash,
-  WifiOff: Lucide.WifiOff,
-
-  // Design editor alignment
-  AlignStartHorizontal: Lucide.AlignStartHorizontal,
-  AlignCenterHorizontal: Lucide.AlignCenterHorizontal,
-  AlignEndHorizontal: Lucide.AlignEndHorizontal,
-  AlignStartVertical: Lucide.AlignStartVertical,
-  AlignCenterVertical: Lucide.AlignCenterVertical,
-  AlignEndVertical: Lucide.AlignEndVertical,
-  AlignHorizontalDistributeCenter: Lucide.AlignHorizontalDistributeCenter,
-  AlignVerticalDistributeCenter: Lucide.AlignVerticalDistributeCenter,
-};
-
 function glyph(concept: string, displayName: string): IconComponent {
-  const BaseIcon: LucideSvg = BY_DISPLAY[displayName] ?? Lucide.Circle;
-  const fillable = FILLABLE_CONCEPTS.has(concept);
+  const drawing: Glyph | undefined = DISPLAY_OVERRIDES[displayName] ?? GLYPHS[concept];
+  if (!drawing && process.env.NODE_ENV !== "production") {
+    throw new Error(`No Alevr Line glyph for concept "${concept}" (${displayName})`);
+  }
+  const g: Glyph = drawing ?? { b: "" };
 
   function AlevrGlyph({
     ref,
@@ -407,7 +137,7 @@ function glyph(concept: string, displayName: string): IconComponent {
     strokeWidth: _strokeWidth,
     absoluteStrokeWidth: _absoluteStrokeWidth,
     fill,
-    motion: _motion,
+    motion,
     mirrored,
     alt,
     style,
@@ -419,22 +149,30 @@ function glyph(concept: string, displayName: string): IconComponent {
       (fill != null && fill !== "none" && fill !== "transparent") ||
       (className != null && FILLED.test(className));
     const px = classSize(className) ?? numeric(size) ?? 20;
+    const markup = on && g.on ? g.on : g.b;
     return (
-      <BaseIcon
+      <svg
         ref={ref}
-        size={px}
+        xmlns="http://www.w3.org/2000/svg"
+        width={px}
+        height={px}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
         strokeWidth={lineFor(px)}
-        fill={on && fillable ? "currentColor" : "none"}
         strokeLinecap="round"
         strokeLinejoin="round"
         className={cn("icon ag", className)}
         style={mirrored ? { transform: "scaleX(-1)", ...style } : style}
+        data-interface-icon={px <= 24 ? "" : undefined}
         data-glyph={displayName}
-        data-on={on && fillable ? "" : undefined}
+        data-m={motion === "none" ? undefined : g.m}
+        data-on={on && g.on ? "" : undefined}
         {...rest}
         role={labelled ? "img" : undefined}
         aria-hidden={labelled ? undefined : true}
         aria-label={rest["aria-label"] ?? alt}
+        dangerouslySetInnerHTML={{ __html: markup }}
       />
     );
   }
@@ -454,7 +192,7 @@ export const JunoProjects = glyph("projects", "JunoProjects");
 export const JunoActivity = glyph("activity-feed", "JunoActivity");
 /** Agents (Alevr Orbit): teammates. An individual agent in a run is `Bot`. */
 export const JunoAgents = glyph("crew", "JunoAgents");
-/** Orbit, where your agents live: clean elliptical ring. Static, never a spinner. */
+/** Orbit, where your agents live: planet with tilted elliptical orbital ring. Static at rest, glides on hover. */
 export const JunoOrbit = glyph("orbit", "JunoOrbit");
 
 // The voice call's controls.
@@ -732,14 +470,14 @@ export const AlignHorizontalDistributeCenter = glyph("distribute-horizontal", "A
 export const AlignVerticalDistributeCenter = glyph("distribute-vertical", "AlignVerticalDistributeCenter");
 
 // ---------------------------------------------------------------------------
-// String-keyed lookup for Code v2 / dynamic icon callers (replaces juno-icons)
+// String-keyed lookup for Code v2 / dynamic icon callers
 // ---------------------------------------------------------------------------
 
-const GitCommitIcon = glyph("commit", "GitBranch");
-const FolderPlusIcon = glyph("folder-plus", "Folder");
-const MoreVerticalIcon = glyph("more-vertical", "MoreHorizontal");
+const GitCommitIcon = glyph("commit", "GitCommit");
+const FolderPlusIcon = glyph("folder-plus", "FolderPlus");
+const MoreVerticalIcon = glyph("more-vertical", "MoreVertical");
 
-const BY_NAME: Record<string, IconComponent> = {
+export const BY_NAME: Record<string, IconComponent> = {
   activity: Activity,
   agent: Bot,
   agents: JunoAgents,
@@ -917,7 +655,7 @@ const BY_NAME: Record<string, IconComponent> = {
   wrench: Wrench,
 };
 
-/** Resolve any string icon key (used by Code v2 `Glyph`) into the unified 1.5px icon set. */
+/** Resolve any string icon key (used by Code v2 `Glyph`) into the bespoke Alevr Line icon set. */
 export function iconByName(name: string): IconComponent {
   return BY_NAME[name] ?? Circle;
 }
