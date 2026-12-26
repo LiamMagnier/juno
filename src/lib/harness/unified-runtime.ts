@@ -71,11 +71,23 @@ import type {
 
 export { readUnifiedHarnessActivityMeta, type UnifiedHarnessActivityMeta };
 
+export interface OrbitMissionActivityMeta {
+  sessionId: string;
+  title: string;
+  status: "queued" | "running" | "waiting_approval" | "paused" | "completed" | "failed" | "cancelled";
+  where?: string | null;
+  orbitUrl: string;
+  agentName?: string | null;
+  activeStep?: string | null;
+  sandboxPosture?: string | null;
+}
+
 export type UnifiedAdditiveActivityEvent = Omit<ClientActivityEvent, "id" | "createdAt" | "patch"> & {
   plan?: WorkspacePlanActivity;
   patch?: string | WorkspacePatchActivity | AdditivePatchPayload;
   verification?: WorkspaceVerificationActivity;
   harness?: UnifiedHarnessActivityMeta;
+  orbitMission?: OrbitMissionActivityMeta;
 };
 
 /**
@@ -223,12 +235,22 @@ export interface UnifiedHarnessPrepareResult {
 
 export interface UnifiedHarnessTurnRuntime {
   readonly decision: UnifiedIntentDecision;
+  readonly activeMode: UnifiedMode;
   readonly volatileGuidance: string;
   readonly catalog: ModelCatalogPort;
   readonly budgetGuard: BudgetGuard;
   readonly tracer: HarnessTracer;
   prepare(signal: AbortSignal): Promise<UnifiedHarnessPrepareResult>;
   composeDynamicContext(baseDynamicContext: string): string;
+  promoteMode(
+    target: "code" | "work",
+    reason: string,
+    extra?: {
+      title?: string;
+      detail?: string;
+      orbitMission?: OrbitMissionActivityMeta;
+    },
+  ): void;
   switchModel(nextModelId: string): void;
   pauseClock(): () => void;
   recordUsage(
@@ -295,7 +317,7 @@ function isFileEditTool(toolName: string): boolean {
 }
 
 function isWorkspaceProjectWriteTool(toolName: string): boolean {
-  return /^(?:workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(toolName);
+  return /^(?:enter_code_workspace|workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(toolName);
 }
 
 function historyToHarnessMessages(
@@ -428,11 +450,80 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
   });
 
   let activeModelId = options.modelId;
+  let activeMode: UnifiedMode = decision.mode;
+  let promotedCode = decision.mode === "code";
+  let promotedWork = decision.mode === "work";
+  let emittedOrbitMissionId: string | null = null;
   let activePlan: HarnessPlan | null = null;
   let emittedPatchCount = 0;
   let verificationRevision = 0;
   let finalized = false;
   const openToolSpans = new Map<string, ReturnType<HarnessTracer["startSpan"]>>();
+
+  const promoteMode: UnifiedHarnessTurnRuntime["promoteMode"] = (target, reason, extra) => {
+    const previous = activeMode;
+    if (target === "code") {
+      activeMode = "code";
+      if (promotedCode && !extra?.title) return;
+      promotedCode = true;
+      tracer.emit({
+        phase: "route",
+        event: "mode.promoted",
+        ok: true,
+        attrs: { from: previous, to: "code", reason },
+      });
+      emitActivity({
+        kind: "context",
+        title: extra?.title ?? "Code Workspace engaged",
+        detail: extra?.detail ?? "Model switched to multi-file Code Workspace",
+        harness: {
+          mode: "code",
+          harnessMode: "code",
+          confidence: 1,
+          escalatedFrom: previous !== "code" ? previous : decision.escalatedFrom,
+          overridden: false,
+          modelChosen: true,
+          suggestedPaneTab: "files",
+          autoOpenPane: true,
+          wantsProjectWorkspace: true,
+          capabilities: ["code_tools", "patch_session", "verifier_critic", "artifact_promotion"],
+          reasons: [reason],
+        },
+      });
+      return;
+    }
+
+    // target === "work"
+    activeMode = "work";
+    const mission = extra?.orbitMission;
+    if (promotedWork && (!mission || emittedOrbitMissionId === mission.sessionId)) return;
+    promotedWork = true;
+    if (mission) emittedOrbitMissionId = mission.sessionId;
+    tracer.emit({
+      phase: "route",
+      event: "mode.promoted",
+      ok: true,
+      attrs: { from: previous, to: "work", reason, ...(mission ? { sessionId: mission.sessionId } : {}) },
+    });
+    emitActivity({
+      kind: "context",
+      title: extra?.title ?? (mission ? `Orbit mission started: ${mission.title}` : "Work · Orbit engaged"),
+      detail: extra?.detail ?? (mission?.where || "Model delegated autonomous task to Orbit"),
+      harness: {
+        mode: "work",
+        harnessMode: "orbit",
+        confidence: 1,
+        escalatedFrom: previous !== "work" ? previous : decision.escalatedFrom,
+        overridden: false,
+        modelChosen: true,
+        suggestedPaneTab: "activity",
+        autoOpenPane: false,
+        capabilities: ["orbit_sandbox", "hitl_gates", "artifact_promotion"],
+        reasons: [reason],
+      },
+      ...(mission ? { orbitMission: mission } : {}),
+    });
+  };
 
   const pinnedConstraints: PinnedConstraint[] = [
     {
@@ -451,10 +542,14 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
 
   return {
     decision,
+    get activeMode() {
+      return activeMode;
+    },
     volatileGuidance,
     catalog,
     budgetGuard,
     tracer,
+    promoteMode,
 
     async prepare(signal: AbortSignal): Promise<UnifiedHarnessPrepareResult> {
       const modelDescriptor = catalog.resolveModel(activeModelId);
@@ -626,10 +721,13 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
     observeStreamEffect(effect: StreamEffect): void {
       if (effect.kind === "tool_call") {
         budgetGuard.recordToolCall();
+        if (isWorkspaceProjectWriteTool(effect.name)) {
+          promoteMode("code", `model_tool:${effect.name}`);
+        }
         const span = tracer.startSpan("tool", "tool.call", {
           callId: effect.callId,
           toolName: effect.name,
-          mode: decision.mode,
+          mode: activeMode,
         });
         openToolSpans.set(effect.callId, span);
 
@@ -697,12 +795,18 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
           );
         }
 
+        if (effect.ok && effect.name === "start_task") {
+          promoteMode("work", "model_tool:start_task");
+        }
+
         if (effect.ok && isWorkspaceProjectWriteTool(effect.name)) {
           // Workspace project tools emit their own rich structured `patch`
           // activity rows carrying exact file path, diff, content, language,
           // and PatchSession id — count them here so `complete()` does not
           // emit a duplicate fenced-block patch.
-          emittedPatchCount += 1;
+          if (effect.name !== "enter_code_workspace") {
+            emittedPatchCount += 1;
+          }
         } else if (effect.ok && (isFileEditTool(effect.name) || (effect.run?.files && effect.run.files.length > 0))) {
           const files: SandboxModifiedFile[] =
             effect.run?.files && effect.run.files.length > 0
@@ -735,7 +839,7 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
     },
 
     complete(input): void {
-      if (decision.mode === "code" && emittedPatchCount === 0 && input.assistantText.includes("```")) {
+      if (activeMode === "code" && emittedPatchCount === 0 && input.assistantText.includes("```")) {
         const blocks = extractFencedCodeBlocks(input.assistantText).filter((b) => b.code.trim().length > 0);
         const codeBlocks = blocks.filter(
           (b) => !b.language || !["live-ui", "juno-live", "live-html", "mermaid"].includes(b.language.toLowerCase()),
@@ -791,7 +895,7 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
         ok: input.outcome === "completed",
         ...(input.errorCode ? { errorCode: input.errorCode } : {}),
         attrs: {
-          mode: decision.mode,
+          mode: activeMode,
           modelId: activeModelId,
           endReason: input.finishReason ?? input.outcome,
           filesChanged: emittedPatchCount,

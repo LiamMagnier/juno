@@ -27,6 +27,7 @@ import {
 } from "@/lib/workspace/patch-session";
 
 export const WORKSPACE_CODE_TOOL_IDS = [
+  "enter_code_workspace",
   "workspace_list_files",
   "workspace_read_file",
   "workspace_write_file",
@@ -210,6 +211,24 @@ export function createMemoryWorkspaceCodeStore(initial: PatchSession | null = nu
 }
 
 export const WORKSPACE_CODE_TOOL_SCHEMAS: Readonly<Record<WorkspaceCodeToolId, PortableSchema>> = {
+  enter_code_workspace: {
+    type: "object",
+    properties: {
+      title: {
+        type: "string",
+        description: "Short project name (e.g. 'Portfolio Website', 'SaaS Dashboard', 'Express REST API').",
+      },
+      stack: {
+        type: "string",
+        description: "Optional tech stack summary (e.g. 'HTML/CSS/JS', 'React + TypeScript', 'Node.js').",
+      },
+      summary: {
+        type: "string",
+        description: "Optional concise description of the multi-file project you are about to build or edit.",
+      },
+    },
+    required: ["title"],
+  },
   workspace_list_files: {
     type: "object",
     properties: {},
@@ -306,11 +325,18 @@ export interface CreateWorkspaceCodeToolsInput {
   title?: string | null;
   store: WorkspaceCodeStore;
   onPatchActivity?: (event: UnifiedAdditiveActivityEvent) => void;
+  onWorkspaceEntered?: (info: {
+    title: string;
+    stack: string | null;
+    summary: string | null;
+    fileCount: number;
+  }) => void;
   newCallId?: () => string;
 }
 
 /**
- * Builds the 5 real multi-file Code Workspace tools for a unified turn.
+ * Builds the real multi-file Code Workspace tools (`enter_code_workspace` +
+ * `workspace_*`) for a unified turn.
  * All mutations serialize through a turn-local queue and persist immutable
  * `PatchSession` revisions while streaming structured `patch` activity events.
  */
@@ -318,6 +344,7 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
   let callCounter = 0;
   const issueCallId = input.newCallId ?? (() => `wsc_${Date.now().toString(36)}_${++callCounter}`);
   let cachedSession: PatchSession | null | undefined = undefined;
+  let preferredTitle: string | null = input.title ?? null;
   let queue: Promise<void> = Promise.resolve();
 
   const runSerialized = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -369,6 +396,55 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
         ],
       },
     });
+  };
+
+  const enterTool: NativeChatTool = {
+    tool: {
+      type: "function",
+      function: {
+        name: "enter_code_workspace",
+        description:
+          "Switch this conversation into multi-file Code Workspace mode (Files, Diff, 1-click Rollback, and Live Preview) before creating or editing a real multi-file website, web app, dashboard, or codebase. Follow immediately with workspace_write_file / workspace_edit_file calls.",
+        parameters: WORKSPACE_CODE_TOOL_SCHEMAS.enter_code_workspace as unknown as Record<string, unknown>,
+      },
+    },
+    label: "Open Code Workspace",
+    access: "write",
+    canonical: "run_code",
+    timeoutMs: WORKSPACE_TOOL_TIMEOUT_MS,
+    dedupe: false,
+    present: (args) => ({ action: "open", title: sanitizePresentPath(args.title) }),
+    async execute(args, _signal, opts) {
+      opts?.onAuthorized?.();
+      return runSerialized(async () => {
+        const rawTitle = typeof args.title === "string" ? args.title.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim() : "";
+        if (!rawTitle) {
+          const err = "Missing required string parameter 'title'.";
+          return { ok: false, text: err, body: err, status: "failed", error: { code: "invalid_args" } };
+        }
+        const title = rawTitle.slice(0, 80);
+        const stack =
+          typeof args.stack === "string" && args.stack.trim() ? args.stack.trim().slice(0, 80) : null;
+        const summary =
+          typeof args.summary === "string" && args.summary.trim() ? args.summary.trim().slice(0, 220) : null;
+        preferredTitle = title;
+
+        const session = await ensureLoaded();
+        const existingPaths = Object.keys(session?.workingFiles ?? {}).sort();
+        input.onWorkspaceEntered?.({
+          title,
+          stack,
+          summary,
+          fileCount: existingPaths.length,
+        });
+
+        const text =
+          existingPaths.length > 0
+            ? `Code Workspace "${title}" is active (${existingPaths.length} existing ${existingPaths.length === 1 ? "file" : "files"}: ${existingPaths.slice(0, 12).join(", ")}). Use workspace_read_file, workspace_write_file, or workspace_edit_file to build and modify the project.`
+            : `Code Workspace "${title}" is ready${stack ? ` (${stack})` : ""}. Now create the project files with workspace_write_file (e.g. index.html, styles/main.css, src/app.js or src/App.tsx).`;
+        return { ok: true, text, body: text };
+      });
+    },
   };
 
   const listTool: NativeChatTool = {
@@ -511,7 +587,7 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
           typeof args.summary === "string" && args.summary.trim()
             ? args.summary.trim().slice(0, 220)
             : `${existed ? "Updated" : "Created"} ${safePath}`;
-        const title = inferProjectTitle(nextFiles, current?.title ?? input.title);
+        const title = inferProjectTitle(nextFiles, current?.title ?? preferredTitle);
 
         let persisted: PatchSession;
         try {
@@ -705,5 +781,5 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
     },
   };
 
-  return [listTool, readTool, writeTool, editTool, deleteTool];
+  return [enterTool, listTool, readTool, writeTool, editTool, deleteTool];
 }

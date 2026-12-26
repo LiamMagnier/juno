@@ -39,6 +39,7 @@ import type { ChatRequestBody } from "@/lib/chat/request";
 import type { SseSender } from "@/lib/chat-stream";
 import type { ClientActionApproval } from "@/lib/action-approval";
 import type { ReasoningEffort } from "@/types/chat";
+import type { ClientWorkSession } from "@/lib/work/serializers";
 import type { TurnSettings } from "./account";
 import type { TurnApprovals } from "./approvals";
 import { roomMayAsk } from "./identity";
@@ -197,6 +198,8 @@ export async function buildNativeTools({
   localFolder = null,
   workspaceCodeToolsOn = false,
   workspaceTitle = null,
+  onWorkspaceEntered,
+  onOrbitMissionStarted,
   plan,
   generatedAttachmentIds,
   onImageModel,
@@ -231,6 +234,15 @@ export async function buildNativeTools({
   workspaceCodeToolsOn?: boolean;
   /** Initial title hint for a newly created multi-file Code workspace. */
   workspaceTitle?: string | null;
+  /** Called when the model explicitly invokes `enter_code_workspace`. */
+  onWorkspaceEntered?: (info: {
+    title: string;
+    stack: string | null;
+    summary: string | null;
+    fileCount: number;
+  }) => void;
+  /** Called when `start_task` launches a live Orbit/Work session. */
+  onOrbitMissionStarted?: (session: ClientWorkSession) => void;
   /** The account's plan, for the image tool's model choice. */
   plan?: Plan;
   /** Filled with every attachment `generate_image` made, for linking to the answer. */
@@ -282,6 +294,7 @@ export async function buildNativeTools({
             if (taskAnnounced) return;
             taskAnnounced = true;
             send({ type: "work", session });
+            onOrbitMissionStarted?.(session);
           },
         })
       : null;
@@ -456,6 +469,7 @@ export async function buildNativeTools({
             sourceMessageId: userMessageId,
           }),
           onPatchActivity: (event) => sendActivity(toAdditiveActivityEvent(event)),
+          onWorkspaceEntered,
         })
       : [];
   // A recurring routine drafted for the person to confirm

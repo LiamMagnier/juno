@@ -33,31 +33,55 @@ export type BackgroundWorkVerdict =
       reasons: string[];
     };
 
+/** Strip French/Latin diacritics so accented and unaccented prompts match identically. */
+function foldAccents(input: string): string {
+  return input.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 const DELIVERABLES: readonly [string, RegExp][] = [
-  ["report", /\b(report|brief(ing)?|write-?up|memo|white ?paper|analysis document)\b/i],
-  ["spreadsheet", /\b(spreadsheet|xlsx|excel|google sheet|csv|table of)\b/i],
-  ["deck", /\b(deck|slides?|presentation|pptx|keynote)\b/i],
-  ["document", /\b(docx|word document|proposal|plan document|pdf)\b/i],
-  ["site", /\b(website|landing page|microsite)\b/i],
+  [
+    "report",
+    /\b(report|brief(ing)?|write-?up|memo|white ?paper|analysis document|rapport|note de synthese|synthese|etude de marche|livre blanc|compte[- ]rendu|dossier d'analyse|veille)\b/i,
+  ],
+  [
+    "spreadsheet",
+    /\b(spreadsheet|xlsx|excel|google sheet|csv|table of|tableur|feuille de calcul|tableau comparatif|tableau de donnees|fichier excel|classeur)\b/i,
+  ],
+  [
+    "deck",
+    /\b(deck|slides?|presentation|pptx|keynote|diapositives?|diaporama|pitch deck|support de presentation)\b/i,
+  ],
+  [
+    "document",
+    /\b(docx|word document|proposal|plan document|pdf|document word|proposition commerciale|cahier des charges|plan d'action)\b/i,
+  ],
+  ["site", /\b(website|landing page|microsite|site web|site vitrine|page d'atterrissage)\b/i],
 ];
 
-const SCALE = /\b(\d{2,})\s+(competitors?|companies|vendors|sources|pages|files|records|products|papers|accounts|leads|emails|tickets)\b|\b(all|every|each)\s+(of\s+)?(the\s+)?(competitors?|pages|files|records|vendors|products|emails|tickets|sources)\b/i;
-const MULTI_STEP = /\b(research|compare|analy[sz]e|collect|gather|audit|review|benchmark)\b[^.?!]{0,120}\b(then|and (?:then )?(?:build|create|make|write|draft|produce|put together|turn))\b/i;
-const ONGOING = /\b(keep an eye on|until (it|the build) (passes|is done)|monitor)\b/i;
+const SCALE =
+  /\b(\d{2,})\s+(competitors?|companies|vendors|sources|pages|files|records|products|papers|accounts|leads|emails|tickets|concurrents?|entreprises?|fournisseurs?|fichiers?|produits?|articles?|comptes?|prospects?|mails?|courriels?)\b|\b(all|every|each|tous|toutes|chaque)\s+(of\s+)?(the\s+|les\s+|mes\s+|nos\s+)?(competitors?|pages|files|records|vendors|products|emails|tickets|sources|concurrents?|fichiers?|produits?|mails?|courriels?)\b/i;
+const MULTI_STEP =
+  /\b(research|compare|analy[sz]e|collect|gather|audit|review|benchmark|recherche[rz]?|compare[rz]?|analyse[rz]?|collecte[rz]?|rassemble[rz]?|audite[rz]?|etudie[rz]?)\b[^.?!]{0,140}\b(then|puis|ensuite|et\s+(?:ensuite\s+)?(?:fais|cree[rz]?|construis|construire|genere[rz]?|redige[rz]?|produis|produire|prepare[rz]?|compile[rz]?)|and (?:then )?(?:build|create|make|write|draft|produce|put together|turn))\b/i;
+const ONGOING =
+  /\b(keep an eye on|until (it|the build) (passes|is done)|monitor|garde(?:r)? un oeil sur|jusqu'a ce que|surveille(?:r)? (?:en continu|jusqu'a))\b/i;
 /**
  * A schedule: "every morning", "each Monday", "every 2 hours", "on weekdays",
- * "daily at 8". A bare "daily" is not enough ("our daily standup notes").
+ * "daily at 8", or French equivalents ("tous les matins", "chaque lundi",
+ * "toutes les 2 heures", "tous les jours ouvrés").
  */
-const RECURRING = /\b(?:every|each)\s+(?:single\s+)?(?:morning|evening|night|afternoon|day|weekday|workday|week|month|year|hour|\d+\s+hours?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)s?\b|\bon weekdays\b|\b(?:daily|weekly|monthly|hourly|nightly)\s+(?:at|on|basis)\b/i;
-const QUESTION_ONLY = /^\s*(what|why|how|who|when|where|is|are|can|could|should|does|do)\b[^.]*\?\s*$/i;
+const RECURRING =
+  /\b(?:every|each)\s+(?:single\s+)?(?:morning|evening|night|afternoon|day|weekday|workday|week|month|year|hour|\d+\s+hours?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)s?\b|\bon weekdays\b|\b(?:daily|weekly|monthly|hourly|nightly)\s+(?:at|on|basis)\b|\b(?:tous\s+les|toutes\s+les|chaque)\s+(?:matins?|soirs?|nuits?|apres-midis?|jours?(?:\s+ouvres?)?|semaines?|mois|heures?|\d+\s+heures?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)\b|\b(?:quotidiennement|hebdomadairement|mensuellement|tous les jours a \d+)\b/i;
+const QUESTION_ONLY =
+  /^\s*(what|why|how|who|when|where|is|are|can|could|should|does|do|quoi|pourquoi|comment|qui|quand|ou|est-ce que|peux-tu expliquer|quel(?:le)?s?\s+(?:est|sont))\b[^.]*\?\s*$/i;
 
-const TEAM_RESEARCH = /\b(research|market|competitor|sources|benchmark|evidence)\b/i;
-const TEAM_BUILD = /\b(build|code|implement|spreadsheet|model|data|prototype|calculat)/i;
-const TEAM_DESIGN = /\b(design|ux|onboarding|deck|slides|experience|visual)\b/i;
+const TEAM_RESEARCH = /\b(research|market|competitor|sources|benchmark|evidence|recherche|marche|concurrent|veille|etude)\b/i;
+const TEAM_BUILD = /\b(build|code|implement|spreadsheet|model|data|prototype|calculat|construi|developpe|tableur|modele|donnees|calcul)/i;
+const TEAM_DESIGN = /\b(design|ux|onboarding|deck|slides|experience|visual|maquette|diapo|presentation|visuel|interface)\b/i;
 
 /** Whether this message reads as a long, multi-deliverable job, or as a schedule. */
 export function detectBackgroundWork(message: string | null | undefined): BackgroundWorkVerdict {
-  const text = (message ?? "").trim();
+  const raw = (message ?? "").trim();
+  const text = foldAccents(raw);
   if (text.length < 24 || QUESTION_ONLY.test(text)) return { kind: "chat" };
   if (RECURRING.test(text)) return { kind: "recurring" };
   const deliverables = DELIVERABLES.filter(([, pattern]) => pattern.test(text)).map(([name]) => name);

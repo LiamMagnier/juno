@@ -23,6 +23,7 @@ import { scopeTurnToSkill, skillKeepsUnlistedSurfaces } from "@/lib/chat/skills"
 import { resolveApprovals } from "@/lib/chat/turn/approvals";
 import { detectTeachIntent } from "@/lib/chat/skill-draft-tool";
 import { resolveTools } from "@/lib/chat/turn/tools";
+import { extractRecentModesFromHistory } from "@/lib/harness";
 import { composeTurnSystem } from "@/lib/chat/turn/prompt";
 import { runTurn } from "@/lib/chat/turn/run-turn";
 import { finalizeOutputs } from "@/lib/chat/turn/finalize";
@@ -313,6 +314,13 @@ async function handleChat(req: Request) {
       // A taught skill that lists what it uses runs without them.
       skillPermits: skillKeepsUnlistedSurfaces(appliedSkill),
     });
+    const priorHistory =
+      context.modelHistory.length > 0 && context.modelHistory[context.modelHistory.length - 1]?.role === "USER"
+        ? context.modelHistory.slice(0, -1)
+        : context.modelHistory;
+    const recentModes = extractRecentModesFromHistory(priorHistory, {
+      conversationKind: conversation.kind === "code" ? "code" : "chat",
+    });
     const { system: composedSystem, baseSystemSections } = composeTurnSystem({
       user,
       input,
@@ -337,6 +345,8 @@ async function handleChat(req: Request) {
       roomSetup,
       roomMessageId,
       localFolder: approvals.localFolder,
+      workspaceCodeToolsOn: approvals.workspaceCodeToolsOn,
+      recentModes,
     });
     const system = withCrossConversationSection(composedSystem, crossConversation);
 

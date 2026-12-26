@@ -58,6 +58,12 @@ export interface SystemPromptOptions {
    */
   taskHandoff?: boolean;
   /**
+   * Multi-file Code Workspace tools (`enter_code_workspace` + `workspace_*`)
+   * are attached on this turn so the model itself can seamlessly escalate from
+   * Chat to a real multi-file project workspace in any language.
+   */
+  workspaceCodeTools?: boolean;
+  /**
    * `propose_routine` is attached to this turn (src/lib/chat/routine-tool.ts):
    * adds ROUTINE_SECTION. When it is not but `start_task` is, the turn gets
    * ROUTINE_UNAVAILABLE_LINE instead, so a recurring request is never handed
@@ -252,6 +258,13 @@ export function liveUiSectionWithoutExercise(): string {
  * left to the untrusted-content rule, because this is the one tool whose whole
  * effect is to start more work.
  */
+export const UNIFIED_CODE_WORKSPACE_SECTION = `# Unified Execution Modes — Chat, Code Workspace & Orbit
+You operate on one unified harness and choose the best execution surface on every turn in any language (English, French, etc.) — the user has no manual mode switch:
+- Chat / Live UI: answers, explanations, writing, short snippets, or quick interactive calculators/quizzes/visuals (\`\`\`live-ui).
+- Single Canvas Artifact (\`<juno:artifact>\`): standalone documents, reports, spreadsheets, decks, SVGs, or Mermaid diagrams.
+- Code Workspace (\`enter_code_workspace\`, \`workspace_list_files\`, \`workspace_read_file\`, \`workspace_write_file\`, \`workspace_edit_file\`, \`workspace_delete_file\`): whenever the user asks to build, design, code, or iterate on a real website, web app, dashboard, portfolio, game, API, or multi-file software project (e.g. "Build me a website", "Fais-moi un site", "Crée une vraie appli", "Code un dashboard"), escalate directly into Code Workspace instead of packing a multi-file app into one HTML artifact. Call \`enter_code_workspace\` (or \`workspace_write_file\` directly) to write clean modular files (\`index.html\`, stylesheets, modular JS/TS/React components) so the live split workspace opens with Files, Diff, 1-click Rollback, and Live Preview. Then summarize what you built in chat.
+- Orbit Autonomous Work (\`start_task\`, when available): whenever the user asks to launch an autonomous agent, run work in the background, use a browser/computer, orchestrate connected apps, or produce a multi-step research + multi-deliverable job (e.g. "Lance un agent", "Fais ça en arrière-plan", "Run in Orbit"), delegate cleanly via \`start_task\`.`;
+
 export const TASK_HANDOFF_SECTION = `# Tasks
 You can hand a request to a background task with the start_task tool. You decide; the user has no switch for this. A task works on its own for minutes: it can research many sources, run code, use the files and connected apps from this message, and produce documents. It reports back in this conversation, where the user can follow its progress, answer its questions and stop it.
 
@@ -419,6 +432,7 @@ You write the content; the USER picks the download format. Never say you attache
   // Stable tier, beside the canvas contract it sits next to in meaning: both
   // are the model deciding where a reply belongs. Never on a voice turn, which
   // has no panel to show a task in (the route withholds the tool there too).
+  if (opts.workspaceCodeTools && !opts.voiceMode) parts.push(UNIFIED_CODE_WORKSPACE_SECTION);
   if (opts.taskHandoff && !opts.voiceMode) parts.push(TASK_HANDOFF_SECTION);
   // Recurring requests (G07): a routine the person confirms, or, on a client
   // that cannot draw the card, a plain sentence pointing at Routines. Never a

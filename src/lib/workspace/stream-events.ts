@@ -69,10 +69,41 @@ export interface PatchStreamView {
   totalDeletions: number;
 }
 
+export interface HarnessTransitionView {
+  mode: "code" | "work";
+  label: string;
+  detail: string;
+  modelChosen: boolean;
+  escalatedFrom: "chat" | "code" | "work" | null;
+  suggestedPaneTab: "files" | "diff" | "terminal" | "preview" | "activity" | null;
+}
+
+export type OrbitMissionStatus =
+  | "queued"
+  | "running"
+  | "waiting_approval"
+  | "paused"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+export interface OrbitMissionStreamView {
+  sessionId: string;
+  title: string;
+  status: OrbitMissionStatus;
+  where?: string | null;
+  orbitUrl: string;
+  agentName?: string | null;
+  activeStep?: string | null;
+  sandboxPosture?: string | null;
+}
+
 export interface FoldedStreamTechnicalState {
   plans: PlanStreamView[];
   verifications: VerificationStreamView[];
   patches: PatchStreamView[];
+  modeTransition?: HarnessTransitionView | null;
+  orbitMissions?: OrbitMissionStreamView[];
   hasTechnicalContent: boolean;
 }
 
@@ -116,6 +147,27 @@ export interface AdditiveActivityStreamFields {
     output?: string;
     command?: string;
   };
+  harness?: {
+    mode?: string;
+    harnessMode?: string;
+    confidence?: number;
+    escalatedFrom?: string | null;
+    overridden?: boolean;
+    modelChosen?: boolean;
+    suggestedPaneTab?: string | null;
+    autoOpenPane?: boolean;
+    wantsProjectWorkspace?: boolean;
+  };
+  orbitMission?: {
+    sessionId?: string;
+    title?: string;
+    status?: string;
+    where?: string | null;
+    orbitUrl?: string;
+    agentName?: string | null;
+    activeStep?: string | null;
+    sandboxPosture?: string | null;
+  };
 }
 
 export type ExtendedActivityEvent = Omit<ClientActivityEvent, "patch"> &
@@ -150,24 +202,100 @@ function normalizeVerificationStatus(raw: string | undefined): VerificationStatu
   return "running";
 }
 
+function normalizeOrbitMissionStatus(raw: string | undefined): OrbitMissionStatus {
+  if (
+    raw === "queued" ||
+    raw === "running" ||
+    raw === "waiting_approval" ||
+    raw === "paused" ||
+    raw === "completed" ||
+    raw === "failed" ||
+    raw === "cancelled"
+  ) {
+    return raw;
+  }
+  if (raw === "waiting_input") return "waiting_approval";
+  if (raw === "preparing") return "queued";
+  return "running";
+}
+
+function normalizePaneTab(
+  raw: string | null | undefined,
+): HarnessTransitionView["suggestedPaneTab"] {
+  if (
+    raw === "files" ||
+    raw === "diff" ||
+    raw === "terminal" ||
+    raw === "preview" ||
+    raw === "activity"
+  ) {
+    return raw;
+  }
+  return null;
+}
+
 /**
  * Fold an array of `ClientActivityEvent` rows (including additive harness
- * `plan`, `patch`, and `verification` entries) into deduplicated, ordered view
- * models for zero-CLS technical UI rendering.
+ * `plan`, `patch`, `verification`, `harness`, and `orbitMission` entries)
+ * into deduplicated, ordered view models for zero-CLS technical UI rendering.
  */
 export function foldActivityStreamEvents(
   events: readonly (ClientActivityEvent | ExtendedActivityEvent)[] | undefined
 ): FoldedStreamTechnicalState {
   if (!events || events.length === 0) {
-    return { plans: [], verifications: [], patches: [], hasTechnicalContent: false };
+    return {
+      plans: [],
+      verifications: [],
+      patches: [],
+      modeTransition: null,
+      orbitMissions: [],
+      hasTechnicalContent: false,
+    };
   }
 
   const plansById = new Map<string, PlanStreamView>();
   const verificationsById = new Map<string, VerificationStreamView>();
   const patchesById = new Map<string, PatchStreamView>();
+  const orbitMissionsById = new Map<string, OrbitMissionStreamView>();
+  let modeTransition: HarnessTransitionView | null = null;
 
   for (const evt of events) {
     const ext = evt as ExtendedActivityEvent;
+
+    if (ext.harness && (ext.harness.mode === "code" || ext.harness.mode === "work")) {
+      const mode = ext.harness.mode;
+      const escalatedFrom =
+        ext.harness.escalatedFrom === "chat" ||
+        ext.harness.escalatedFrom === "code" ||
+        ext.harness.escalatedFrom === "work"
+          ? ext.harness.escalatedFrom
+          : null;
+      modeTransition = {
+        mode,
+        label: mode === "code" ? "Code Workspace" : "Work · Orbit",
+        detail:
+          evt.detail ||
+          evt.title ||
+          (mode === "code" ? "Multi-file project workspace engaged" : "Autonomous Orbit execution engaged"),
+        modelChosen: ext.harness.modelChosen === true,
+        escalatedFrom,
+        suggestedPaneTab: normalizePaneTab(ext.harness.suggestedPaneTab),
+      };
+    }
+
+    if (ext.orbitMission && typeof ext.orbitMission.sessionId === "string" && ext.orbitMission.sessionId.trim()) {
+      const sessionId = ext.orbitMission.sessionId.trim();
+      orbitMissionsById.set(sessionId, {
+        sessionId,
+        title: ext.orbitMission.title?.trim() || evt.title || "Orbit mission",
+        status: normalizeOrbitMissionStatus(ext.orbitMission.status),
+        where: ext.orbitMission.where ?? null,
+        orbitUrl: ext.orbitMission.orbitUrl || `/work/${sessionId}`,
+        agentName: ext.orbitMission.agentName ?? null,
+        activeStep: ext.orbitMission.activeStep ?? null,
+        sandboxPosture: ext.orbitMission.sandboxPosture ?? null,
+      });
+    }
 
     if (ext.plan && Array.isArray(ext.plan.steps) && ext.plan.steps.length > 0) {
       const planId = ext.plan.planId || evt.id;
@@ -248,11 +376,19 @@ export function foldActivityStreamEvents(
   const plans = [...plansById.values()];
   const verifications = [...verificationsById.values()];
   const patches = [...patchesById.values()];
+  const orbitMissions = [...orbitMissionsById.values()];
   return {
     plans,
     verifications,
     patches,
-    hasTechnicalContent: plans.length > 0 || verifications.length > 0 || patches.length > 0,
+    modeTransition,
+    orbitMissions,
+    hasTechnicalContent:
+      plans.length > 0 ||
+      verifications.length > 0 ||
+      patches.length > 0 ||
+      modeTransition !== null ||
+      orbitMissions.length > 0,
   };
 }
 

@@ -2,8 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
 import { ensureAgentThread, findAgent } from "@/lib/agents/store";
 
-/** Old links named tabs (`now`, `setup`, `goals`…); each now opens the profile. */
-function mapTabParam(raw: string | undefined): "profile" | "computer" | null {
+/** Old links named tabs (`now`, `setup`, `goals`…); `machine`/`computer` open the live machine pane. */
+function mapTabParam(raw: string | undefined): "profile" | "machine" | "computer" | null {
+  if (raw === "machine") return "machine";
   if (raw === "computer") return "computer";
   return raw ? "profile" : null;
 }

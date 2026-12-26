@@ -106,6 +106,8 @@ export interface UnifiedHarnessActivityMeta {
   confidence: number;
   escalatedFrom: UnifiedMode | null;
   overridden: boolean;
+  /** True when the model itself chose to escalate via workspace or Orbit tools mid-turn. */
+  modelChosen?: boolean;
   suggestedPaneTab: UnifiedSuggestedPaneTab | null;
   autoOpenPane: boolean;
   wantsProjectWorkspace?: boolean;
@@ -149,6 +151,7 @@ export function readUnifiedHarnessActivityMeta(
           ? h.suggestedPaneTab
           : null,
       autoOpenPane: h.autoOpenPane === true,
+      ...(typeof h.modelChosen === "boolean" ? { modelChosen: h.modelChosen } : {}),
       ...(typeof h.wantsProjectWorkspace === "boolean" ? { wantsProjectWorkspace: h.wantsProjectWorkspace } : {}),
       ...(typeof h.explicitCodeRequest === "boolean" ? { explicitCodeRequest: h.explicitCodeRequest } : {}),
       capabilities: Array.isArray(h.capabilities) ? h.capabilities : [],
@@ -175,6 +178,11 @@ const NON_CODE_FENCE_LANGS: ReadonlySet<string> = new Set([
   "plaintext",
 ]);
 
+/** Fold Latin/French diacritics so accented & unaccented text match identically. */
+function normalizeIntentText(input: string): string {
+  return input.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 const CODE_FILE_EXT_RE =
   /\.(?:[cm]?[jt]sx?|py|rs|go|swift|java|kt|kts|rb|php|cs|cpp|cc|cxx|c|h|hpp|sh|bash|zsh|ps1|sql|css|scss|less|html|vue|svelte|astro|graphql|gql|prisma|proto|dockerfile|makefile|diff|patch|toml|ya?ml|jsonc?)\b/i;
 
@@ -185,59 +193,58 @@ const STACK_TRACE_RE =
   /\b(?:TypeError|ReferenceError|SyntaxError|RangeError|EvalError|URIError|AggregateError|AssertionError|NullPointerException|KeyError|ValueError|AttributeError|IndexError|ImportError|ModuleNotFoundError|Segmentation fault|UnhandledPromiseRejection|ENOENT|EACCES|EPERM|ECONNREFUSED|TS\d{4}|ERR_[A-Z0-9_]+)\b|Traceback \(most recent call last\)|^\s*at\s+[\w.$<>]+\s+\([^)]+:\d+:\d+\)/m;
 
 const CODE_ACTION_RE =
-  /\b(?:refactor|debug|fix\s+(?:the\s+|this\s+|a\s+)?(?:bug|error|crash|regression|type\s*error|failing|broken|build|lint|test|issue)|implement|patch|cherry-?pick|merge\s+conflict|code\s+review|review\s+(?:this\s+|the\s+)?(?:pr|pull\s+request|diff|patch|commit)|git\s+(?:diff|commit|rebase|bisect|stash|checkout|branch|blame)|stack\s*trace|unit\s+tests?|integration\s+tests?|typecheck|type-?check|eslint|prettier|vitest|jest|pytest|cargo\s+(?:test|build|clippy|check)|tsc\b|npm\s+(?:test|run)|pnpm\s+(?:test|run)|next\s+build|migration|schema\.prisma|dockerfile|ci\/cd|regex|sql\s+query|api\s+route|endpoint|component|hook|reducer)\b/i;
+  /\b(?:refactor(?:ise[rz]?|ing)?|debug(?:ge[rz]?)?|fix\s+(?:the\s+|this\s+|a\s+)?(?:bug|error|crash|regression|type\s*error|failing|broken|build|lint|test|issue)|corrige[rz]?\s+(?:le\s+|la\s+|ce\s+|cette\s+|l'|un\s+|une\s+|mon\s+)?(?:bug|erreur|plantage|crash|regression|build|lint|test|probleme|code)|repare[rz]?\s+(?:le\s+|ce\s+)?(?:bug|build|code|test)|implement(?:e[rz]?)?|patch|cherry-?pick|merge\s+conflict|conflit\s+de\s+fusion|code\s+review|revue\s+de\s+code|review\s+(?:this\s+|the\s+)?(?:pr|pull\s+request|diff|patch|commit)|git\s+(?:diff|commit|rebase|bisect|stash|checkout|branch|blame)|stack\s*trace|trace\s+d'erreur|unit\s+tests?|integration\s+tests?|tests?\s+unitaires?|tests?\s+d'integration|ecris\s+des\s+tests|typecheck|type-?check|eslint|prettier|vitest|jest|pytest|cargo\s+(?:test|build|clippy|check)|tsc\b|npm\s+(?:test|run)|pnpm\s+(?:test|run)|next\s+build|migration|schema\.prisma|dockerfile|ci\/cd|regex|sql\s+query|requete\s+sql|api\s+route|route\s+api|endpoint|component|composant|hook|reducer)\b/i;
 
 /**
- * Explicit user request to engage Code mode or build a real multi-file project
- * (e.g., "no use code like i want a real project", "use code mode", "switch to code",
- * "build a real multi-file project", "not a single-file artifact").
+ * Explicit user request (EN + FR) to engage Code mode or build a real multi-file project
+ * (e.g., "no use code like i want a real project", "use code mode", "passe en mode code",
+ * "crée une vraie appli", "vrai projet multi-fichiers").
  */
 const EXPLICIT_CODE_REQUEST_RE =
-  /\b(?:(?:no,?\s*)?use\s+code(?:\s+mode|\s+workspace)?|switch\s+to\s+code(?:\s+mode)?|in\s+code\s+mode|open\s+(?:in\s+)?code(?:\s+mode|\s+workspace)?|code\s+workspace|(?:want|need|give\s+me|build|create|make|start|scaffold|set\s+up)\s+(?:me\s+)?(?:a\s+|an\s+)?real\s+(?:multi-?file\s+)?(?:code\s+)?(?:project|web\s*app|webapp|app|application|website|web\s*site|site|repo|codebase|workspace)|real\s+(?:code\s+)?project|multi-?file\s+(?:project|web\s*app|webapp|app|website|site|codebase|workspace)|not\s+(?:a\s+|an\s+)?(?:single[- ]file|html\s+artifact|artifact))\b/i;
+  /\b(?:(?:no,?\s*)?use\s+code(?:\s+mode|\s+workspace)?|switch\s+to\s+code(?:\s+mode)?|in\s+code\s+mode|open\s+(?:in\s+)?code(?:\s+mode|\s+workspace)?|code\s+workspace|(?:want|need|give\s+me|build|create|make|start|scaffold|set\s+up)\s+(?:me\s+)?(?:a\s+|an\s+)?real\s+(?:multi-?file\s+)?(?:code\s+)?(?:project|web\s*app|webapp|app|application|website|web\s*site|site|repo|codebase|workspace)|real\s+(?:code\s+)?project|multi-?file\s+(?:project|web\s*app|webapp|app|website|site|codebase|workspace)|not\s+(?:a\s+|an\s+)?(?:single[- ]file|html\s+artifact|artifact)|(?:passe[rz]?|bascul(?:e|er)|mets[- ]toi|utilise[rz]?|ouvre[rz]?)\s+(?:en\s+|le\s+|dans\s+le\s+)?mode\s+code|espace\s+(?:de\s+)?code|(?:un\s+|une\s+)?vrai[e]?\s+(?:projet|appli(?:cation)?|site(?:\s+web)?|web\s*app|codebase)|projet\s+multi[- ]fichiers?|pas\s+un\s+(?:simple\s+)?(?:fichier\s+html|artefact|artifact))\b/i;
 
 /**
- * Real software/website/app project creation requests that deserve a structured
- * multi-file Code workspace rather than a single-file HTML blob:
+ * Real software/website/app project creation requests (EN + FR) that deserve a
+ * structured multi-file Code workspace rather than a single-file HTML blob:
  *   - "Code me the best looking website"
- *   - "Build me a real web app"
- *   - "Create a React/Next.js/Vite project"
- *   - "Scaffold a TypeScript Express API"
+ *   - "Fais-moi un site", "Crée une vraie appli", "Code un dashboard"
+ *   - "Build me a real web app", "Create a React/Next.js/Vite project"
  * Deliberately does NOT match single-file interactive Live-UI widgets
- * ("interactive mortgage calculator with sliders", "flashcards", "quiz") or
- * Work/Orbit prose deliverables ("report and spreadsheet").
+ * ("interactive mortgage calculator with sliders", "calculatrice interactive",
+ * "flashcards", "quiz") or Work/Orbit prose deliverables ("report and spreadsheet").
  */
 const CODE_BUILD_PROJECT_RE =
-  /\b(?:code\s+(?:me\s+)?(?:a\s+|an\s+|the\s+)?(?:[\w-]+\s+){0,5}(?:website|web\s*site|web\s*app|webapp|app|application|site|landing\s+page|portfolio|dashboard|storefront|e-?commerce|game|project|saas|blog|clone|frontend|backend|server|cli|api|extension)|(?:build|create|make|develop|scaffold|bootstrap|generate|architect|init(?:ialize)?|set\s+up|start)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+|new\s+)?(?:[\w./-]+\s+){0,5}(?:(?:react|next\.?js|vite|vue|svelte|astro|angular|express|fastapi|flask|django|node\.?js|typescript|tailwind|full[- ]?stack|multi[- ]?file)\s+(?:[\w./-]+\s+){0,3})?(?:website|web\s*site|web\s*app|webapp|application|landing\s+page|portfolio\s+(?:site|website|app)|e-?commerce\s+(?:site|store|app|website)|saas\s+(?:app|website|landing|dashboard|project)|full[- ]?stack\s+(?:app|project|site)|code\s+project|web\s+project|starter\s+project|frontend\s+(?:app|project)|backend\s+(?:api|server|service|project)|rest\s+api|graphql\s+api|cli\s+tool|chrome\s+extension|vscode\s+extension)|(?:build|create|scaffold|init(?:ialize)?|set\s+up|start)\s+(?:me\s+)?(?:a\s+|an\s+|new\s+)?(?:react|next\.?js|vite|vue|svelte|astro|angular|node\.?js|typescript|python|rust|go)(?:\/(?:react|next\.?js|vite|vue|svelte|typescript|tailwind))*\s+(?:project|app|repo|workspace|template|site|website))\b/i;
+  /\b(?:code(?:r)?\s+(?:me\s+|moi\s+)?(?:a\s+|an\s+|the\s+|un\s+|une\s+|le\s+|la\s+)?(?:[\w-]+\s+){0,5}(?:website|web\s*site|web\s*app|webapp|app|appli|application|site(?:\s+web|\s+vitrine)?|landing\s+page|portfolio|dashboard|tableau\s+de\s+bord|storefront|boutique(?:\s+en\s+ligne)?|e-?commerce|game|jeu|project|projet|saas|blog|clone|frontend|backend|server|serveur|cli|api|extension)|(?:build|create|make|develop|scaffold|bootstrap|generate|architect|init(?:ialize)?|set\s+up|start)\s+(?:me\s+)?(?:a\s+|an\s+|the\s+|new\s+)?(?:[\w./-]+\s+){0,5}(?:(?:react|next\.?js|vite|vue|svelte|astro|angular|express|fastapi|flask|django|node\.?js|typescript|tailwind|full[- ]?stack|multi[- ]?file)\s+(?:[\w./-]+\s+){0,3})?(?:website|web\s*site|web\s*app|webapp|application|landing\s+page|portfolio\s+(?:site|website|app)|e-?commerce\s+(?:site|store|app|website)|saas\s+(?:app|website|landing|dashboard|project)|full[- ]?stack\s+(?:app|project|site)|code\s+project|web\s+project|starter\s+project|frontend\s+(?:app|project)|backend\s+(?:api|server|service|project)|rest\s+api|graphql\s+api|cli\s+tool|chrome\s+extension|vscode\s+extension)|(?:build|create|scaffold|init(?:ialize)?|set\s+up|start)\s+(?:me\s+)?(?:a\s+|an\s+|new\s+)?(?:react|next\.?js|vite|vue|svelte|astro|angular|node\.?js|typescript|python|rust|go)(?:\/(?:react|next\.?js|vite|vue|svelte|typescript|tailwind))*\s+(?:project|app|repo|workspace|template|site|website)|(?:fais|faire|cree[rz]?|construis|construire|developpe[rz]?|genere[rz]?|monte[rz]?|prepare[rz]?|lance[rz]?)(?:[- ]moi)?\s+(?:un\s+|une\s+|le\s+|la\s+|mon\s+|notre\s+)?(?:[\w./-]+\s+){0,4}(?:site(?:\s+web|\s+vitrine|\s+internet)?|appli(?:cation)?(?:\s+web)?|web\s*app|webapp|landing\s+page|portfolio|dashboard|tableau\s+de\s+bord|boutique(?:\s+en\s+ligne)?|e-?commerce|saas|projet\s+(?:web|code|react|next\.?js|vite|vue|svelte|node|typescript|python|full[- ]?stack)|api(?:\s+rest|\s+graphql)?|backend|frontend|serveur|extension\s+chrome))\b/i;
 
 const CODE_DIFF_RE =
-  /\b(?:diff|pull\s+request|\bpr\b|patch|hunk|rollback|revert|code\s+review|git\s+diff|changes?\s+between)\b/i;
+  /\b(?:diff|pull\s+request|\bpr\b|patch|hunk|rollback|revert|code\s+review|revue\s+de\s+code|git\s+diff|changes?\s+between|annule[rz]?\s+(?:les\s+)?(?:changements?|modifications?)|reviens\s+en\s+arriere)\b/i;
 
 const CODE_TERMINAL_RE =
-  /\b(?:run\s+(?:the\s+|all\s+)?(?:(?:unit|integration|e2e|failing)\s+)?(?:tests?|lint|typecheck|build|checks?|suite|script)|stack\s*trace|exit\s+code|stdout|stderr|terminal|console|shell|command|pytest|vitest|jest|eslint|tsc|cargo|npm\s+test|pnpm\s+test|failing\s+test)\b/i;
+  /\b(?:run\s+(?:the\s+|all\s+)?(?:(?:unit|integration|e2e|failing)\s+)?(?:tests?|lint|typecheck|build|checks?|suite|script)|(?:lance[rz]?|execute[rz]?|fais\s+tourner)\s+(?:les\s+|le\s+)?(?:tests?|lint|typecheck|build|script)|stack\s*trace|trace\s+d'erreur|exit\s+code|code\s+de\s+sortie|stdout|stderr|terminal|console|shell|command|commande|pytest|vitest|jest|eslint|tsc|cargo|npm\s+test|pnpm\s+test|failing\s+test|test\s+qui\s+echoue)\b/i;
 
 const CODE_CONTINUATION_RE =
-  /^\s*(?:now\s+)?(?:fix|update|edit|change|rename|refactor|test|run|check|revert|rollback|undo|commit|apply|also\s+(?:update|fix|add|remove|test)|looks?\s+good|try\s+again|add\s+(?:a\s+)?(?:test|unit\s+test|check|type)|make\s+it\s+pass|clean\s+(?:it|that)\s+up)\b/i;
+  /^\s*(?:(?:now|maintenant)\s+)?(?:fix|update|edit|change|rename|refactor|test|run|check|revert|rollback|undo|commit|apply|corrige|modifie|change|renomme|refactorise|teste|lance|verifie|annule|applique|reessaie|nettoie|also\s+(?:update|fix|add|remove|test)|ajoute\s+(?:aussi\s+)?(?:un\s+)?(?:test|type|fichier)|looks?\s+good|c'est\s+bon|try\s+again|add\s+(?:a\s+)?(?:test|unit\s+test|check|type)|make\s+it\s+pass|clean\s+(?:it|that)\s+up)\b/i;
 
 const WORK_BROWSER_RE =
-  /\b(?:open\s+(?:a\s+|the\s+)?browser|navigate\s+to|browse\s+to|click\s+(?:through|on)|fill\s+(?:out|in)\s+the\s+form|log\s+in(?:to)?\s+|scrape\s+(?:the\s+|all\s+)?|headless\s+browser|computer\s+use|use\s+the\s+browser|take\s+a\s+screenshot\s+of|automate\s+(?:in\s+)?(?:the\s+)?browser)\b/i;
+  /\b(?:open\s+(?:a\s+|the\s+)?browser|navigate\s+to|browse\s+to|click\s+(?:through|on)|fill\s+(?:out|in)\s+the\s+form|log\s+in(?:to)?\s+|scrape\s+(?:the\s+|all\s+)?|headless\s+browser|computer\s+use|use\s+the\s+browser|take\s+a\s+screenshot\s+of|automate\s+(?:in\s+)?(?:the\s+)?browser|ouvre[rz]?\s+(?:un\s+|le\s+)?navigateur|va\s+sur\s+(?:le\s+site|la\s+page)|navigue[rz]?\s+vers|remplis?\s+(?:le\s+)?formulaire|connecte[- ]toi\s+a|prends?\s+une\s+capture\s+d'ecran|automatise[rz]?\s+(?:dans\s+)?le\s+navigateur|utilise[rz]?\s+(?:l'ordinateur|le\s+navigateur))\b/i;
 
 const WORK_ORBIT_RE =
-  /\b(?:orbit\s+sandbox|isolated\s+sandbox|run\s+in\s+(?:a\s+|the\s+)?(?:sandbox|background)|background\s+(?:task|job|workflow)|autonomous\s+(?:workflow|task|agent|run)|delegate\s+(?:this|a\s+task)|launch\s+(?:a\s+)?(?:background\s+)?task|monitor\s+(?:every|until|continuously)|pause\s+(?:the\s+)?sandbox|resume\s+(?:the\s+)?sandbox)\b/i;
+  /\b(?:orbit\s+(?:sandbox|agent|mission|run|task)|isolated\s+sandbox|sandbox\s+isole|run\s+in\s+(?:a\s+|the\s+)?(?:sandbox|background|orbit)|background\s+(?:task|job|workflow)|autonomous\s+(?:workflow|task|agent|run)|delegate\s+(?:this|a\s+task|to\s+orbit)|launch\s+(?:a\s+|an\s+)?(?:background\s+|autonomous\s+|orbit\s+)?(?:task|agent|mission)|monitor\s+(?:every|until|continuously)|pause\s+(?:the\s+)?sandbox|resume\s+(?:the\s+)?sandbox|(?:lance[rz]?|demarre[rz]?|execute[rz]?|envoie[rz]?)\s+(?:un\s+|une\s+)?(?:agent(?:\s+autonome|\s+orbit)?|tache(?:\s+de\s+fond|\s+en\s+arriere-plan|\s+autonome)?|mission(?:\s+orbit)?|workflow\s+autonome|orbit)|(?:fais|faire|lance[rz]?|execute[rz]?|tourne[rz]?)\s+(?:ca\s+|cela\s+|le\s+)?en\s+arriere[- ]plan|(?:en\s+autonomie|de\s+maniere\s+autonome)|delegue[rz]?\s+(?:ca|cela|cette\s+tache|a\s+(?:un\s+agent|orbit))|surveille[rz]?\s+(?:en\s+continu|toutes\s+les)|mets?\s+en\s+pause\s+le\s+sandbox)\b/i;
 
 const WORK_CONNECTOR_NAMES_RE =
   /\b(?:slack|linear|notion|gmail|google\s+(?:calendar|drive|docs|sheets)|jira|confluence|hubspot|salesforce|stripe|airtable|asana|trello|discord|outlook|zendesk|intercom|figma|github\s+(?:issues?|prs?))\b/gi;
 
 const WORK_CONNECTOR_VERB_RE =
-  /\b(?:check|triage|sync|fetch|pull|collect|gather|summarize|send|post|file|create|update|assign|email|notify|schedule|export|audit|compile)\b/i;
+  /\b(?:check|triage|sync|fetch|pull|collect|gather|summarize|send|post|file|create|update|assign|email|notify|schedule|export|audit|compile|verifie[rz]?|trie[rz]?|synchronise[rz]?|recupere[rz]?|rassemble[rz]?|resume[rz]?|envoie[rz]?|envoyer|publie[rz]?|cree[rz]?|mets?\s+a\s+jour|assigne[rz]?|notifie[rz]?|planifie[rz]?|exporte[rz]?|audite[rz]?|compile[rz]?)\b/i;
 
 const WORK_CONTINUATION_RE =
-  /^\s*(?:keep\s+going|continue|check\s+the\s+next|export\s+(?:as|to)|pause|resume|stop\s+the\s+(?:task|sandbox|run)|add\s+that\s+to\s+the\s+(?:report|sheet|deck|task)|also\s+(?:post|send|email|export|include))\b/i;
+  /^\s*(?:keep\s+going|continue|poursuis|check\s+the\s+next|passe\s+au\s+suivant|export\s+(?:as|to)|exporte\s+(?:en|vers)|pause|mets\s+en\s+pause|resume|reprends|stop\s+the\s+(?:task|sandbox|run)|arrete\s+la\s+(?:tache|mission|sandbox)|add\s+that\s+to\s+the\s+(?:report|sheet|deck|task)|ajoute\s+ca\s+au\s+(?:rapport|tableau|document)|also\s+(?:post|send|email|export|include))\b/i;
 
 const LIVE_UI_SIGNAL_RE =
-  /\b(?:interactive\s+(?:calculator|widget|chart|graph|dashboard|timeline|flashcards?|quiz|simulator|converter|explorer|planner|budget|timer|tool|visualizer|diagram|table)|with\s+sliders?|mortgage\s+calculator|compound\s+interest\s+calculator|loan\s+calculator|roi\s+calculator|unit\s+converter|quiz\s+me|flashcards?\s+(?:for|on|to)|visuali[sz]e\s+interactively|live\s+ui|interactive\s+walkthrough)\b/i;
+  /\b(?:interactive\s+(?:calculator|widget|chart|graph|dashboard|timeline|flashcards?|quiz|simulator|converter|explorer|planner|budget|timer|tool|visualizer|diagram|table)|(?:calculatrice|calculateur|simulateur|convertisseur|quiz|graphique|tableau|widget)\s+interactif(?:ve)?|avec\s+des\s+curseurs?|cartes?\s+memoire|with\s+sliders?|mortgage\s+calculator|compound\s+interest\s+calculator|loan\s+calculator|roi\s+calculator|unit\s+converter|quiz\s+me|flashcards?\s+(?:for|on|to)|visuali[sz]e\s+interactively|visualise[rz]?\s+de\s+maniere\s+interactive|live\s+ui|interactive\s+walkthrough)\b/i;
 
 const PURE_CHAT_DEESCALATE_RE =
-  /^\s*(?:thanks?!?\s+)?(?:by\s+the\s+way|unrelated|quick\s+question|what(?:'s|\s+is|\s+are)\s+(?:the\s+)?(?:capital|weather|recipe|history|meaning|best\s+time|difference\s+between)|explain\s+(?:like\s+i'?m|how|why|what)|tell\s+me\s+(?:a\s+story|about)|write\s+(?:a\s+)?(?:poem|email|letter|essay|blog\s+post|story))\b/i;
+  /^\s*(?:(?:thanks?!?\s+|merci!?\s+)?)(?:by\s+the\s+way|au\s+fait|unrelated|hors\s+sujet|quick\s+question|question\s+rapide|what(?:'s|\s+is|\s+are)\s+(?:the\s+)?(?:capital|weather|recipe|history|meaning|best\s+time|difference\s+between)|quel(?:le)?s?\s+(?:est|sont)\s+(?:la\s+|le\s+)?(?:capitale|meteo|recette|histoire|signification|meilleur\s+moment|difference\s+entre)|explain\s+(?:like\s+i'?m|how|why|what)|explique(?:[- ]moi)?\s+(?:comment|pourquoi|ce\s+qu|simplement)|tell\s+me\s+(?:a\s+story|about)|raconte(?:[- ]moi)?|write\s+(?:a\s+)?(?:poem|email|letter|essay|blog\s+post|story)|ecris\s+(?:un\s+|une\s+)?(?:poeme|email|mail|lettre|essai|histoire))\b/i;
 
 /** Detect whether `text` includes at least one non-trivial code fence (excluding Live UI/Markdown fences). */
 export function hasCodeFenceInText(text: string | null | undefined): boolean {
@@ -329,13 +336,14 @@ function computeConfidence(winner: number, runnerUp: number): number {
  * Never mutates input or external state.
  */
 export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentDecision {
-  const text = (input.text ?? "").trim();
+  const rawText = (input.text ?? "").trim();
+  const text = normalizeIntentText(rawText);
   const recent = input.recentModes ?? [];
   const previousMode: UnifiedMode | null = recent.length > 0 ? recent[recent.length - 1] : null;
   const hasWorkspace = Boolean(input.hasWorkspaceTarget || input.hasLocalFolder || input.conversationKind === "code");
   const hasPatch = Boolean(input.hasActivePatchSession);
   const hasSandbox = Boolean(input.hasActiveSandbox);
-  const codeFences = Boolean(input.hasCodeFences || hasCodeFenceInText(text));
+  const codeFences = Boolean(input.hasCodeFences || hasCodeFenceInText(rawText));
   const codeAttachment = hasCodeAttachment(input.attachments);
   const connectorCount = input.activeConnectorCount ?? 0;
 
@@ -344,7 +352,7 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
   const codeBuildProject = CODE_BUILD_PROJECT_RE.test(text);
   const browserSignal = WORK_BROWSER_RE.test(text);
   const orbitSignal = WORK_ORBIT_RE.test(text);
-  const bgVerdict = detectBackgroundWork(text);
+  const bgVerdict = detectBackgroundWork(rawText);
   const recurringSignal = bgVerdict.kind === "recurring";
   const mentionedConnectors = distinctConnectorMentions(text);
   const multiConnectorSignal =
@@ -579,7 +587,7 @@ export function classifyUnifiedIntent(input: UnifiedIntentInput): UnifiedIntentD
  * and reloads without persisting separate mode state.
  */
 export function extractRecentModesFromHistory(
-  messages: readonly { role: string; content: string; activity?: readonly unknown[] }[],
+  messages: readonly { role: string; content: string; activity?: unknown }[],
   opts?: { conversationKind?: "chat" | "code"; maxTurns?: number },
 ): UnifiedMode[] {
   const maxTurns = opts?.maxTurns ?? 6;

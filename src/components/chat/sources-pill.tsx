@@ -153,15 +153,10 @@ function SourceRow({ source, index, audit }: { source: ClientSource; index: numb
           : {})}
         style={staggerDelay(index - 1, "tight")}
         className={cn(
-          "group/row relative flex items-center gap-2.5 rounded-card border border-border/60 bg-card p-2.5",
+          "group/row relative flex items-center gap-2.5 rounded-card border border-hairline bg-surface-2 p-2.5 shadow-elev-1",
           "motion-safe:animate-rise-in [animation-fill-mode:backwards]",
           "transition-colors duration-fast ease-out-soft",
-          // Hover is TONAL: a list row is text on the panel until the pointer
-          // reaches it, and then it takes the --accent fill (PREMIUM_AUDIT §3.3).
-          // It used to resolve into a card that rose 2px and cast `shadow-lift`,
-          // which made the bibliography the one list in the product whose rows
-          // floated off the page under the cursor.
-          "hover:border-border hover:bg-accent",
+          "hover:border-subtle hover:bg-accent",
           // The row is an <a>: it is reachable by keyboard, and the entire
           // "this is a link" treatment used to live on :hover alone.
           "focus-visible:bg-accent"
@@ -250,9 +245,9 @@ export function SourcesPill({
           // 40px under a coarse pointer, and `hit-44` pads it to the touch
           // minimum like the actions row under it (G54); it stopped at 40,
           // the one control on the turn a finger could miss.
-          "group/pill relative z-0 inline-flex h-7 items-center gap-1.5 rounded-full bg-foreground/[0.05] pl-1 pr-2.5 text-ui font-medium text-muted-foreground hover:z-10",
-          "transition-[background-color,color,transform] duration-fast ease-out-soft hover:bg-foreground/[0.09] hover:text-foreground active:scale-[0.97] motion-reduce:transition-[background-color,color]",
-          "data-[state=on]:bg-foreground/[0.09] data-[state=on]:text-foreground coarse:h-10 coarse:pl-2 hit-44"
+          "group/pill relative z-0 inline-flex h-7 items-center gap-1.5 rounded-full border border-hairline bg-surface-2 pl-1 pr-2.5 text-ui font-medium text-muted-foreground shadow-elev-1 hover:z-10",
+          "transition-[background-color,border-color,color,transform] duration-fast ease-out-soft hover:border-subtle hover:bg-surface-3 hover:text-foreground active:scale-[0.97] motion-reduce:transition-[background-color,border-color,color]",
+          "data-[state=on]:border-subtle data-[state=on]:bg-surface-3 data-[state=on]:text-foreground coarse:h-10 coarse:pl-2 hit-44"
         )}
       >
         <span className="flex" aria-hidden="true">

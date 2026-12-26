@@ -2827,6 +2827,7 @@
     overflow: clip;
     padding: 12px 16px 16px;
     border-radius: 14px;
+    border: 1px solid hsl(var(--border-hairline));
     background: hsl(var(--secondary));
   }
   /* The header (with Copy) stays at the top of the transcript while a long
@@ -2845,11 +2846,8 @@
     min-height: 36px;
     margin: -12px -16px 0;
     padding: 6px 12px 6px 16px;
-    /* 1px, not .5px. At DPR 1 a half-pixel line either rounds away or renders at
-       roughly half alpha, which against --border on a black ground leaves about
-       8% — the code block's header divider, gone. Let the token carry the
-       weight; it was re-based for this ground already. */
-    border-bottom: 1px solid hsl(var(--border));
+    /* Crisp hairline divider harmonized with the Phase 1 border ladder. */
+    border-bottom: 1px solid hsl(var(--border-hairline));
     font-size: 12px;
   }
   /* The language is a NAME ("TypeScript"), so it is set in the interface
@@ -3435,7 +3433,8 @@
        card's markdown runtime, the canvas panel's preview, the work site
        preview, the shared artifact viewer and the shared chat transcript. */
     font-size: 1rem;
-    line-height: 1.6;
+    line-height: 1.65;
+    letter-spacing: -0.004em;
     word-break: break-word;
     /* THE MEASURE (spec D13, sign-off S4). Prose fills the column at the
        narrow (640) and medium (768) widths, which are already inside the

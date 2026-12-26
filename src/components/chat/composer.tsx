@@ -2539,7 +2539,7 @@ function ComposerImpl({
     ...(skillArmed
       ? [{
           id: "skill",
-          icon: <AppIcons.skills className="size-4" />,
+          icon: <AppIcons.skills className="size-3.5" />,
           label: armedSkill?.name ?? `/${skillSlug}`,
           detail: armedSkill && !trustPermitsAutoSelection(armedSkill.trust) ? "not trusted" : undefined,
           tooltip: armedSkill
@@ -2555,7 +2555,7 @@ function ComposerImpl({
     ...(modality === "image" && !voiceActive
       ? [{
           id: "image",
-          icon: <ComposerIcons.image className="size-4" />,
+          icon: <ComposerIcons.image className="size-3.5" />,
           // No model name beside it: the model chip in the same row says it.
           label: "Create image",
           tooltip: <>{`Images made with ${resolved?.name ?? "an image model"}. Pick another one in the model menu.`}</>,
@@ -2567,7 +2567,7 @@ function ComposerImpl({
     ...(researchArmed
       ? [{
           id: "research",
-          icon: <ComposerIcons.research className="size-4" />,
+          icon: <ComposerIcons.research className="size-3.5" />,
           label: FEATURE_NAMES.research.label,
           // No depth word: Deep Field sizes itself.
           tooltip: <>{`${FEATURE_NAMES.research.description}: plans, reads the web and writes a cited report. Usually 5–15 minutes.`}</>,
@@ -3073,7 +3073,7 @@ function ComposerImpl({
         <div className="mb-2 flex">
           {/* Muted glyph on the caption rung (14px, gap-1.5): the folder is a
               label on the chip, not a state, so it does not take the accent. */}
-          <span className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border bg-card pl-2.5 pr-1 font-sans text-label font-normal text-muted-foreground motion-safe:animate-rise-in">
+          <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-subtle bg-surface-2 pl-2.5 pr-1 font-sans text-label font-normal text-muted-foreground shadow-elev-1 motion-safe:animate-rise-in">
             <AppIcons.projects aria-hidden="true" className="size-3.5" />
             <span className="sr-only">New chat in </span>
             <span className="max-w-[14rem] truncate font-medium text-foreground">{selectedProject.name}</span>
@@ -3183,7 +3183,7 @@ function ComposerImpl({
                   // fact about the draft, not an alert about it. A coral card,
                   // coral tile and coral label were the loudest object in the
                   // composer — louder than the send circle — for a quotation.
-                  "mx-4 mt-3.5 flex items-start gap-2.5 rounded-control border border-border/70 bg-secondary px-3 py-2",
+                  "mx-4 mt-3.5 flex items-start gap-2.5 rounded-control border border-hairline bg-surface-3 px-3 py-2",
                   quoteRemoving
                     ? "pointer-events-none motion-safe:animate-pop-out"
                     : "motion-safe:animate-rise-in",

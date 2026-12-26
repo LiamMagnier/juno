@@ -338,7 +338,7 @@ function IconAction({
           aria-label={label}
           aria-pressed={active}
           aria-busy={busy || undefined}
-          className={cn(active && "text-primary")}
+          className={cn(active ? "text-primary" : "text-muted-foreground hover:text-foreground")}
         >
           {busy ? (
             <Loader2 className="size-4 animate-spin" />
@@ -387,21 +387,23 @@ function TurnMeta({
   const hasCost = costUsd != null && costUsd > 0;
   if (!modelName && !hasUsage && !hasCost) return null;
   const numbers = (hasUsage || hasCost) && (
-    <span className="flex shrink-0 items-center gap-2.5">
-      {hasUsage && <span className="shrink-0 font-mono tabular-nums">{formatTokens(total)} tokens</span>}
-      {hasCost && <span className="shrink-0 font-mono tabular-nums">{formatUsd(costUsd ?? 0)}</span>}
+    <span className="flex shrink-0 items-center gap-1.5 font-mono text-label tabular-nums text-muted-foreground">
+      {hasUsage && <span className="shrink-0">{formatTokens(total)} tokens</span>}
+      {hasUsage && hasCost && <span aria-hidden className="text-ink-tertiary">·</span>}
+      {hasCost && <span className="shrink-0">{formatUsd(costUsd ?? 0)}</span>}
     </span>
   );
   return (
-    <span className="flex min-w-0 items-center gap-2.5 font-sans text-label font-normal text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-2 font-sans text-label font-normal text-muted-foreground">
       {modelName &&
         (receipt ? (
           // Its own control, beside (never inside) the numbers' tooltip: one
           // focus stop for "why this model", one for the in/out split.
           <AutoReceipt modelName={modelName} receipt={receipt} className="min-w-0" />
         ) : (
-          <span className="min-w-0 truncate">{modelName}</span>
+          <span className="min-w-0 truncate font-medium text-muted-foreground">{modelName}</span>
         ))}
+      {modelName && numbers && <span aria-hidden className="h-2.5 w-px shrink-0 bg-border/70" />}
       {numbers &&
         (hasUsage ? (
           <Tooltip>
@@ -448,7 +450,7 @@ function RegenerateMenu({ onRegenerate, currentModelId }: { onRegenerate: (o?: R
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Pressable kind="icon" size="md" aria-label="Regenerate" className="gap-0.5 data-[state=open]:control-neu data-[state=open]:text-foreground">
+            <Pressable kind="icon" size="md" aria-label="Regenerate" className="gap-0.5 text-muted-foreground hover:text-foreground data-[state=open]:control-neu data-[state=open]:text-foreground">
               <ActionIcons.refresh className="size-4" />
               <ChevronDownMini />
             </Pressable>
@@ -1700,7 +1702,7 @@ export const MessageItem = React.memo(function MessageItem({
                           aria-label="More actions"
                           disabled={branching}
                           aria-busy={branching || undefined}
-                          className="data-[state=open]:control-neu data-[state=open]:text-foreground"
+                          className="text-muted-foreground hover:text-foreground data-[state=open]:control-neu data-[state=open]:text-foreground"
                         >
                           {branching ? <Loader2 className="size-4 animate-spin" /> : <ActionIcons.more className="size-4" />}
                         </Pressable>

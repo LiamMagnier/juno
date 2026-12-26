@@ -112,6 +112,7 @@ import { recordSpend } from "@/lib/spend";
 import {
   createUnifiedHarnessTurn,
   toAdditiveActivityEvent,
+  type OrbitMissionActivityMeta,
   type UnifiedIntentDecision,
 } from "@/lib/harness";
 import { emitHarnessTraceToServer } from "@/lib/harness/adapters/trace-sink";
@@ -283,7 +284,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
     useProMode,
     skill: { skillOutcome, appliedSkill },
     untrustedContentInTurn,
-    approvals: { taskToolOn, routineToolOn, imageToolOn, skillDraftToolOn, agentConfigToolsOn, agentContext, localFolder },
+    approvals: { taskToolOn, routineToolOn, imageToolOn, skillDraftToolOn, agentConfigToolsOn, agentContext, localFolder, workspaceCodeToolsOn: approvedWorkspaceCodeTools },
     tools: { toolProviderSessions },
     system,
     baseSystemSections,
@@ -661,7 +662,8 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
           })
           .catch(() => null)
       : null;
-    const canAttachWorkspaceCodeTools = !localFolder && !artifactEditTarget && Boolean(userMessageId);
+    const canAttachWorkspaceCodeTools =
+      Boolean(approvedWorkspaceCodeTools) && !localFolder && !artifactEditTarget && Boolean(userMessageId);
     const unifiedHarness = createUnifiedHarnessTurn({
       runId: generationId,
       sessionId: conversationId,
@@ -687,7 +689,10 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       traceSink: emitHarnessTraceToServer,
       onActivity: (event) => sendActivity(toAdditiveActivityEvent(event)),
     });
-    const workspaceCodeToolsOn = canAttachWorkspaceCodeTools && unifiedHarness.decision.mode === "code";
+    // Model-driven escalation: attach workspace_* tools on EVERY eligible saved
+    // turn (not gated behind regex classification) so the LLM itself can decide
+    // to spin up a multi-file Code project in any language.
+    const workspaceCodeToolsOn = canAttachWorkspaceCodeTools;
     await unifiedHarness.prepare(generationController.signal).catch((err) => {
       console.warn("[chat] unified harness prepare skipped", err instanceof Error ? err.message : String(err));
     });
@@ -727,6 +732,41 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       localFolder,
       workspaceCodeToolsOn,
       workspaceTitle: convoWorkspace.codeWorkspaceName ?? (convoTitle && convoTitle !== "New chat" ? convoTitle : null),
+      onWorkspaceEntered: (info) => {
+        unifiedHarness.promoteMode("code", "model_enter_code_workspace", {
+          title: `Code Workspace · ${info.title}`,
+          detail: info.stack ? `${info.stack} · multi-file project workspace` : "Multi-file Code Workspace opened by model",
+        });
+      },
+      onOrbitMissionStarted: (session) => {
+        const statusMap: Record<string, OrbitMissionActivityMeta["status"]> = {
+          queued: "queued",
+          preparing: "queued",
+          running: "running",
+          waiting_input: "waiting_approval",
+          waiting_approval: "waiting_approval",
+          paused: "paused",
+          completed: "completed",
+          failed: "failed",
+          cancelled: "cancelled",
+        };
+        const status: OrbitMissionActivityMeta["status"] = statusMap[session.status] ?? "queued";
+        const runsLocal = session.requestedTarget === "local";
+        unifiedHarness.promoteMode("work", "model_orbit_delegation", {
+          title: `Orbit mission · ${session.title}`,
+          detail: runsLocal ? "Running on your Mac" : "Running in isolated Orbit sandbox",
+          orbitMission: {
+            sessionId: session.id,
+            title: session.title,
+            status,
+            where: runsLocal ? "Runs on your Mac." : "Runs in the cloud.",
+            orbitUrl: `/work/${session.id}`,
+            agentName: agentContext?.agent.name ?? null,
+            activeStep: null,
+            sandboxPosture: runsLocal ? "Mac host" : "Isolated sandbox",
+          },
+        });
+      },
       plan,
       generatedAttachmentIds,
       // Auto's receipt says which image model made the picture (G04). The

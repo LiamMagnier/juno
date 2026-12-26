@@ -10,13 +10,16 @@ import {
   GitCompare,
   ListChecks,
   Loader2,
+  PanelRightOpen,
   Terminal,
   XCircle,
 } from "@/components/ui/icons";
+import { OrbitInlineMissionCard } from "@/components/agents/orbit-inline-mission-card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type {
   FoldedStreamTechnicalState,
+  HarnessTransitionView,
   PatchStreamView,
   PlanStreamView,
   VerificationStreamView,
@@ -312,7 +315,54 @@ export function PatchSummaryCard({
   );
 }
 
-/** Combined inline container for folded Plan / Test / Patch stream cards. */
+/** Calm, minimalist 1-line mode transition bar when the harness escalates into Code or Orbit. */
+export function HarnessModeTransitionBar({
+  transition,
+  fileCount,
+  onOpenWorkspace,
+}: {
+  transition: HarnessTransitionView;
+  fileCount?: number;
+  onOpenWorkspace?: () => void;
+}) {
+  const isCode = transition.mode === "code";
+  return (
+    <div
+      data-ws-mode-transition={transition.mode}
+      data-model-chosen={transition.modelChosen ? "true" : "false"}
+      className="flex min-h-9 items-center gap-2.5 rounded-panel border border-hairline bg-surface-2 px-3 py-1.5 shadow-elev-1"
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-2 shrink-0 rounded-full",
+          isCode ? "bg-primary" : "bg-success",
+        )}
+      />
+      <span className="shrink-0 text-label font-medium text-foreground">{transition.label}</span>
+      <span aria-hidden="true" className="text-ink-tertiary">·</span>
+      <span className="min-w-0 flex-1 truncate text-caption text-muted-foreground">
+        {fileCount && fileCount > 0 && isCode
+          ? `${fileCount} ${fileCount === 1 ? "file" : "files"} in workspace`
+          : transition.detail}
+      </span>
+      {isCode && onOpenWorkspace && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onOpenWorkspace}
+          className="h-7 shrink-0 gap-1.5 px-2 text-caption text-muted-foreground hover:text-foreground"
+        >
+          <PanelRightOpen className="size-3.5" aria-hidden />
+          <span>Open workspace</span>
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Combined inline container for folded Mode / Orbit Mission / Plan / Test / Patch stream cards. */
 export function StreamingTechnicalTray({
   state,
   onApprovePlan,
@@ -329,8 +379,45 @@ export function StreamingTechnicalTray({
   className?: string;
 }) {
   if (!state.hasTechnicalContent) return null;
+  const orbitMissions = state.orbitMissions ?? [];
+  const uniqueFiles = new Set<string>();
+  for (const patch of state.patches) {
+    for (const f of patch.files) uniqueFiles.add(f.path);
+  }
+  const openWorkspaceFromTray = () => {
+    const firstPath = state.patches[state.patches.length - 1]?.files[0]?.path;
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("juno:open-workspace-pane", {
+          detail: { tab: state.modeTransition?.suggestedPaneTab ?? "files", path: firstPath },
+        }),
+      );
+    } else {
+      onOpenDiff?.(firstPath);
+    }
+  };
   return (
     <div className={cn("my-2 space-y-2", className)} data-ws-technical-tray="">
+      {state.modeTransition && (state.modeTransition.mode === "code" || orbitMissions.length === 0) && (
+        <HarnessModeTransitionBar
+          transition={state.modeTransition}
+          fileCount={uniqueFiles.size}
+          onOpenWorkspace={state.modeTransition.mode === "code" ? openWorkspaceFromTray : undefined}
+        />
+      )}
+      {orbitMissions.map((mission) => (
+        <OrbitInlineMissionCard
+          key={mission.sessionId}
+          sessionId={mission.sessionId}
+          title={mission.title}
+          status={mission.status}
+          where={mission.where}
+          orbitUrl={mission.orbitUrl}
+          agentName={mission.agentName}
+          activeStep={mission.activeStep}
+          sandboxPosture={mission.sandboxPosture}
+        />
+      ))}
       {state.plans.map((plan) => (
         <PlanStreamCard
           key={plan.planId}

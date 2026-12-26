@@ -66,13 +66,13 @@ export function PrivateChatToggle({
           disabled={disabled}
           onClick={onToggle}
           className={cn(
-            "hit-44 relative inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-control text-ui font-medium outline-none",
-            "transition-[background-color,color,transform] duration-base ease-out-soft active:scale-[0.97] active:duration-press",
+            "hit-44 relative inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full text-ui font-medium outline-none",
+            "transition-[background-color,border-color,color,transform] duration-base ease-out-soft active:scale-[0.97] active:duration-press",
             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             "disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-colors motion-reduce:active:scale-100",
             active
-              ? "bg-foreground/10 ps-3 pe-[9px] text-foreground ring-1 ring-inset ring-foreground/10 hover:bg-foreground/15"
-              : "w-9 text-foreground hover:bg-accent"
+              ? "border border-subtle bg-surface-3 ps-3 pe-2.5 text-foreground shadow-elev-1 hover:border-strong hover:bg-accent"
+              : "w-9 border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >
           {active ? (

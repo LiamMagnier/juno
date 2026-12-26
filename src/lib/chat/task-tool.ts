@@ -326,6 +326,10 @@ export type TaskOutcome =
       where: string | null;
       /** This message's task already existed; nothing new was started. */
       replay: boolean;
+      /** Created/replayed WorkSession id for live Orbit card linking. */
+      sessionId?: string;
+      /** Relative app path to inspect the live Orbit/Work run. */
+      orbitUrl?: string;
     }
   | { status: "not_started"; reason: string; message: string };
 
@@ -429,6 +433,8 @@ export function describeTaskOutcome(outcome: TaskOutcome): ToolExecution {
       text: JSON.stringify({
         status: "started",
         title: outcome.title,
+        ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
+        ...(outcome.orbitUrl ? { orbitUrl: outcome.orbitUrl } : {}),
         ...(outcome.where ? { runs: outcome.where } : {}),
         ...(outcome.replay ? { note: "This message's task was already started. Nothing new was started." } : {}),
         instruction:
@@ -928,7 +934,15 @@ async function startTask(
     .findFirst({ where: { id: session.id, userId: user.id } })
     .catch(() => null);
   if (current && current.status !== "draft") ctx.onStarted?.(serializers.serializeSession(current));
-  return { status: "started", title: current?.title ?? session.title, where, replay: alreadyStarted };
+  const resolvedId = current?.id ?? session.id;
+  return {
+    status: "started",
+    title: current?.title ?? session.title,
+    where,
+    replay: alreadyStarted,
+    sessionId: resolvedId,
+    orbitUrl: `/work/${resolvedId}`,
+  };
 }
 
 /**

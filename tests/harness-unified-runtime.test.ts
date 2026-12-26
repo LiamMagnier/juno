@@ -239,6 +239,91 @@ test("production turn pipeline, unified /chat/[id] route, and ChatView satisfy w
   assert.match(toolsSrc, /createDbWorkspaceCodeStore/);
 });
 
+test("model-driven mid-turn promotion escalates a chat turn into Code Workspace or Orbit Work live", async () => {
+  const emitted: ClientActivityEvent[] = [];
+  let seq = 0;
+
+  // 1. Plain chat turn that the model itself escalates into Code Workspace via workspace_write_file
+  const codeHarness = createUnifiedHarnessTurn({
+    runId: "gen_model_code",
+    sessionId: "conv_model_code",
+    modelId: "anthropic:claude-sonnet-4-6",
+    message: "Can you help me build something awesome for my bakery?",
+    history: [{ role: "USER", content: "Can you help me build something awesome for my bakery?" }],
+    workspaceToolsOn: true,
+    onActivity: (ev) => {
+      seq += 1;
+      emitted.push({ ...toAdditiveActivityEvent(ev), id: `m_${seq}`, createdAt: "2026-12-26T14:00:00.000Z" });
+    },
+  });
+
+  await codeHarness.prepare(new AbortController().signal);
+  assert.equal(codeHarness.decision.mode, "chat");
+  assert.equal(codeHarness.activeMode, "chat");
+  assert.equal(emitted.length, 0, "starts quiet in chat before model chooses a tool");
+
+  codeHarness.observeStreamEffect({
+    kind: "tool_call",
+    server: "Alevr",
+    name: "enter_code_workspace",
+    callId: "call_enter_1",
+  });
+  assert.equal(codeHarness.activeMode, "code");
+  const codeMeta = readUnifiedHarnessActivityMeta(emitted);
+  assert.ok(codeMeta);
+  assert.equal(codeMeta.mode, "code");
+  assert.equal(codeMeta.escalatedFrom, "chat");
+  assert.equal(codeMeta.modelChosen, true);
+  assert.equal(codeMeta.autoOpenPane, true);
+
+  // 2. Plain chat turn that the model itself delegates to Orbit via start_task + promoteMode
+  const workEvents: ClientActivityEvent[] = [];
+  const workHarness = createUnifiedHarnessTurn({
+    runId: "gen_model_work",
+    sessionId: "conv_model_work",
+    modelId: "anthropic:claude-sonnet-4-6",
+    message: "Occupe-toi de tout ça pendant que je suis en réunion",
+    history: [{ role: "USER", content: "Occupe-toi de tout ça pendant que je suis en réunion" }],
+    taskToolOn: true,
+    onActivity: (ev) => {
+      seq += 1;
+      workEvents.push({ ...toAdditiveActivityEvent(ev), id: `w_${seq}`, createdAt: "2026-12-26T14:01:00.000Z" });
+    },
+  });
+
+  await workHarness.prepare(new AbortController().signal);
+  assert.equal(workHarness.activeMode, "chat");
+
+  workHarness.promoteMode("work", "model_orbit_delegation", {
+    title: "Orbit mission · Veille concurrentielle",
+    detail: "Running in isolated Orbit sandbox",
+    orbitMission: {
+      sessionId: "ws_orbit_42",
+      title: "Veille concurrentielle",
+      status: "running",
+      where: "Runs in the cloud.",
+      orbitUrl: "/work/ws_orbit_42",
+      sandboxPosture: "Isolated sandbox",
+    },
+  });
+
+  assert.equal(workHarness.activeMode, "work");
+  const workMeta = readUnifiedHarnessActivityMeta(workEvents);
+  assert.ok(workMeta);
+  assert.equal(workMeta.mode, "work");
+  assert.equal(workMeta.harnessMode, "orbit");
+  assert.equal(workMeta.modelChosen, true);
+  const foldedWork = foldActivityStreamEvents(workEvents);
+  assert.equal(foldedWork.modeTransition?.mode, "work");
+  assert.equal(foldedWork.orbitMissions?.length, 1);
+  assert.equal(foldedWork.orbitMissions?.[0].sessionId, "ws_orbit_42");
+  assert.equal(foldedWork.orbitMissions?.[0].orbitUrl, "/work/ws_orbit_42");
+
+  // 3. run-turn.ts attaches workspaceCodeToolsOn without gating behind decision.mode === "code"
+  const runTurnSrc = readSource("src/lib/chat/turn/run-turn.ts");
+  assert.doesNotMatch(runTurnSrc, /const workspaceCodeToolsOn\s*=\s*canAttachWorkspaceCodeTools\s*&&\s*unifiedHarness\.decision\.mode\s*===\s*"code"/);
+});
+
 test("project workspace volatile guidance directs the model to multi-file workspace tools instead of single-file HTML artifacts", () => {
   const decision = classifyUnifiedIntent({
     text: "no use code like i want a real project",

@@ -103,6 +103,7 @@ export function composeTurnSystem({
   roomSetup,
   roomMessageId,
   localFolder = null,
+  workspaceCodeToolsOn = false,
   recentModes,
   explicitModeOverride = null,
 }: {
@@ -135,6 +136,8 @@ export function composeTurnSystem({
   roomMessageId: string | null;
   /** The Mac folder this turn works in, when it carries the folder tools. */
   localFolder?: LocalFolderGrant | null;
+  /** True when multi-file Code Workspace tools are available for model-driven escalation. */
+  workspaceCodeToolsOn?: boolean;
   /** Prior turn modes for smooth mid-conversation escalation in the unified harness. */
   recentModes?: readonly UnifiedMode[];
   /** Optional explicit override when a surface requests a specific unified mode. */
@@ -161,6 +164,7 @@ export function composeTurnSystem({
     projectContext: promptContext,
     untrustedContent: untrustedContentInTurn,
     taskHandoff: taskToolOn,
+    workspaceCodeTools: workspaceCodeToolsOn && legacyChatClientForOrigin(input) === "web",
     routineProposals: routineToolOn,
     imageGeneration: imageToolOn,
     skillDrafts: skillDraftToolOn,
@@ -252,7 +256,7 @@ export function composeTurnSystem({
   });
   const volatileHarnessContext = buildVolatileHarnessGuidance(unifiedIntent, {
     hasLocalFolder: !!localFolder,
-    workspaceToolsOn: unifiedIntent.mode === "code" && !localFolder && !artifactEditTarget,
+    workspaceToolsOn: workspaceCodeToolsOn && !localFolder && !artifactEditTarget,
     taskToolOn,
     routineToolOn,
   });

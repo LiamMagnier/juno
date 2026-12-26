@@ -111,7 +111,7 @@ export function HomeField({ visible = true, calm = false }: { visible?: boolean;
       data-calm={calm ? "" : undefined}
       className={cn(
         "alv chat-home__field [&.alv]:bg-transparent [@media(max-width:760px)]:hidden",
-        visible ? "opacity-[0.55]" : "opacity-0",
+        visible ? "opacity-[0.38] dark:opacity-[0.45]" : "opacity-0",
       )}
     >
       <div className="absolute inset-0" style={FIELD_HORIZON_STYLE}>

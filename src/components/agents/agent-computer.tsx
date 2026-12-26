@@ -478,14 +478,14 @@ export function AgentComputerOverlay({
       </div>
       {session.error ? <div role="alert" className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-field border border-destructive/20 bg-destructive/5 px-4 py-3 text-ui"><span>{session.error}</span><Button type="button" size="sm" variant="outline" onClick={() => void session.refresh()}>Check again</Button></div> : null}
 
-      <div className="flex min-h-0 flex-1 items-center justify-center px-5 pb-5">
+      <div className="@container/overlay flex min-h-0 flex-1 items-center justify-center px-5 pb-5">
         <div
           className={cn(
             "w-full",
-            // Beside the screen on a wide window, the terminal takes 22rem and
-            // a 1rem gap; the screen keeps its height inside the viewport.
+            // Beside the screen on a wide container, the side inspector takes 23rem;
+            // uses container queries instead of viewport `lg:`.
             terminalRunId
-              ? "max-w-[min(100%,calc((100dvh-14rem)*1.6))] lg:max-w-[min(100%,calc((100dvh-11rem)*1.6+23rem))]"
+              ? "max-w-[min(100%,calc((100dvh-14rem)*1.6))] @[60rem]/overlay:max-w-[min(100%,calc((100dvh-11rem)*1.6+23rem))]"
               : "max-w-[min(100%,calc((100dvh-11rem)*1.6))]"
           )}
         >
@@ -499,7 +499,7 @@ export function AgentComputerOverlay({
             ]}
             ariaLabel={`Show ${agent.name}’s screen, terminal, or steps`}
             size="sm"
-            className="mb-3 w-full max-w-[22rem] lg:hidden"
+            className="mb-3 w-full max-w-[22rem] @[60rem]/overlay:hidden"
           />
           <div className="flex gap-4">
             <div
@@ -507,9 +507,9 @@ export function AgentComputerOverlay({
                 // Cut from --shadow-ink, never --foreground: a foreground-tinted
                 // shadow is a light glow on the dark theme.
                 "min-w-0 flex-1 overflow-hidden rounded-panel bg-muted shadow-[0_30px_80px_-20px_hsl(var(--shadow-ink)/0.35)]",
-                // On a narrow screen the terminal/activity tab hides the screen without
+                // On a narrow container the terminal/activity tab hides the screen without
                 // unmounting it, so the live view stays connected.
-                pane !== "screen" && "max-lg:hidden",
+                pane !== "screen" && "hidden @[60rem]/overlay:block",
                 // The ring is the one sign of who drives: it eases between
                 // watching and control on the motion tokens, and snaps when
                 // motion is reduced.
@@ -556,13 +556,13 @@ export function AgentComputerOverlay({
                   }}
                 />
               ) : (
-                <Poster agent={agent} computer={computer} status={status} />
+                <ComputerPoster agent={agent} computer={computer} status={status} />
               )}
             </div>
             <div
               className={cn(
-                "relative flex min-w-0 flex-col gap-2 lg:w-[23rem] lg:shrink-0",
-                pane !== "screen" ? "max-lg:h-[min(60dvh,34rem)] max-lg:flex-1" : "max-lg:hidden"
+                "relative flex min-w-0 flex-col gap-2 @[60rem]/overlay:w-[23rem] @[60rem]/overlay:shrink-0",
+                pane !== "screen" ? "h-[min(60dvh,34rem)] flex-1 @[60rem]/overlay:h-auto @[60rem]/overlay:flex-none" : "hidden @[60rem]/overlay:flex"
               )}
             >
               <SegmentedControl
@@ -574,7 +574,7 @@ export function AgentComputerOverlay({
                 ]}
                 ariaLabel={`Inspect ${agent.name}’s terminal or steps`}
                 size="sm"
-                className="hidden shrink-0 lg:grid"
+                className="hidden shrink-0 @[60rem]/overlay:grid"
               />
               <div className="relative min-h-0 flex-1">
                 {(pane === "terminal" || (pane === "screen" && sideTab === "terminal")) ? (
@@ -727,7 +727,7 @@ export function AgentComputerOverlay({
  * computer's ~/work/inbox (the server checks the size, the name and the
  * plan, and works while the person has control).
  */
-function AddFileButton({ busy, disabled, onFile }: { busy: boolean; disabled: boolean; onFile: (file: File) => void }) {
+export function AddFileButton({ busy, disabled, onFile }: { busy: boolean; disabled: boolean; onFile: (file: File) => void }) {
   const input = React.useRef<HTMLInputElement>(null);
   return (
     <>
@@ -766,7 +766,7 @@ function parentFolder(path: string): string | null {
   return trimmed.slice(0, trimmed.lastIndexOf("/")) || null;
 }
 
-function FilesBrowser({
+export function FilesBrowser({
   agentId,
   folder,
   loading,
@@ -860,7 +860,7 @@ function FilesBrowser({
   );
 }
 
-function Poster({
+export function ComputerPoster({
   agent,
   computer,
   status,

@@ -14,4 +14,4 @@
 
  */
 export const USER_BUBBLE_CLASS =
-  "conversation-user-bubble whitespace-pre-wrap px-4 py-2.5 text-reading";
+  "conversation-user-bubble whitespace-pre-wrap px-[18px] py-2.5 text-reading";

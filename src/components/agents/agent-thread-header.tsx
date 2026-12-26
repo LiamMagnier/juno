@@ -88,7 +88,9 @@ export function AgentThreadHeader({
             taskTitle ? { ...agent, task: agent.task ? { ...agent.task, title: taskTitle } : agent.task } : agent,
             state
           );
-  const computerFeatureOn = agent.computer != null;
+  const computerFeatureOn = agent.computer != null || agent.executionTarget === "mac";
+  const machineOpen = activePanelTab === "machine" || activePanelTab === "computer";
+  const computerAwake = agent.computer?.enabled && agent.computer.status === "awake";
 
   const run = async (label: string, action: () => Promise<{ kind: string; message?: string }>) => {
     const res = await action();
@@ -181,23 +183,34 @@ export function AgentThreadHeader({
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1">
           {computerFeatureOn ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   type="button"
-                  size="icon-sm"
+                  size="sm"
                   variant="ghost"
-                  aria-label={`${agent.name}’s computer`}
-                  aria-pressed={activePanelTab === "computer"}
-                  onClick={() => onTogglePanel?.("computer")}
-                  className={cn("text-muted-foreground hover:text-foreground", activePanelTab === "computer" && "bg-selected text-foreground")}
+                  aria-label={`${agent.name}’s live machine`}
+                  aria-pressed={machineOpen}
+                  onClick={() => onTogglePanel?.("machine")}
+                  className={cn(
+                    "h-8 gap-1.5 rounded-full border border-transparent px-2.5 text-caption text-muted-foreground hover:bg-accent hover:text-foreground",
+                    machineOpen && "border-[hsl(var(--border-hairline))] bg-[hsl(var(--surface-2))] text-foreground",
+                  )}
                 >
-                  <Monitor className="size-4" aria-hidden="true" />
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      computerAwake ? "bg-success" : agent.executionTarget === "mac" ? "bg-presence" : "bg-muted-foreground/45",
+                    )}
+                  />
+                  <Monitor className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="hidden @[32rem]/bar:inline">Machine</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Computer</TooltipContent>
+              <TooltipContent>{machineOpen ? "Hide live machine" : "Open live machine"}</TooltipContent>
             </Tooltip>
           ) : null}
           {/* One quiet row of icons, like the chat header's: the profile

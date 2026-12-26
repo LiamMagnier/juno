@@ -266,7 +266,7 @@ export function OrbitComputers({
           </button>
         ) : null}
       </div>
-      <ul className="nest-card nest-p-1 flex flex-col border border-foreground/[0.08] bg-card">
+      <ul className="nest-card nest-p-1 flex flex-col border border-[hsl(var(--border-hairline))] bg-[hsl(var(--surface-2))]">
         <MachineRow
           kind="cloud"
           // Without cloud desktops on this server the agents still work in the

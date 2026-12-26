@@ -56,15 +56,18 @@ import { AGENT_STATE_NAMES, PRODUCT_NAME } from "@/lib/brand/names";
 import { COMPUTER_POLICY_CONTROL_LABEL } from "@/lib/computer/access-copy";
 
 /**
- * `profile` is the agent's profile in the chat's side slot; `computer` is its
- * computer, full screen over the thread (docs/design/agents-rework/DIRECTION.md).
+ * `profile` is the agent's profile in the chat's side slot; `machine` is the
+ * Split-Canvas Live Machine Pane; `computer` is preserved for full-screen /
+ * legacy deep links (`?agent=computer`).
  */
-export type AgentPanelTab = "profile" | "computer";
+export type AgentPanelTab = "profile" | "machine" | "computer";
 
 /** Old links said `now`, `setup`, `goals`…: every one of them now means the profile. */
 export function normalizeAgentPanelTab(raw: string | null | undefined): AgentPanelTab | null {
   if (!raw) return null;
-  return raw === "computer" ? "computer" : "profile";
+  if (raw === "machine") return "machine";
+  if (raw === "computer") return "computer";
+  return "profile";
 }
 
 /** Composer focus, for "Message": the profile's one invitation is to talk. */

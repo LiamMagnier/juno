@@ -537,6 +537,20 @@ test("FREE never carries the tool; an absent plan reads as not FREE while the ro
   assert.equal(chatTaskToolEnabled({ ...OPEN }), true);
 });
 
+test("describeTaskOutcome forwards Orbit sessionId and orbitUrl when present", () => {
+  const started = describeTaskOutcome({
+    status: "started",
+    title: "Competitor audit",
+    where: "Runs in the cloud.",
+    replay: false,
+    sessionId: "ws_123",
+    orbitUrl: "/work/ws_123",
+  });
+  const parsed = JSON.parse(started.text) as Record<string, string>;
+  assert.equal(parsed.sessionId, "ws_123");
+  assert.equal(parsed.orbitUrl, "/work/ws_123");
+});
+
 test("the receipt's status decides the refusal before the broker's sentence does", () => {
   assert.equal(approvalRefusalReason("Something else entirely.", "denied"), "declined");
   assert.equal(approvalRefusalReason("Something else entirely.", "expired"), "approval_expired");
@@ -566,7 +580,7 @@ test("the approval waits on the turn signal with the per-call card; the timer st
   assert.ok(authorize > 0 && authorized > authorize && timer > authorized && dispatch > timer, "authorise → onAuthorized → timer → dispatch");
   // The broker waits on the turn signal, never on the timed one.
   const call = source.slice(authorize, source.indexOf("});", authorize));
-  assert.match(call, /\n\s+signal,\n/);
+  assert.match(call, /\r?\n\s+signal,\r?\n/);
   assert.doesNotMatch(call, /bounded/);
   // Outside content is read when the call happens: a page fetched two rounds ago counts.
   assert.match(source, /const taint = ctx\.untrustedNow\?\.\(\) \?\? \{ untrusted: ctx\.untrustedContent, hostile: false \};/);

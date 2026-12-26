@@ -311,7 +311,7 @@ function ScopeCardBody({
       data-revising={revising || undefined}
       className={cn(
         "rf-scope @container/scope relative text-card-foreground transition-opacity duration-base ease-out-soft",
-        !embedded && "rounded-card border border-border/70 bg-card",
+        !embedded && "my-3 rounded-panel border border-hairline bg-surface-2 shadow-elev-1",
         revising && "opacity-60",
       )}
     >
@@ -529,7 +529,7 @@ function ScopeCardBody({
         </div>
       </div>
 
-      <footer className={cn("sticky bottom-0 z-[1] space-y-2 border-t px-4 py-3 @[28rem]/scope:static", embedded ? "border-[var(--rf-line)] bg-background" : "rounded-b-card border-border/60 bg-card")}>
+      <footer className={cn("sticky bottom-0 z-[1] space-y-2 border-t px-4 py-3 @[28rem]/scope:static", embedded ? "border-hairline bg-surface-2" : "rounded-b-panel border-hairline bg-surface-2")}>
         {estimate && <PhraseWithArgs spec={estimateLine(estimate)} className="block text-caption text-muted-foreground" />}
         {notify && (
           <div className="flex flex-wrap items-center gap-2 text-caption text-muted-foreground">

@@ -369,39 +369,48 @@
    edge, no border; a tone under the pointer and while open. */
 .composer-model-chip {
   /* The row's one height and one chip (owner, 15 Nov 2026): 36px like the
-     +, the mic and the disc, on the 4px grid; the name in the full ink so
-     it leads the quieter chips beside it. */
+     +, the mic and the disc, on the 4px grid; medium optical weight so the
+     selected model leads quietly without visual noise. */
   height: 36px;
   gap: 6px;
   padding: 0 10px 0 12px;
   border-radius: 999px;
-  font-size: 14px;
-  font-weight: 400;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.006em;
   color: hsl(var(--foreground));
 }
 .composer-model-chip > svg,
 .composer-model-chip__effort {
   color: hsl(var(--muted-foreground));
+  font-weight: 400;
 }
 .composer-model-chip > svg {
-  width: 16px;
-  height: 16px;
-  opacity: 1;
+  width: 15px;
+  height: 15px;
+  opacity: 0.78;
 }
 @media (hover: hover) and (pointer: fine) {
   .composer-model-chip:hover {
-    background-color: hsl(var(--foreground) / 0.045);
+    background-color: hsl(var(--surface-3));
+    border-color: hsl(var(--border-hairline));
     color: hsl(var(--foreground));
+  }
+  .composer-model-chip:hover > svg {
+    opacity: 1;
   }
 }
 .composer-model-chip[data-state="open"],
 .composer-model-chip:active {
-  background-color: hsl(var(--foreground) / 0.085);
+  background-color: hsl(var(--surface-3));
+  border-color: hsl(var(--border-subtle));
   color: hsl(var(--foreground));
 }
 .dark .composer-model-chip[data-state="open"],
 .dark .composer-model-chip:active {
-  background-color: hsl(0 0% 100% / 0.09);
+  background-color: hsl(var(--surface-3));
+  border-color: hsl(var(--border-subtle));
 }
 @media (pointer: coarse) {
   .composer-model-chip {
@@ -426,7 +435,7 @@
   grid-row: 1;
   align-self: end;
   padding-top: 56px;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 /* The greeting and incognito's taller header share one cell to cross-fade;
    each rests on the cell's floor, so the short one never floats in the tall
@@ -444,8 +453,8 @@
 }
 /* The homepage's editorial serif display voice, fluidly keyed to the column. */
 .chat-home__title {
-  font-size: clamp(2.125rem, 1.5rem + 2.2cqi, 3.125rem);
-  line-height: 1.08;
+  font-size: clamp(2rem, 1.45rem + 2cqi, 2.75rem);
+  line-height: 1.12;
   letter-spacing: -0.025em;
   font-optical-sizing: auto;
   font-variation-settings: "opsz" 48;

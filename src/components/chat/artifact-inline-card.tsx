@@ -517,8 +517,8 @@ export function ArtifactInlineCard({
         // `@container`: the header below lays out by the card's own width — it
         // sits in a transcript that can be 412px wide beside a canvas at any
         // window width, and `sm:` was asking the window.
-        "@container group/art my-5 w-full overflow-hidden rounded-card border border-border/60 bg-card",
-        "transition-colors duration-fast ease-out-soft hover:border-border",
+        "@container group/art my-5 w-full overflow-hidden rounded-card border border-hairline bg-surface-2 shadow-elev-1",
+        "transition-[border-color,box-shadow] duration-fast ease-out-soft hover:border-subtle",
         "motion-safe:animate-rise-in [animation-fill-mode:backwards]"
       )}
     >

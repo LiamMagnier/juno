@@ -93,6 +93,7 @@ export async function resolveApprovals({
     ),
     lockdown: !!settings?.lockdownMode,
     planHasWorkModel: cheapestWorkModel(MODEL_LIST, plan) !== null,
+    plan,
   };
   const taskToolOn = chatTaskToolEnabled({
     ...taskGate,
@@ -188,6 +189,26 @@ export async function resolveApprovals({
   const localFolder = localFolderOn ? (input.localFolder ?? null) : null;
 
   /*
+   * Model-driven multi-file Code Workspace tools (`enter_code_workspace` +
+   * `workspace_*`): offered on every eligible saved agentic turn (not gated
+   * behind a regex) so the model itself can escalate seamlessly from Chat to
+   * a real multi-file project workspace in any language. Constant across turns
+   * in a conversation so the cached system prompt prefix stays 100% stable.
+   */
+  const workspaceCodeToolsOn =
+    !localFolder &&
+    !taskGate.privateMode &&
+    !taskGate.voiceMode &&
+    !artifactEdit &&
+    !researchActive &&
+    typeof userMessageId === "string" &&
+    userMessageId.length > 0 &&
+    !!modelInfo.agenticTools &&
+    taskGate.functionToolsReachModel &&
+    !taskGate.lockdown &&
+    skillKeepsUnlistedSurfaces(appliedSkill);
+
+  /*
    * Whether the model may draft a recurring routine for the person to confirm
    * (src/lib/chat/routine-tool.ts). The task gate's conditions, a client that
    * draws the card (the web only for now: a native app would show a reply
@@ -271,6 +292,7 @@ export async function resolveApprovals({
     turnAgentId,
     agentContext,
     localFolder,
+    workspaceCodeToolsOn,
   };
 }
 

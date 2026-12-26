@@ -64,6 +64,10 @@ const WorkspaceRightPane = nextDynamic(
   () => import("@/components/workspace/workspace-right-pane").then((m) => m.WorkspaceRightPane),
   { ssr: false },
 );
+const OrbitMachinePane = nextDynamic(
+  () => import("@/components/agents/orbit-machine-pane").then((m) => m.OrbitMachinePane),
+  { ssr: false },
+);
 import "@/components/workspace/workspace-pane.css";
 import { PromoteCodeProvider, type PromoteCodeBlockRequest } from "@/components/chat/markdown";
 import {
@@ -289,9 +293,16 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
   const [agentPanelTab, setAgentPanelTab] = React.useState<AgentPanelTab | null>(() =>
     normalizeAgentPanelTab(searchParams?.get("agent"))
   );
+  const [computerFullscreenOpen, setComputerFullscreenOpen] = React.useState(false);
   React.useEffect(() => {
     setAgentPanelTab(normalizeAgentPanelTab(searchParams?.get("agent")));
   }, [searchParams]);
+  React.useEffect(() => {
+    if (!agentPanelTab) setComputerFullscreenOpen(false);
+  }, [agentPanelTab]);
+  React.useEffect(() => {
+    setComputerFullscreenOpen(false);
+  }, [agent?.id]);
 
   const setAgentTab = React.useCallback((next: AgentPanelTab | null) => {
     setAgentPanelTab(next);
@@ -1442,9 +1453,20 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
     return formatUnifiedModePill(derivedUnifiedIntent);
   }, [derivedUnifiedIntent, streamedHarnessMeta]);
 
-  const hasWorkspacePaneContent = Boolean(patchSession || foldedTechnical.hasTechnicalContent);
-  /** A panel holds the right column: the canvas, a file, or the unified workspace pane. */
-  const sidePanelOpen = !!openArtifact || !!openDocument || (workspacePane.open && hasWorkspacePaneContent);
+  const hasWorkspacePaneContent = Boolean(
+    patchSession || foldedTechnical.hasTechnicalContent || streamedHarnessMeta?.mode === "code"
+  );
+  const orbitMachineOpen = Boolean(
+    agent &&
+      !privateMode &&
+      !openArtifact &&
+      !openDocument &&
+      !workspacePane.open &&
+      (agentPanelTab === "machine" || agentPanelTab === "computer")
+  );
+  /** A panel holds the right column: the canvas, a file, the unified workspace pane, or the Orbit live machine pane. */
+  const sidePanelOpen =
+    !!openArtifact || !!openDocument || (workspacePane.open && hasWorkspacePaneContent) || orbitMachineOpen;
 
   // Reset patch workspace and auto-open gate when navigating across conversations,
   // then hydrate any persisted multi-file PatchSession for this conversation.
@@ -1531,8 +1553,11 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
 
     const hasStreamedPatch = foldedTechnical.patches.length > 0;
     const hasStreamedVerification = foldedTechnical.verifications.length > 0;
+    const hasModelCodeEscalation = Boolean(
+      streamedHarnessMeta?.mode === "code" && streamedHarnessMeta.autoOpenPane
+    );
     const hasOrbitAutoOpen = liveTaskCount > 0 && Boolean(streamedHarnessMeta?.autoOpenPane);
-    if (!hasStreamedPatch && !hasStreamedVerification && !hasOrbitAutoOpen) return;
+    if (!hasStreamedPatch && !hasStreamedVerification && !hasModelCodeEscalation && !hasOrbitAutoOpen) return;
 
     const turnKey = `${conversationId ?? "new"}:${lastMessage.id}`;
     if (autoOpenedWorkspaceKeyRef.current === turnKey) return;
@@ -1555,6 +1580,16 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
         type: "open_workspace",
         tab: targetTab,
         filePath: nextFilePath,
+        conversationId: currentConversationIdRef.current,
+        focusReason: "code",
+      });
+      return;
+    }
+
+    if (hasModelCodeEscalation) {
+      dispatchWorkspacePane({
+        type: "open_workspace",
+        tab: streamedHarnessMeta?.suggestedPaneTab ?? "files",
         conversationId: currentConversationIdRef.current,
         focusReason: "code",
       });
@@ -3220,7 +3255,7 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
   const headerTitle = headerConversation?.title ?? "";
 
   // Subtle, calm Auto-Mode capability pill — shown ONLY when Code or Work/Orbit
-  // auto-engages (zero noisy mode switcher in plain chat).
+  // auto-engages or the model escalates via tools (zero noisy switcher in plain chat).
   const unifiedModePillNode = !privateMode && unifiedModePill ? (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -3236,13 +3271,13 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
                 focusReason: "code",
               })
             }
-            className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-secondary/70 px-2.5 text-caption font-medium text-muted-foreground transition-colors duration-fast hover:border-border hover:text-foreground"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface-2 px-2.5 text-label font-medium text-muted-foreground shadow-elev-1 transition-colors duration-fast hover:border-border hover:text-foreground"
           >
             <span
               aria-hidden="true"
               className={cn(
                 "size-1.5 rounded-full",
-                unifiedModePill.mode === "code" ? "bg-primary" : "bg-emerald-500"
+                unifiedModePill.mode === "code" ? "bg-primary" : "bg-success"
               )}
             />
             <span>{unifiedModePill.label}</span>
@@ -3250,13 +3285,13 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
         ) : (
           <span
             data-unified-mode-pill={unifiedModePill.mode}
-            className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-secondary/60 px-2.5 text-caption font-medium text-muted-foreground"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface-2 px-2.5 text-label font-medium text-muted-foreground shadow-elev-1"
           >
             <span
               aria-hidden="true"
               className={cn(
                 "size-1.5 rounded-full",
-                unifiedModePill.mode === "code" ? "bg-primary" : "bg-emerald-500"
+                unifiedModePill.mode === "code" ? "bg-primary" : "bg-success"
               )}
             />
             <span>{unifiedModePill.label}</span>
@@ -3314,7 +3349,7 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
                   focusReason: "code",
                 })
               }
-              className="h-9 w-auto gap-1.5 px-2.5 text-ui text-foreground"
+              className="h-9 w-auto gap-1.5 px-2.5 text-ui text-muted-foreground hover:text-foreground"
             >
               <PanelRightOpen className="size-4" />
               <span>Workspace</span>
@@ -3335,7 +3370,7 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
               size="lg"
               aria-label="Share chat"
               onClick={() => setShareOpen(true)}
-              className="h-9 w-auto gap-1.5 px-3 text-ui text-foreground"
+              className="h-9 w-auto gap-1.5 px-3 text-ui text-muted-foreground hover:text-foreground"
             >
               <ActionIcons.share className="size-4.5" />
               <span>Share</span>
@@ -3707,7 +3742,7 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
                     privateMode && "px-2 sm:px-4"
                   )}
                 >
-                  {agent && !privateMode && agentPanelTab !== "computer" ? (
+                  {agent && !privateMode && agentPanelTab !== "computer" && agentPanelTab !== "machine" ? (
                     <div className="pointer-events-none absolute bottom-full right-4 z-10 mb-3 hidden @[50rem]/split:block">
                       <AgentComputerPip agent={agent} onOpen={() => setAgentTab("computer")} />
                     </div>
@@ -4109,8 +4144,46 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
         </div>
       )}
 
-      {agent && !privateMode && (agent.computer || agentPanelTab === "computer") ? (
-        <AgentComputerOverlay agent={agent} open={agentPanelTab === "computer"} onClose={() => setAgentTab(null)} />
+      {/* Orbit live machine split pane — contextual 4-tab right column beside the thread */}
+      {orbitMachineOpen && agent && (
+        <div
+          style={{ "--juno-canvas-width": `${canvas.width ?? CANVAS_SSR_WIDTH}px` } as React.CSSProperties}
+          className={cn(
+            "relative z-40 size-full bg-background @[50rem]/split:w-[var(--juno-canvas-width)] @[50rem]/split:min-w-[420px] @[50rem]/split:shrink-0 @[50rem]/split:border-l",
+            canvas.resizing && "select-none transition-none",
+            !canvas.resizing && "duration-base ease-drawer motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-4 motion-reduce:animate-in motion-reduce:fade-in",
+            "@[50rem]/split:relative"
+          )}
+        >
+          <button
+            type="button"
+            {...canvas.separatorProps}
+            aria-label="Resize Orbit machine panel"
+            title="Drag to resize. Arrow keys adjust, Home resets."
+            className="group absolute inset-y-0 left-0 z-popper hidden w-3 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-transparent before:transition-colors before:duration-fast before:ease-out-soft motion-reduce:before:transition-none @[50rem]/split:flex @[50rem]/split:hover:bg-primary/10 @[50rem]/split:hover:before:bg-primary/40"
+          >
+            <span className="flex h-12 w-1.5 items-center justify-center rounded-full border border-border/70 bg-popover text-muted-foreground opacity-0 shadow-soft transition-opacity duration-fast ease-out-soft group-hover:opacity-100 group-focus-visible:opacity-100">
+              <GripVertical className="size-3.5" />
+            </span>
+          </button>
+          <OrbitMachinePane
+            agent={agent}
+            initialTab={agentPanelTab === "computer" ? "live" : "activity"}
+            onClose={() => {
+              setComputerFullscreenOpen(false);
+              setAgentTab(null);
+            }}
+            onExpandFullscreen={() => setComputerFullscreenOpen(true)}
+          />
+        </div>
+      )}
+
+      {agent && !privateMode && (agent.computer || computerFullscreenOpen) ? (
+        <AgentComputerOverlay
+          agent={agent}
+          open={computerFullscreenOpen}
+          onClose={() => setComputerFullscreenOpen(false)}
+        />
       ) : null}
 
       {currentConversationId && (

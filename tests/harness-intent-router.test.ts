@@ -301,6 +301,60 @@ test("extractRecentModesFromHistory and readUnifiedHarnessActivityMeta round-tri
   assert.equal(meta.autoOpenPane, true);
 });
 
+test("routes French prompts accurately across Chat, Code Workspace, and Work/Orbit without sticking on Chat", () => {
+  // French Code Workspace requests
+  for (const prompt of [
+    "Fais-moi un site vitrine moderne pour mon agence",
+    "Crée une vraie appli de gestion de tâches",
+    "Code un dashboard analytique en React",
+    "Passe en mode code, je veux un vrai projet multi-fichiers",
+    "Corrige ce bug dans src/lib/auth.ts et lance les tests",
+  ]) {
+    const decision = classifyUnifiedIntent({ text: prompt });
+    assert.equal(decision.mode, "code", `expected code mode for FR prompt: ${prompt}`);
+    assert.equal(decision.autoOpenPane, true, `expected autoOpenPane for FR prompt: ${prompt}`);
+  }
+
+  const frSite = classifyUnifiedIntent({ text: "Fais-moi un site" });
+  assert.equal(frSite.mode, "code");
+  assert.equal(frSite.wantsProjectWorkspace, true);
+  assert.equal(frSite.suggestedPaneTab, "files");
+
+  // French Work / Orbit requests
+  for (const prompt of [
+    "Lance un agent pour faire une veille sur nos concurrents",
+    "Fais ça en arrière-plan et préviens-moi quand c'est fini",
+    "Ouvre le navigateur, va sur le site de facturation et prends une capture d'écran",
+    "Tous les lundis matin, résume mes tickets Linear et envoie-moi un digest",
+    "Analyse les 20 concurrents principaux puis crée un rapport et un tableur comparatif",
+  ]) {
+    const decision = classifyUnifiedIntent({ text: prompt });
+    assert.equal(decision.mode, "work", `expected work mode for FR prompt: ${prompt}`);
+    assert.equal(decision.harnessMode, "orbit");
+  }
+
+  const frRecurring = classifyUnifiedIntent({
+    text: "Tous les matins, résume mes mails importants.",
+  });
+  assert.equal(frRecurring.mode, "work");
+  assert.equal(frRecurring.recurringSignal, true);
+
+  // French Live UI interactive widget stays in Chat
+  const frLiveUi = classifyUnifiedIntent({
+    text: "Fais une calculatrice interactive avec des curseurs pour simuler un prêt immobilier",
+  });
+  assert.equal(frLiveUi.mode, "chat");
+  assert.equal(frLiveUi.liveUiSignal, true);
+
+  // French de-escalation back to Chat
+  const frDeescalate = classifyUnifiedIntent({
+    text: "Merci ! Au fait, quelle est la capitale du Japon ?",
+    recentModes: ["code"],
+  });
+  assert.equal(frDeescalate.mode, "chat");
+  assert.equal(frDeescalate.escalatedFrom, "code");
+});
+
 test("runs deterministically at zero-latency (<100ms for 1,000 classifications)", () => {
   const samples = [
     "Explain quantum tunneling simply.",

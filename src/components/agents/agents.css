@@ -1,75 +1,37 @@
 /* Orbit's workspace uses the same materials, type and motion in every theme. */
-.agent-thread-bar { position: relative; background: hsl(var(--background)); box-shadow: inset 0 -1px 0 hsl(var(--border) / .6); }
+.agent-thread-bar { position: relative; background: hsl(var(--background)); box-shadow: inset 0 -1px 0 hsl(var(--border-hairline)); }
 .orbit-workspace { color: hsl(var(--foreground)); }
-.orbit-workspace .app-page-content { padding-top: clamp(28px, 4vw, 52px); padding-bottom: 48px; }
-.orbit-heading.app-section-header { margin-bottom: .5rem; padding-bottom: .875rem; }
+.orbit-workspace .app-page-content { padding-top: clamp(28px, 4vw, 52px); padding-bottom: 56px; }
+.orbit-heading.app-section-header { margin-bottom: .375rem; padding-bottom: .75rem; }
 .orbit-heading p { margin-top: 10px; }
 .orbit-overline { font-family: var(--font-mono), monospace; font-size: 10px; letter-spacing: .1em; color: hsl(var(--muted-foreground)); }
-.orbit-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-/* Section titles in the Customize sections' one rung (editorial.css
-   .customize-title: 17/1.4, 600, -0.014em): Orbit set two of
-   its own (16px with and without -0.025em). */
+.orbit-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+/* Section titles in the Customize sections' one rung (editorial.css .customize-title: 17/1.4, 600, -0.014em). */
 .orbit-section-heading h2, .orbit-label { font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: -0.014em; }
-.orbit-section-heading p { margin-top: 4px; font-size: 13px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
+.orbit-section-heading p { margin-top: 2px; font-size: 13px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
 .orbit-attention { margin-block-end: 1.25rem; }
 .orbit-attention-card:active { background: hsl(var(--accent)); }
 .orbit-label { display: flex; min-height: 1.5rem; align-items: center; gap: .5rem; margin: 0 0 .625rem; font-weight: 600; }
-.orbit-grid { display: grid; align-items: start; gap: 1.5rem; }
-.orbit-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 12px; }
+.orbit-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; }
 .orbit-filters > button { display: flex; align-items: center; gap: 5px; min-height: 34px; padding: 6px 10px; border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); font-size: 13px; font-weight: 500; transition: background var(--dur-fast), color var(--dur-fast); }
 .orbit-filters > button:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
 .orbit-filters > button[aria-pressed=true] { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
-/* The count: the label's own face at the caption size, in the quiet ink
-   (was mono 10px at 65%: under 12px and under contrast). On the pressed or
-   hovered fill it takes the on-fill ink, as every caption on a fill does. */
 .orbit-filters > button > span { font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
 .orbit-filters > button:hover > span, .orbit-filters > button[aria-pressed=true] > span { color: hsl(var(--muted-foreground-on-fill)); }
-/* THE ROSTER IS A LIST, ONE ROW PER AGENT (2026-11-29). It was a grid of
-   bordered cards, each a face, a role, a sentence, a machine line, a footer
-   of buttons and a menu: six objects per agent, and status said up to four
-   times. A row says it once: the face (which draws the state), the name, one
-   sentence, where it runs and when it last acted, its one task action, its
-   menu. No box: the menu recipe's tone under the pointer (0ms in, 120ms
-   out), concentric with the list's own edge. */
-.orbit-crew { display: flex; flex-direction: column; gap: 2px; }
-.orbit-crew__agent {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: "card when actions";
-  align-items: center;
-  column-gap: 4px;
-  min-height: 64px;
-  padding-inline-end: 44px;
-  border-radius: theme("borderRadius.control");
-  transition: background-color var(--dur-fast) var(--ease-out-soft);
-}
-.orbit-crew__agent:hover, .orbit-crew__agent:focus-within { background: hsl(var(--accent)); transition-duration: 0ms; }
-.orbit-crew__agent .orbit-crew__more { top: 50%; transform: translateY(-50%); }
-.orbit-agent-card { grid-area: card; display: flex; min-width: 0; align-items: center; gap: .75rem; min-height: 64px; padding: .5rem .75rem; border-radius: inherit; }
-.orbit-crew__face { display: block; flex-shrink: 0; }
-.orbit-agent-card__open { display: none; }
-.orbit-agent-card:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
-.orbit-crew__when { grid-area: when; display: flex; align-items: center; gap: 6px; padding-inline: .5rem; max-width: 14rem; }
-.orbit-crew__agent .orbit-agent-actions { grid-area: actions; padding: 0; border-top: 0; }
-.orbit-crew__agent:hover .orbit-crew__when, .orbit-crew__agent:focus-within .orbit-crew__when { color: hsl(var(--muted-foreground-on-fill)); }
-.orbit-workspace-nav { display: flex; flex-wrap: wrap; gap: .125rem; margin: 0 0 1rem -.5rem; }
-.orbit-workspace-nav a { display: inline-flex; min-height: 36px; align-items: center; gap: .5rem; padding-inline: .625rem; border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); font-size: 13px; }
-.orbit-workspace-nav a:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
-.orbit-agent-actions { padding: 6px 8px; border-top: 1px solid hsl(var(--border) / .75); }
+
+.orbit-workspace-nav { display: flex; flex-wrap: wrap; gap: .125rem; }
+.orbit-workspace-nav a { display: inline-flex; min-height: 32px; align-items: center; gap: .375rem; padding-inline: .625rem; border-radius: theme("borderRadius.control"); color: hsl(var(--muted-foreground)); font-size: 13px; transition: background-color var(--dur-fast) var(--ease-out-soft), color var(--dur-fast) var(--ease-out-soft); }
+.orbit-workspace-nav a:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); transition-duration: 0ms; }
+.orbit-agent-actions { padding: 6px 8px; border-top: 1px solid hsl(var(--border-hairline)); }
 .orbit-agent-actions__row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .orbit-agent-computer, .orbit-agent-task { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding-inline: 7px; border-radius: theme("borderRadius.control"); color: hsl(var(--foreground)); font-size: 12px; font-weight: 500; }
 .orbit-agent-computer:hover { background: hsl(var(--accent)); }
 .orbit-agent-computer:disabled { color: hsl(var(--muted-foreground)); }
 .orbit-agent-actions__error { padding: 4px 7px 7px; color: hsl(var(--destructive-ink)); font-size: 12px; line-height: 1.5; }
-.orbit-no-results { display: flex; min-height: 220px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed hsl(var(--border)); border-radius: 16px; font-size: 14px; }
-.orbit-first .orbit-section-heading { justify-content: center; text-align: center; }
+.orbit-no-results { display: flex; min-height: 200px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed hsl(var(--border)); border-radius: 16px; font-size: 14px; }
+.orbit-first .orbit-section-heading { justify-content: space-between; text-align: left; }
 .orbit-first .orbit-overline { display: none; }
-@container page (min-width: 47rem) {
-  .orbit-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 30%); grid-template-areas: "task computers" "roster roster"; }
-  .orbit-start { grid-area: task; }
-  .orbit-roster { grid-area: roster; }
-  .orbit-machines { grid-area: computers; }
-}
+
 @container page (14rem <= width < 40rem) {
   .orbit-heading .app-section-heading-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .orbit-heading .app-section-heading-actions { margin-block-start: 0; }
@@ -77,59 +39,45 @@
 @container page (max-width: 31rem) {
   .orbit-workspace .app-page-content { padding-block-start: 1rem; }
   .orbit-heading p { margin-block-start: .5rem; }
-  /* A phone's row: the face, the name and its sentence, the menu. Where it
-     runs and its actions live in the menu's neighbour, the thread. */
-  .orbit-crew__agent { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card"; }
-  .orbit-crew__when, .orbit-crew__agent .orbit-agent-actions { display: none; }
   .orbit-filters > button { padding-inline: 7px; min-height: 44px; }
 }
 @container page (max-width: 22rem) {
   .orbit-workspace-nav { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: none; }
-  .orbit-workspace-nav a { flex: 0 0 auto; gap: .25rem; padding-inline: .25rem; outline-offset: -2px; }
+  .orbit-workspace-nav a { flex: 0 0 auto; gap: .25rem; padding-inline: .375rem; outline-offset: -2px; }
   .orbit-attention { margin-block-end: 1rem; }
-  .orbit-grid { row-gap: 1rem; }
 }
 @media (width < 768px) {
   .orbit-filters { flex-wrap: nowrap; }
   .orbit-filters > button { flex-shrink: 0; white-space: nowrap; }
 }
 @media (pointer: coarse) { .orbit-agent-computer, .orbit-agent-task, .orbit-workspace-nav a { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .orbit-workspace *, .orbit-crew * { animation: none !important; transition: none !important; } }
-.orbit-computer-header { border-bottom: 1px solid hsl(var(--border) / .6); margin-bottom: 16px; }
-.orbit-computer-mark { display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid hsl(var(--border)); border-radius: 28px; background: hsl(var(--card) / .6); box-shadow: inset 0 1px 0 hsl(var(--foreground) / .03); }
+@media (prefers-reduced-motion: reduce) { .orbit-workspace * { animation: none !important; } }
+
+.orbit-computer-header { border-bottom: 1px solid hsl(var(--border-hairline)); margin-bottom: 16px; }
+.orbit-computer-mark { display: grid; place-items: center; width: 104px; height: 104px; border: 1px solid hsl(var(--border-hairline)); border-radius: 28px; background: hsl(var(--surface-2)); box-shadow: inset 0 1px 0 hsl(var(--foreground) / .03); }
 .orbit-startup-track { overflow: hidden; width: 144px; height: 3px; border-radius: 3px; background: hsl(var(--foreground) / .08); }
 .orbit-startup-track > span { display: block; width: 45%; height: 100%; border-radius: inherit; background: hsl(var(--primary)); animation: orbit-starting calc(var(--loop-beat) * 1.5) var(--ease-out-soft) infinite alternate; }
 @keyframes orbit-starting { from { transform: translateX(-30%); } to { transform: translateX(160%); } }
 @media (prefers-reduced-motion: reduce) { .orbit-startup-track > span { animation: none; margin-inline: auto; } }
 
-/* ---------- Orbit (agents-home.tsx, orbit-stage.tsx, orbit-computers.tsx), V5 ----------
-   One material for every Orbit object: a hairline card on the page. Motion
-   is feedback and state only. A card answers a press (0.985, 120ms out); a
-   row's chevron leans 2px toward where it goes; a working agent's card
-   carries one moving line along its foot. Hover is gated to fine pointers,
-   and reduced motion keeps colour and drops travel. */
-
-/* Card: hover deepens the hairline, press gives under the finger. */
+/* ---------- Orbit Cards & Rows (Mission Control Material) ---------- */
 .orbit-card {
   transition:
     border-color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out),
-    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+    background-color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out),
+    transform var(--dur-fast, 120ms) var(--ease-out-expo, ease-out);
 }
-.orbit-card:active { transform: scale(0.985); }
 @media (hover: hover) and (pointer: fine) {
   .orbit-card:hover { border-color: hsl(var(--foreground) / 0.16); }
 }
 
-/* The card's menu: shown on hover or focus with a fine pointer, always on touch. */
-.orbit-card__more { opacity: 0; transition: opacity var(--dur-fast, 120ms) ease, background-color var(--dur-fast, 120ms) ease; }
+.orbit-card__more { opacity: 0; transition: opacity var(--dur-fast, 120ms) var(--ease-out-soft), background-color var(--dur-fast, 120ms) var(--ease-out-soft); }
 .group\/card:hover .orbit-card__more,
 .group\/card:focus-within .orbit-card__more,
 .orbit-card__more[data-state="open"] { opacity: 1; }
 @media (hover: none) { .orbit-card__more { opacity: 1; } }
 
-/* At work: a 2px line along the card's foot, a short segment sweeping
-   left to right. Constant motion, so linear; one pass per --loop-breathe. Under reduced
-   motion the segment rests as a full, quieter line. */
+/* Active mission / working sweep bar along card foot: linear loop, reduced motion flattens. */
 .orbit-card__work {
   position: absolute;
   inset: auto 0 0 0;
@@ -155,23 +103,10 @@
   to { transform: translateX(280%); }
 }
 
-/* Arrival: each card rises 6px into place in turn, once. */
-@media (prefers-reduced-motion: no-preference) {
-  .orbit-card-in {
-    animation: orbit-card-in var(--dur-base) cubic-bezier(0.23, 1, 0.32, 1) both;
-    animation-delay: calc(min(var(--i, 0), 6) * var(--stagger-tile));
-  }
-}
-@keyframes orbit-card-in {
-  from { opacity: 0; transform: translateY(calc(6px * var(--motion-shift, 1))); }
-  to { opacity: 1; transform: none; }
-}
-
-/* Rows inside a list card (Needs you, Computers): a wash on hover, the
-   chevron leans toward its destination, the row action shows. */
-.orbit-row { transition: background-color var(--dur-fast, 120ms) ease; }
-.orbit-row__go { transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), color var(--dur-fast, 120ms) ease; }
-.orbit-row__action { transition: opacity var(--dur-fast, 120ms) ease, background-color var(--dur-fast, 120ms) ease; }
+/* Rows inside a list card (Needs you, Computers) */
+.orbit-row { transition: background-color var(--dur-fast, 120ms) var(--ease-out-soft); }
+.orbit-row__go { transition: transform var(--dur-exit, 160ms) var(--ease-out-expo), color var(--dur-fast, 120ms) var(--ease-out-soft); }
+.orbit-row__action { transition: opacity var(--dur-fast, 120ms) var(--ease-out-soft), background-color var(--dur-fast, 120ms) var(--ease-out-soft); }
 @media (hover: hover) and (pointer: fine) {
   .orbit-row:hover { background: hsl(var(--foreground) / 0.035); }
   .orbit-row:hover .orbit-row__go { transform: translateX(calc(2px * var(--motion-shift, 1))); color: hsl(var(--foreground)); }
@@ -181,20 +116,9 @@
   .orbit-row__action[data-state="open"] { opacity: 1; }
 }
 
-/* A computer's presence, from its own heartbeat. */
+/* Machine presence indicator */
 .orbit-machine__dot { background: hsl(var(--foreground) / 0.25); }
 .orbit-machine__dot[data-presence="online"] { background: hsl(var(--success)); }
 .orbit-machine__dot[data-presence="busy"] { background: hsl(var(--presence)); }
 .orbit-machine__dot[data-presence="stale"] { background: hsl(var(--attention)); }
 .orbit-machine__dot[data-presence="off"] { background: hsl(var(--card)); box-shadow: inset 0 0 0 1.5px hsl(var(--foreground) / 0.3); }
-
-/* First agent's starters: hover deepens the hairline, a press gives under the finger. */
-.orbit-starter {
-  transition:
-    border-color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out),
-    transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.orbit-starter:active { transform: scale(0.97); }
-@media (hover: hover) and (pointer: fine) {
-  .orbit-starter:hover { border-color: hsl(var(--foreground) / 0.18); }
-}

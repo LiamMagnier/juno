@@ -373,24 +373,30 @@ export function ComposerArmedMark({
   disabled?: boolean;
 }) {
   /*
-   * SYMMETRIC AT REST (owner: "the padding on the left and right isn't the
-   * same"). The ✕ used to sit after the label at opacity 0, reserving 20px of
-   * empty chip on the right. Removal now lives ON the icon: under the pointer
-   * or keyboard focus the mark cross-fades to ✕ in the same 20px box, so the
-   * chip is icon · label with equal 6px optical padding on both sides.
+   * JEWEL-LIKE ARMED MODE PILL (Deep Research, Create image, Skills):
+   * Compact 30px capsule centered vertically inside the 36px controls row,
+   * with a permanent leading mode icon, crisp medium-weight label, and a
+   * dedicated trailing dismiss button (×) so hovering the pill never hides
+   * the mode's own glyph and dismissal is always discoverable at rest.
    */
   const trigger = (
     <button
       type="button"
       onClick={onOpen}
       aria-label={openLabel}
-      className="inline-flex h-full min-w-0 items-center gap-1.5 rounded-r-full pr-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="armed-pill__trigger inline-flex h-full min-w-0 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
+      <span
+        aria-hidden
+        className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5"
+      >
+        {icon}
+      </span>
       <span className={cn("truncate", labelClassName)}>{label}</span>
       {detail && (
         <>
-          <span aria-hidden className={cn("shrink-0", ARMED_DETAIL_CLASS)}>·</span>
-          <span aria-hidden className={cn("shrink-0 truncate", ARMED_DETAIL_CLASS)}>
+          <span aria-hidden className={cn("shrink-0 opacity-60", ARMED_DETAIL_CLASS)}>·</span>
+          <span aria-hidden className={cn("shrink-0 truncate opacity-80", ARMED_DETAIL_CLASS)}>
             {detail}
           </span>
         </>
@@ -400,33 +406,10 @@ export function ComposerArmedMark({
   return (
     <span
       className={cn(
-        // A pill in the composer's button row, the row's own 32px height,
-        // fully round, 8px of optical air on the left (4px padding, 2px
-        // margin, the glyph's 2px inset in its 20px box) and 10px after the
-        // label, where round ends read tighter. The label is the button
-        // filling the rest, so the whole right of the pill opens it.
-        "armed-pill group/armed inline-flex h-9 min-w-0 shrink items-center gap-1 rounded-full pl-1 text-ui font-normal leading-none coarse:h-11",
+        "armed-pill group/armed inline-flex h-[30px] min-w-0 shrink items-center gap-0.5 rounded-full pr-1 text-ui font-medium leading-none tracking-[-0.006em] coarse:h-10 coarse:pr-1.5",
         "motion-safe:animate-pop-in",
       )}
     >
-      <button
-        type="button"
-        onClick={onRemove}
-        disabled={disabled}
-        aria-label={removeLabel}
-        className="relative grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-fast ease-out-soft hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
-      >
-        <span
-          aria-hidden
-          className="col-start-1 row-start-1 flex size-4 items-center justify-center transition-opacity duration-fast ease-out-soft group-hover/armed:opacity-0 group-focus-within/armed:opacity-0 [&_svg]:size-4"
-        >
-          {icon}
-        </span>
-        <ActionIcons.dismiss
-          aria-hidden
-          className="col-start-1 row-start-1 size-3.5 text-muted-foreground opacity-0 transition-opacity duration-fast ease-out-soft group-hover/armed:opacity-100 group-focus-within/armed:opacity-100"
-        />
-      </button>
       {tooltip ? (
         <Tooltip>
           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
@@ -437,6 +420,15 @@ export function ComposerArmedMark({
       ) : (
         trigger
       )}
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={disabled}
+        aria-label={removeLabel}
+        className="armed-pill__dismiss relative grid size-5 shrink-0 place-items-center rounded-full opacity-65 transition-[opacity,background-color,transform] duration-fast ease-out-soft hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] disabled:pointer-events-none motion-reduce:active:scale-100 coarse:size-7 coarse:opacity-90"
+      >
+        <ActionIcons.dismiss aria-hidden className="size-3" />
+      </button>
     </span>
   );
 }

@@ -216,6 +216,66 @@ test("WorkspaceTerminalPane renders OrbitPaneAdapter telemetry, egress badge, co
   assert.match(html, /Running isolated verification suite\.\.\./);
 });
 
+test("StreamingTechnicalTray renders inline HarnessModeTransitionBar and OrbitInlineMissionCard cleanly", () => {
+  const codeEvents: ExtendedActivityEvent[] = [
+    {
+      id: "h1",
+      kind: "context",
+      title: "Code Workspace · Dashboard",
+      detail: "Model switched to multi-file Code Workspace",
+      createdAt: "2026-12-26T14:00:00.000Z",
+      harness: {
+        mode: "code",
+        harnessMode: "code",
+        modelChosen: true,
+        escalatedFrom: "chat",
+        suggestedPaneTab: "files",
+        autoOpenPane: true,
+      },
+    },
+  ];
+  const foldedCode = foldActivityStreamEvents(codeEvents);
+  assert.equal(foldedCode.hasTechnicalContent, true);
+  assert.equal(foldedCode.modeTransition?.mode, "code");
+  assert.equal(foldedCode.modeTransition?.modelChosen, true);
+
+  const codeHtml = renderToStaticMarkup(React.createElement(StreamingTechnicalTray, { state: foldedCode }));
+  assert.match(codeHtml, /data-ws-mode-transition="code"/);
+  assert.match(codeHtml, /data-model-chosen="true"/);
+  assert.match(codeHtml, /Open workspace/);
+
+  const orbitEvents: ExtendedActivityEvent[] = [
+    {
+      id: "o1",
+      kind: "context",
+      title: "Orbit mission · Market Research",
+      detail: "Running in isolated Orbit sandbox",
+      createdAt: "2026-12-26T14:01:00.000Z",
+      harness: {
+        mode: "work",
+        harnessMode: "orbit",
+        modelChosen: true,
+        escalatedFrom: "chat",
+      },
+      orbitMission: {
+        sessionId: "ws_orbit_99",
+        title: "Market Research",
+        status: "running",
+        where: "Runs in the cloud.",
+        orbitUrl: "/work/ws_orbit_99",
+        sandboxPosture: "Isolated sandbox",
+      },
+    },
+  ];
+  const foldedOrbit = foldActivityStreamEvents(orbitEvents);
+  assert.equal(foldedOrbit.hasTechnicalContent, true);
+  assert.equal(foldedOrbit.orbitMissions?.length, 1);
+
+  const orbitHtml = renderToStaticMarkup(React.createElement(StreamingTechnicalTray, { state: foldedOrbit }));
+  assert.match(orbitHtml, /Market Research/);
+  assert.match(orbitHtml, /\/work\/ws_orbit_99/);
+});
+
 test("workspace-pane.css and code-v2.css enforce zero-CLS containment, overflow-anchor: none, and Phase 1 token fallbacks", () => {
   const wsCss = fs.readFileSync(
     path.join(process.cwd(), "src/components/workspace/workspace-pane.css"),

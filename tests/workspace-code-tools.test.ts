@@ -42,12 +42,14 @@ test("every workspace code tool schema strictly adheres to the portable JSON-sch
 test("workspace code tools create, list, read, edit, delete, stream patches, and support 1-click rollback", async () => {
   const store = createMemoryWorkspaceCodeStore();
   const streamedEvents: ClientActivityEvent[] = [];
+  const enteredEvents: Array<{ title: string; stack: string | null; fileCount: number }> = [];
   let seq = 0;
 
   const tools = createWorkspaceCodeTools({
     conversationId: "conv_ws_1",
     title: "Atelier Kōji",
     store,
+    onWorkspaceEntered: (info) => enteredEvents.push({ title: info.title, stack: info.stack, fileCount: info.fileCount }),
     onPatchActivity: (ev: UnifiedAdditiveActivityEvent) => {
       seq += 1;
       streamedEvents.push({
@@ -60,6 +62,21 @@ test("workspace code tools create, list, read, edit, delete, stream patches, and
 
   const byName = new Map(tools.map((t) => [t.tool.function.name, t]));
   assert.deepEqual([...byName.keys()], [...WORKSPACE_CODE_TOOL_IDS]);
+
+  // 0. enter_code_workspace validates title & notifies runtime
+  const badEnter = await byName.get("enter_code_workspace")!.execute({});
+  assert.equal(badEnter.ok, false);
+  assert.equal(badEnter.error?.code, "invalid_args");
+
+  const entered = await byName.get("enter_code_workspace")!.execute({
+    title: "Atelier Kōji",
+    stack: "HTML/CSS/JS",
+  });
+  assert.equal(entered.ok, true);
+  assert.match(entered.text, /Code Workspace "Atelier Kōji" is ready/);
+  assert.equal(enteredEvents.length, 1);
+  assert.equal(enteredEvents[0].title, "Atelier Kōji");
+  assert.equal(enteredEvents[0].stack, "HTML/CSS/JS");
 
   // 1. Empty workspace list
   const emptyList = await byName.get("workspace_list_files")!.execute({});
