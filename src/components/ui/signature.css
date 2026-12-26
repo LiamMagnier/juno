@@ -264,15 +264,14 @@ button[role="switch"][data-state="checked"] > span > span,
 
 .menu-item.menu-item,
 .cmenu.cmenu.cmenu [role^="menuitem"] {
-  /* 36 tall; the glyph starts 16px from the sheet's edge (6 inset + 10), the
-     label 12px after it; the row's corners nest in the sheet's (16 - 6). */
-  min-height: 36px;
-  gap: 12px;
+  /* 34 tall; compact Claude-grade floating sheet rhythm with concentric 10px corners (16 - 6). */
+  min-height: 34px;
+  gap: 10px;
   padding: 0 10px;
   border-radius: 10px;
-  font-size: 14px;
-  line-height: 20px;
-  letter-spacing: -0.003em;
+  font-size: 13.5px;
+  line-height: 19px;
+  letter-spacing: -0.004em;
 }
 @media (pointer: coarse) {
   .menu-item.menu-item,
@@ -282,14 +281,14 @@ button[role="switch"][data-state="checked"] > span > span,
 }
 .cmenu.cmenu.cmenu [role^="menuitem"] > svg:first-child:not([class*="size-"]),
 .cmenu.cmenu.cmenu [role^="menuitem"] > span:first-child > svg:only-child:not([class*="size-"]) {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 .menu-item.menu-item svg:not([class*="text-"]),
 .cmenu.cmenu.cmenu [role^="menuitem"] > svg:first-child,
 .cmenu.cmenu.cmenu [role^="menuitem"] > span:first-child > svg:only-child {
-  color: hsl(var(--foreground) / 0.56);
-  transition: color 120ms var(--ease-out-soft);
+  color: hsl(var(--foreground) / 0.86);
+  transition: color var(--dur-fast) var(--ease-out-soft);
 }
 .menu-item.menu-item[data-highlighted] svg:not([class*="text-"]),
 .menu-item.menu-item[data-state="open"] svg:not([class*="text-"]),
@@ -588,7 +587,7 @@ button[role="switch"][data-state="checked"] > span > span,
   /* The folder's cover lifts gently instead of warping. */
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="open"] .gm { transform: translateY(-1.25px); }
   /* The leaning volume straightens up. */
-  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="lean"] .gm { transform: rotate(10deg); }
+  :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="lean"] .gm { transform: rotate(-13deg); }
   /* The sliders trade places: each knob travels and its track's gap goes with it. */
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="slide"] :is(.gm, .gm2) { transform: translateX(var(--kx)); }
   :is(.jicon-trigger, [data-jicon-articulate]:not([data-jicon-articulate="within"]), [data-jicon-articulate="within"] :is(a, button), button[aria-label], a[aria-label], [role="button"][aria-label], [data-icon-host]):not(:disabled, [aria-disabled="true"], [data-disabled], .jicon-quiet, .jicon-quiet *, [role^="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible) .ag[data-m="slide"] .gtrack { stroke-dashoffset: var(--o1); }
@@ -679,19 +678,19 @@ button[role="switch"][data-state="checked"] > span > span,
 }
 
 /* ── 9. Armed pills (composer-shell.tsx, ComposerArmedMark) ──────────────────
-   Quiet 28px editorial mode pill (Deep Research, Create image, Skills):
-   whisper-soft primary tint framed by a crisp 1px subtle border, refined
-   12.5px medium typography, zero drop shadow or specular sheen, >= 4.5:1 AA
-   contrast in both light and dark modes. */
+   High-contrast monochrome-elevated 28px capsule (Deep research, Create image,
+   Skills): crisp neutral ground + hairline border, full foreground label,
+   accent tint reserved exclusively for the leading icon, and an understated
+   trailing dismiss button — zero washed-out peach/orange fill. */
 .armed-pill.armed-pill {
   height: 28px;
   font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: -0.004em;
-  background-color: hsl(var(--primary) / 0.055);
-  border: 1px solid hsl(var(--primary) / 0.16);
+  letter-spacing: -0.005em;
+  background-color: hsl(var(--foreground) / 0.055);
+  border: 1px solid hsl(var(--border-subtle));
   box-shadow: none;
-  color: hsl(var(--primary-ink));
+  color: hsl(var(--foreground));
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
     border-color var(--dur-fast) var(--ease-out-soft);
@@ -703,41 +702,50 @@ button[role="switch"][data-state="checked"] > span > span,
 }
 @media (hover: hover) and (pointer: fine) {
   .armed-pill.armed-pill:hover {
-    background-color: hsl(var(--primary) / 0.09);
-    border-color: hsl(var(--primary) / 0.24);
+    background-color: hsl(var(--foreground) / 0.085);
+    border-color: hsl(var(--border-strong));
   }
 }
 .dark .armed-pill.armed-pill {
-  background-color: hsl(var(--primary) / 0.09);
-  border-color: hsl(var(--primary) / 0.22);
+  background-color: hsl(var(--foreground) / 0.09);
+  border-color: hsl(var(--border-subtle));
   box-shadow: none;
-  color: hsl(var(--primary-ink));
+  color: hsl(var(--foreground));
 }
 @media (hover: hover) and (pointer: fine) {
   .dark .armed-pill.armed-pill:hover {
-    background-color: hsl(var(--primary) / 0.14);
-    border-color: hsl(var(--primary) / 0.32);
+    background-color: hsl(var(--foreground) / 0.13);
+    border-color: hsl(var(--border-strong));
   }
 }
-.armed-pill :is(button, svg) {
-  color: inherit;
+.armed-pill__trigger {
+  color: hsl(var(--foreground));
+}
+.armed-pill__icon {
+  color: hsl(var(--primary-ink));
+}
+.armed-pill__dismiss {
+  color: hsl(var(--muted-foreground));
 }
 @media (hover: hover) and (pointer: fine) {
   .armed-pill__dismiss:hover {
-    background-color: hsl(var(--primary) / 0.12);
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--foreground) / 0.08);
   }
   .dark .armed-pill__dismiss:hover {
-    background-color: hsl(var(--primary) / 0.18);
+    color: hsl(var(--foreground));
+    background-color: hsl(var(--foreground) / 0.12);
   }
 }
 .armed-pill__dismiss:active {
-  background-color: hsl(var(--primary) / 0.18);
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--foreground) / 0.13);
 }
 
 @media (prefers-contrast: more) {
   .armed-pill,
   .dark .armed-pill {
-    border-color: hsl(var(--primary-ink));
+    border-color: hsl(var(--foreground) / 0.65);
   }
   .composer-surface.composer-surface,
   .dark .composer-surface.composer-surface {
@@ -770,16 +778,21 @@ button[role="switch"][data-state="checked"] > span > span,
   letter-spacing: -0.006em;
 }
 .sidebar-nav-row:not(.sidebar-row-selected) {
-  color: hsl(var(--foreground) / 0.82);
+  color: hsl(var(--foreground) / 0.88);
+}
+.sidebar-nav-glyph {
+  color: hsl(var(--foreground) / 0.86);
 }
 .sidebar-nav-row:not(.sidebar-row-selected) .sidebar-nav-glyph {
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--foreground) / 0.86);
 }
 @media (hover: hover) and (pointer: fine) {
+  .workspace-nav-row:not(.sidebar-row-selected):hover .sidebar-nav-glyph,
   .sidebar-nav-row:not(.sidebar-row-selected):hover .sidebar-nav-glyph {
     color: hsl(var(--foreground));
   }
 }
+.workspace-nav-row:is(.sidebar-row-selected, [data-active], [data-state="open"]) .sidebar-nav-glyph,
 .sidebar-nav-row:is(.sidebar-row-selected, [data-active], [data-state="open"]) .sidebar-nav-glyph {
   color: hsl(var(--foreground));
 }
@@ -943,9 +956,9 @@ section[data-sidebar-section]:not(:first-child) {
     color var(--dur-fast) var(--ease-out-soft),
     transform var(--dur-press) var(--ease-out-soft);
 }
-/* Homogeneous optical icon sizing matching icons.tsx `lineFor(px)` (1.5px). */
+/* Homogeneous optical icon sizing matching icons.tsx `lineFor(px)`. */
 .composer-tray--dock .composer-tray__item > svg {
-  color: hsl(var(--muted-foreground));
+  color: hsl(var(--foreground) / 0.78);
   transition: color var(--dur-fast) var(--ease-out-soft), transform var(--dur-base) var(--ease-in-out);
 }
 .composer-tray--dock .composer-tray__item:is(:hover, :focus-visible, [data-state="open"]) > svg {

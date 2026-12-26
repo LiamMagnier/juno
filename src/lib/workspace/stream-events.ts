@@ -68,9 +68,17 @@ export type WorkspaceOperationStatus =
   | "modified"
   | "deleted"
   | "read"
+  | "completed"
   | "error";
 
-export type WorkspaceFileOperation = "enter" | "list" | "read" | "create" | "modify" | "delete";
+export type WorkspaceFileOperation =
+  | "enter"
+  | "list"
+  | "read"
+  | "create"
+  | "modify"
+  | "delete"
+  | "command";
 
 export interface WorkspaceStepStreamView {
   id: string;
@@ -80,10 +88,32 @@ export interface WorkspaceStepStreamView {
   status: WorkspaceOperationStatus;
   label: string;
   path?: string;
+  command?: string;
+  cwd?: string;
+  exitCode?: number | null;
+  stdout?: string;
+  stderr?: string;
+  output?: string;
   addedLines?: number;
   removedLines?: number;
   detail?: string;
   durationMs?: number;
+}
+
+export type WorkspaceCommandStatus = "running" | "passed" | "failed" | "unavailable";
+
+export interface WorkspaceCommandStreamView {
+  id: string;
+  callId?: string;
+  command: string;
+  cwd?: string;
+  status: WorkspaceCommandStatus;
+  exitCode?: number | null;
+  durationMs?: number;
+  stdout?: string;
+  stderr?: string;
+  output?: string;
+  ts?: string;
 }
 
 export interface PatchStreamView {
@@ -134,6 +164,7 @@ export interface FoldedStreamTechnicalState {
   verifications: VerificationStreamView[];
   patches: PatchStreamView[];
   workspaceSteps?: WorkspaceStepStreamView[];
+  commands?: WorkspaceCommandStreamView[];
   modeTransition?: HarnessTransitionView | null;
   orbitMissions?: OrbitMissionStreamView[];
   hasTechnicalContent: boolean;
@@ -166,10 +197,29 @@ export interface AdditiveWorkspaceStepPayload {
   status?: WorkspaceOperationStatus;
   label?: string;
   path?: string;
+  command?: string;
+  cwd?: string;
+  exitCode?: number | null;
+  stdout?: string;
+  stderr?: string;
+  output?: string;
   addedLines?: number;
   removedLines?: number;
   detail?: string;
   durationMs?: number;
+}
+
+export interface AdditiveWorkspaceCommandPayload {
+  id?: string;
+  callId?: string;
+  command: string;
+  cwd?: string;
+  status?: WorkspaceCommandStatus;
+  exitCode?: number | null;
+  durationMs?: number;
+  stdout?: string;
+  stderr?: string;
+  output?: string;
 }
 
 /**
@@ -185,6 +235,7 @@ export interface AdditiveActivityStreamFields {
   };
   patch?: string | AdditivePatchPayload;
   workspaceStep?: AdditiveWorkspaceStepPayload;
+  workspaceCommand?: AdditiveWorkspaceCommandPayload;
   verification?: {
     runId?: string;
     kind?: string;
@@ -316,7 +367,8 @@ function normalizeWorkspaceOperation(
     raw === "read" ||
     raw === "create" ||
     raw === "modify" ||
-    raw === "delete"
+    raw === "delete" ||
+    raw === "command"
   ) {
     return raw;
   }
@@ -325,6 +377,7 @@ function normalizeWorkspaceOperation(
   if (toolName === "workspace_read_file") return "read";
   if (toolName === "workspace_edit_file") return "modify";
   if (toolName === "workspace_delete_file") return "delete";
+  if (toolName === "workspace_run_command") return "command";
   return "create";
 }
 
@@ -338,14 +391,25 @@ function normalizeWorkspaceStepStatus(
     raw === "modified" ||
     raw === "deleted" ||
     raw === "read" ||
+    raw === "completed" ||
     raw === "error"
   ) {
     return raw;
   }
+  if (operation === "command") return "completed";
   if (operation === "delete") return "deleted";
   if (operation === "modify") return "modified";
   if (operation === "read" || operation === "list" || operation === "enter") return "read";
   return "created";
+}
+
+function normalizeWorkspaceCommandStatus(raw: string | undefined): WorkspaceCommandStatus {
+  if (raw === "running" || raw === "passed" || raw === "failed" || raw === "unavailable") {
+    return raw;
+  }
+  if (raw === "ok" || raw === "succeeded" || raw === "completed") return "passed";
+  if (raw === "error") return "failed";
+  return "running";
 }
 
 function formatWorkspaceStepLabel(
@@ -354,6 +418,7 @@ function formatWorkspaceStepLabel(
   path?: string,
   addedLines?: number,
   removedLines?: number,
+  command?: string,
 ): string {
   const delta =
     addedLines !== undefined || removedLines !== undefined
@@ -366,6 +431,12 @@ function formatWorkspaceStepLabel(
           return "";
         })()
       : "";
+  if (operation === "command") {
+    const cmd = command || path;
+    if (status === "running") return cmd ? `Running ${cmd}` : "Running command";
+    if (status === "error") return cmd ? `Failed ${cmd}` : "Command failed";
+    return cmd ? `Ran ${cmd}` : "Ran command";
+  }
   if (status === "running") {
     if (operation === "enter") return path ? `Opening ${path}` : "Opening Code Workspace";
     if (operation === "list") return "Listing workspace files";
@@ -400,6 +471,20 @@ function extractPathFromToolArgs(rawArgs: string | undefined): string | undefine
   return undefined;
 }
 
+function extractCommandFromToolArgs(rawArgs: string | undefined): { command?: string; cwd?: string } {
+  if (!rawArgs) return {};
+  try {
+    const parsed = JSON.parse(rawArgs) as { command?: unknown; cwd?: unknown };
+    return {
+      ...(typeof parsed.command === "string" && parsed.command.trim() ? { command: parsed.command.trim() } : {}),
+      ...(typeof parsed.cwd === "string" && parsed.cwd.trim() ? { cwd: parsed.cwd.trim() } : {}),
+    };
+  } catch {
+    const match = rawArgs.match(/"command"\s*:\s*"([^"]+)"/);
+    return match?.[1] ? { command: match[1] } : {};
+  }
+}
+
 const WORKSPACE_TOOL_NAMES: ReadonlySet<string> = new Set([
   "enter_code_workspace",
   "workspace_list_files",
@@ -407,6 +492,7 @@ const WORKSPACE_TOOL_NAMES: ReadonlySet<string> = new Set([
   "workspace_write_file",
   "workspace_edit_file",
   "workspace_delete_file",
+  "workspace_run_command",
 ]);
 
 function extractWorkspaceTitleAndStack(
@@ -438,6 +524,7 @@ export function foldActivityStreamEvents(
       verifications: [],
       patches: [],
       workspaceSteps: [],
+      commands: [],
       modeTransition: null,
       orbitMissions: [],
       hasTechnicalContent: false,
@@ -449,9 +536,62 @@ export function foldActivityStreamEvents(
   const patchesById = new Map<string, PatchStreamView>();
   const orbitMissionsById = new Map<string, OrbitMissionStreamView>();
   const workspaceSteps: WorkspaceStepStreamView[] = [];
+  const workspaceCommands: WorkspaceCommandStreamView[] = [];
   let modeTransition: HarnessTransitionView | null = null;
   let lastModeTitle: string | undefined;
   let lastModeStack: string | undefined;
+
+  const upsertWorkspaceCommand = (incoming: WorkspaceCommandStreamView) => {
+    const byId = workspaceCommands.findIndex(
+      (c) =>
+        c.id === incoming.id ||
+        (incoming.callId !== undefined && c.callId !== undefined && c.callId === incoming.callId),
+    );
+    if (byId !== -1) {
+      const prev = workspaceCommands[byId];
+      if (prev.status !== "running" && incoming.status === "running") return;
+      workspaceCommands[byId] = {
+        ...prev,
+        ...incoming,
+        id: prev.id,
+        cwd: incoming.cwd ?? prev.cwd,
+        exitCode: incoming.exitCode !== undefined ? incoming.exitCode : prev.exitCode,
+        durationMs: incoming.durationMs ?? prev.durationMs,
+        stdout: incoming.stdout ?? prev.stdout,
+        stderr: incoming.stderr ?? prev.stderr,
+        output: incoming.output ?? prev.output,
+      };
+      return;
+    }
+
+    if (incoming.status !== "running") {
+      for (let i = workspaceCommands.length - 1; i >= 0; i -= 1) {
+        const prev = workspaceCommands[i];
+        if (prev.status === "running" && prev.command === incoming.command) {
+          workspaceCommands[i] = {
+            ...prev,
+            ...incoming,
+            id: prev.id,
+            callId: prev.callId ?? incoming.callId,
+            cwd: incoming.cwd ?? prev.cwd,
+          };
+          return;
+        }
+      }
+      const last = workspaceCommands[workspaceCommands.length - 1];
+      if (
+        last &&
+        last.status === incoming.status &&
+        last.command === incoming.command &&
+        last.exitCode === incoming.exitCode &&
+        last.output === incoming.output
+      ) {
+        return;
+      }
+    }
+
+    workspaceCommands.push(incoming);
+  };
 
   const upsertWorkspaceStep = (incoming: WorkspaceStepStreamView) => {
     // 1. Exact id or callId match updates in place.
@@ -462,13 +602,19 @@ export function foldActivityStreamEvents(
     );
     if (byCallOrId !== -1) {
       const prev = workspaceSteps[byCallOrId];
-      // Never downgrade a settled step (with line counts) back to running.
+      // Never downgrade a settled step (with line counts or command output) back to running.
       if (prev.status !== "running" && incoming.status === "running") return;
       workspaceSteps[byCallOrId] = {
         ...prev,
         ...incoming,
         id: prev.id,
         path: incoming.path ?? prev.path,
+        command: incoming.command ?? prev.command,
+        cwd: incoming.cwd ?? prev.cwd,
+        exitCode: incoming.exitCode !== undefined ? incoming.exitCode : prev.exitCode,
+        stdout: incoming.stdout ?? prev.stdout,
+        stderr: incoming.stderr ?? prev.stderr,
+        output: incoming.output ?? prev.output,
         addedLines: incoming.addedLines ?? prev.addedLines,
         removedLines: incoming.removedLines ?? prev.removedLines,
         detail: incoming.detail ?? prev.detail,
@@ -479,24 +625,35 @@ export function foldActivityStreamEvents(
 
     // 2. When a completed workspaceStep/patch arrives with a different callId
     //    (e.g. tool-internal `wsc_...` vs provider `call_...`), reconcile the
-    //    most recent running entry for the same path or operation in place.
+    //    most recent running entry for the same path, command, or operation in place.
     if (incoming.status !== "running") {
       for (let i = workspaceSteps.length - 1; i >= 0; i -= 1) {
         const prev = workspaceSteps[i];
         if (prev.status !== "running") continue;
         const samePath = Boolean(incoming.path && prev.path && prev.path === incoming.path);
+        const sameCommand = Boolean(incoming.command && prev.command && prev.command === incoming.command);
         const sameOpNoPath =
-          !incoming.path && !prev.path && prev.operation === incoming.operation;
+          !incoming.path && !prev.path && !incoming.command && !prev.command && prev.operation === incoming.operation;
         const sameTool = Boolean(
-          incoming.toolName && prev.toolName && prev.toolName === incoming.toolName && (!prev.path || prev.path === incoming.path),
+          incoming.toolName &&
+            prev.toolName &&
+            prev.toolName === incoming.toolName &&
+            (!prev.path || prev.path === incoming.path) &&
+            (!prev.command || prev.command === incoming.command),
         );
-        if (samePath || sameOpNoPath || sameTool) {
+        if (samePath || sameCommand || sameOpNoPath || sameTool) {
           workspaceSteps[i] = {
             ...prev,
             ...incoming,
             id: prev.id,
             callId: prev.callId ?? incoming.callId,
             path: incoming.path ?? prev.path,
+            command: incoming.command ?? prev.command,
+            cwd: incoming.cwd ?? prev.cwd,
+            exitCode: incoming.exitCode !== undefined ? incoming.exitCode : prev.exitCode,
+            stdout: incoming.stdout ?? prev.stdout,
+            stderr: incoming.stderr ?? prev.stderr,
+            output: incoming.output ?? prev.output,
           };
           return;
         }
@@ -512,6 +669,7 @@ export function foldActivityStreamEvents(
         last.status === incoming.status &&
         last.operation === incoming.operation &&
         last.path === incoming.path &&
+        last.command === incoming.command &&
         (last.addedLines ?? 0) === (incoming.addedLines ?? 0) &&
         (last.removedLines ?? 0) === (incoming.removedLines ?? 0)
       ) {
@@ -671,10 +829,56 @@ export function foldActivityStreamEvents(
       }
     }
 
+    if (ext.workspaceCommand && typeof ext.workspaceCommand.command === "string" && ext.workspaceCommand.command.trim()) {
+      const wc = ext.workspaceCommand;
+      const status = normalizeWorkspaceCommandStatus(wc.status);
+      const combinedOutput =
+        wc.output ??
+        [wc.stdout, wc.stderr].filter((s): s is string => Boolean(s && s.trim())).join("\n").trim();
+      upsertWorkspaceCommand({
+        id: wc.id || wc.callId || evt.id,
+        callId: wc.callId,
+        command: wc.command.trim(),
+        ...(wc.cwd ? { cwd: wc.cwd } : {}),
+        status,
+        ...(wc.exitCode !== undefined ? { exitCode: wc.exitCode } : {}),
+        ...(wc.durationMs !== undefined ? { durationMs: wc.durationMs } : {}),
+        ...(wc.stdout !== undefined ? { stdout: wc.stdout } : {}),
+        ...(wc.stderr !== undefined ? { stderr: wc.stderr } : {}),
+        ...(combinedOutput ? { output: combinedOutput } : {}),
+        ts: evt.createdAt,
+      });
+
+      if (!ext.workspaceStep) {
+        const stepStatus: WorkspaceOperationStatus =
+          status === "running" ? "running" : status === "failed" ? "error" : "completed";
+        upsertWorkspaceStep({
+          id: wc.id || wc.callId || evt.id,
+          callId: wc.callId,
+          toolName: "workspace_run_command",
+          operation: "command",
+          status: stepStatus,
+          label:
+            evt.title?.trim() ||
+            formatWorkspaceStepLabel("command", stepStatus, undefined, undefined, undefined, wc.command.trim()),
+          command: wc.command.trim(),
+          ...(wc.cwd ? { cwd: wc.cwd } : {}),
+          ...(wc.exitCode !== undefined ? { exitCode: wc.exitCode } : {}),
+          ...(wc.stdout !== undefined ? { stdout: wc.stdout } : {}),
+          ...(wc.stderr !== undefined ? { stderr: wc.stderr } : {}),
+          ...(combinedOutput ? { output: combinedOutput } : {}),
+          ...(wc.durationMs !== undefined ? { durationMs: wc.durationMs } : {}),
+        });
+      }
+    }
+
     if (ext.workspaceStep) {
       const ws = ext.workspaceStep;
       const operation = normalizeWorkspaceOperation(ws.operation, ws.toolName);
       const status = normalizeWorkspaceStepStatus(ws.status, operation);
+      const combinedOutput =
+        ws.output ??
+        [ws.stdout, ws.stderr].filter((s): s is string => Boolean(s && s.trim())).join("\n").trim();
       upsertWorkspaceStep({
         id: ws.id || ws.callId || evt.id,
         callId: ws.callId,
@@ -684,8 +888,14 @@ export function foldActivityStreamEvents(
         label:
           ws.label?.trim() ||
           evt.title?.trim() ||
-          formatWorkspaceStepLabel(operation, status, ws.path, ws.addedLines, ws.removedLines),
+          formatWorkspaceStepLabel(operation, status, ws.path, ws.addedLines, ws.removedLines, ws.command),
         path: ws.path,
+        command: ws.command,
+        cwd: ws.cwd,
+        exitCode: ws.exitCode,
+        stdout: ws.stdout,
+        stderr: ws.stderr,
+        ...(combinedOutput ? { output: combinedOutput } : {}),
         addedLines: ws.addedLines,
         removedLines: ws.removedLines,
         detail: ws.detail ?? evt.detail,
@@ -695,6 +905,7 @@ export function foldActivityStreamEvents(
       const toolName = evt.tool.name;
       const operation = normalizeWorkspaceOperation(undefined, toolName);
       const path = extractPathFromToolArgs(evt.tool.args);
+      const cmdArgs = operation === "command" ? extractCommandFromToolArgs(evt.tool.args) : {};
       const isPending =
         evt.tool.phase === "queued" ||
         evt.tool.phase === "running" ||
@@ -709,11 +920,24 @@ export function foldActivityStreamEvents(
         toolName,
         operation,
         status,
-        label: evt.title?.trim() || formatWorkspaceStepLabel(operation, status, path),
+        label: evt.title?.trim() || formatWorkspaceStepLabel(operation, status, path, undefined, undefined, cmdArgs.command),
         path,
+        command: cmdArgs.command,
+        cwd: cmdArgs.cwd,
         detail: evt.detail,
         durationMs: evt.tool.durationMs,
       });
+      if (operation === "command" && cmdArgs.command) {
+        upsertWorkspaceCommand({
+          id: evt.id,
+          command: cmdArgs.command,
+          cwd: cmdArgs.cwd,
+          status: status === "running" ? "running" : status === "error" ? "failed" : "passed",
+          durationMs: evt.tool.durationMs,
+          output: evt.tool.result || undefined,
+          ts: evt.createdAt,
+        });
+      }
     }
   }
 
@@ -726,6 +950,7 @@ export function foldActivityStreamEvents(
     verifications,
     patches,
     workspaceSteps,
+    commands: workspaceCommands,
     modeTransition,
     orbitMissions,
     hasTechnicalContent:
@@ -733,6 +958,7 @@ export function foldActivityStreamEvents(
       verifications.length > 0 ||
       patches.length > 0 ||
       workspaceSteps.length > 0 ||
+      workspaceCommands.length > 0 ||
       modeTransition !== null ||
       orbitMissions.length > 0,
   };

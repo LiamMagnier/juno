@@ -17,10 +17,10 @@ import {
 } from "../src/lib/voice-relay-protocol";
 import { UI_PREF_DEFAULTS } from "../src/lib/ui-prefs";
 
-test("each voice provider names its Dec 2026 live model and keeps legacy labels readable", () => {
+test("each voice provider names its current working live model and keeps legacy labels readable", () => {
   assert.equal(VOICE_PROVIDER_MODELS.openai, "gpt-live-1.2");
   assert.equal(VOICE_PROVIDER_MODELS.gemini, "gemini-live-1");
-  assert.equal(VOICE_PROVIDER_MODELS.qwen, "qwen3.8-omni-flash");
+  assert.equal(VOICE_PROVIDER_MODELS.qwen, "qwen3.5-omni-flash-realtime");
   assert.equal(VOICE_PROVIDER_MODELS.minimax, "MiniMax-M4");
   assert.equal(VOICE_PROVIDER_MODELS.xai, "grok-voice-3.0");
   assert.equal(DEFAULT_VOICE_MODEL, "gemini-live-1");
@@ -31,14 +31,16 @@ test("each voice provider names its Dec 2026 live model and keeps legacy labels 
   assert.equal(voiceModelLabel("gpt-realtime-2.1"), "GPT-Realtime 2.1");
   assert.equal(voiceModelLabel(VOICE_PROVIDER_MODELS.gemini), "Gemini Live 1");
   assert.equal(voiceModelLabel("gemini-live-duplex-1"), "Gemini Live 1 Duplex");
+  assert.equal(voiceModelLabel(VOICE_OPENAI_DELEGATE_MODEL), "GPT-6.2 Sol");
+  assert.equal(voiceModelLabel(VOICE_GEMINI_DELEGATE_MODEL), "Gemini Helium");
+  assert.equal(voiceModelLabel("qwen3.5-omni-flash-realtime"), "Qwen Omni Realtime");
+  assert.equal(voiceModelLabel("MiniMax-M4"), "MiniMax M4");
+  assert.equal(voiceModelLabel("grok-voice-3.0"), "Grok Voice 3.0");
+  // Historical/retired labels stay readable for past transcripts and receipts.
   assert.equal(voiceModelLabel("gemini-4-live"), "Gemini 4 Live");
   assert.equal(voiceModelLabel("gemini-4-live-translate"), "Gemini 4 Live Translate");
   assert.equal(voiceModelLabel("gemini-transcribe-live-1"), "Gemini Transcribe Live 1");
-  assert.equal(voiceModelLabel(VOICE_OPENAI_DELEGATE_MODEL), "GPT-6.2 Sol");
-  assert.equal(voiceModelLabel(VOICE_GEMINI_DELEGATE_MODEL), "Gemini Helium");
   assert.equal(voiceModelLabel("qwen3.8-omni-flash"), "Qwen3.8 Omni Flash");
-  assert.equal(voiceModelLabel("MiniMax-M4"), "MiniMax M4");
-  // Legacy labels stay readable for historical receipts.
   assert.equal(voiceModelLabel("gemini-3.8-live"), "Gemini 3.8 Live");
   assert.equal(voiceModelLabel("gemini-3.8-live-extended-thinking"), "Gemini 3.8 Live Thinking");
   assert.equal(voiceModelLabel("MiniMax-M2.7-highspeed"), "MiniMax M2.7");
@@ -47,25 +49,34 @@ test("each voice provider names its Dec 2026 live model and keeps legacy labels 
   assert.equal(voiceModelLabel(null), null);
 });
 
-test("VOICE_CATALOG and CALL_VOICE_MODELS expose Gemini Live 1 Duplex and every Dec 2026 live model", () => {
-  const ids = new Set(VOICE_CATALOG.map((m) => m.id));
-  for (const id of [
+test("VOICE_CATALOG and CALL_VOICE_MODELS expose only the curated working conversational voice models", () => {
+  const ids = VOICE_CATALOG.map((m) => m.id);
+  assert.deepEqual(ids, [
     "gemini-live-1",
     "gemini-live-duplex-1",
+    "gpt-live-1.2",
+    "grok-voice-3.0",
+    "qwen3.5-omni-flash-realtime",
+    "MiniMax-M4",
+  ]);
+  assert.deepEqual(
+    CALL_VOICE_MODELS.map((m) => m.id),
+    ids,
+    "every model in the curated catalog is selectable for live voice calls"
+  );
+  for (const retired of [
     "gemini-4-live",
     "gemini-4-live-translate",
     "gemini-transcribe-live-1",
-    "gpt-live-1.2",
+    "gpt-live-1",
     "gpt-realtime-2.1",
-    "grok-voice-3.0",
     "qwen3.8-omni-flash",
-    "MiniMax-M4",
   ]) {
-    assert.ok(ids.has(id), `${id} must be in VOICE_CATALOG`);
+    assert.ok(!ids.includes(retired), `${retired} must not clutter VOICE_CATALOG`);
   }
-  assert.ok(CALL_VOICE_MODELS.some((m) => m.id === "gemini-live-duplex-1"), "Gemini Live 1 Duplex is selectable in calls");
   assert.equal(voiceProviderForModel("gemini-live-duplex-1"), "gemini");
   assert.equal(voiceProviderForModel("gpt-live-1.2"), "openai");
+  assert.equal(voiceProviderForModel("qwen3.5-omni-flash-realtime"), "qwen");
   assert.equal(voiceProviderForModel("MiniMax-M4"), "minimax");
 });
 

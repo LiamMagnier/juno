@@ -5,10 +5,11 @@
  *
  * UNIFIED OPTICAL SYSTEM (24×24 bespoke grid, exact optical stroke ladder):
  *   - <= 13px : 1.25px optical stroke (prevents chunky 12px chevrons/pins)
- *   - 14–20px : 1.50px optical stroke (uniform crisp weight across every
- *               sidebar, toolbar, composer, menu, and settings control)
- *   - 21–28px : 1.75px optical stroke
- *   - > 28px  : proportional (px * 0.068, capped at 2.25px)
+ *   - 14–17px : 1.38px optical stroke (airy Claude-caliber weight across
+ *               sidebar, menu, toolbar, and inline controls)
+ *   - 18–20px : 1.45px optical stroke (crisp composer & header controls)
+ *   - 21–28px : 1.65px optical stroke
+ *   - > 28px  : proportional (px * 0.065, capped at 2.15px)
  *
  * PER-PART HOVER MICRO-MOTION (`data-m`, played by `signature.css §6`):
  *   Each bespoke glyph in `alevr-glyphs.ts` declares its gesture and isolates
@@ -109,16 +110,25 @@ function numeric(value: number | string | undefined): number | undefined {
 
 /**
  * Optical stroke width in 24-unit viewBox coordinates so every interface icon
- * renders with identical crisp visual weight:
+ * renders with Claude-caliber airy, razor-sharp visual weight:
  *   - <= 13px : 1.25px screen stroke
- *   - 14–20px : 1.50px screen stroke
- *   - 21–28px : 1.75px screen stroke
- *   - > 28px  : proportional (capped at 2.25px)
+ *   - 14–17px : 1.38px screen stroke
+ *   - 18–20px : 1.45px screen stroke
+ *   - 21–28px : 1.65px screen stroke
+ *   - > 28px  : proportional (px * 0.065, capped at 2.15px)
  */
 export function lineFor(px: number): number {
   const safePx = Math.max(8, px);
   const target =
-    safePx <= 13 ? 1.25 : safePx <= 20 ? 1.5 : safePx <= 28 ? 1.75 : Math.min(2.25, safePx * 0.068);
+    safePx <= 13
+      ? 1.25
+      : safePx <= 17
+        ? 1.38
+        : safePx <= 20
+          ? 1.45
+          : safePx <= 28
+            ? 1.65
+            : Math.min(2.15, safePx * 0.065);
   return Math.round(((target * 24) / safePx) * 1000) / 1000;
 }
 

@@ -1,13 +1,14 @@
 /*
- * THE VOICE CALL: the state chip, the controls' entrance and the exit back to
- * the composer (realtime-voice.tsx, voice-call-chip.tsx).
+ * THE VOICE CALL: the state chip, the controls' entrance, the luminous audio-
+ * reactive voice stage orb, and the exit back to the composer
+ * (realtime-voice.tsx, voice-call-chip.tsx, voice-stage.tsx).
  *
  * Motion is on the house ladder (DIRECTION.md §7): the controls and state word
  * enter on the fast rung (120ms), with a short travel distance.
  * Every travelling or scaling keyframe reads --motion-shift and
  * --motion-scale-from, which the reduced tier pins to 0 and 1 (globals.css),
  * so reduced motion keeps the fades and the colour and loses the travel.
- * Loops (the connecting dots) run only under no-preference.
+ * Loops run only under no-preference and always on --ease-breathe.
  */
 
 /* ———————————————————————— entrance ———————————————————————— */
@@ -34,16 +35,10 @@
   }
 }
 
-/* Each part of the call row arrives from the voice button it was opened
-   with: the controls slide a few pixels leftward out of the End disc, the
-   nearest first. */
 .voice-call-part {
   animation: voice-part-in var(--dur-fast) var(--ease-out-soft) both;
   animation-delay: calc(var(--voice-i, 0) * var(--stagger-tile) / 2);
 }
-/* The self-view (camera or shared screen) arrives the way the call's parts
-   do, on the base rung so a picture appearing is noticed; its travel is the
-   parts' own and collapses with them under reduced motion. */
 .voice-self-view {
   animation: voice-part-in var(--dur-base) var(--ease-out-soft) both;
 }
@@ -57,10 +52,6 @@
   --voice-dx: -4px;
 }
 
-/* On a composer too narrow for the pill (a phone held upright), the pill
-   gives its fill and padding back before the word truncates: the word and
-   Stop matter more than the shape around them. The composer's field tier is
-   the query container (composer-shell.tsx, `@container`). */
 @container (max-width: 22.5rem) {
   .voice-call-frame .voice-chip {
     background: transparent;
@@ -70,9 +61,6 @@
   }
 }
 
-/* The graphic slot: the meter, the working mark and the warning share one
-   cell and trade opacity (plus a small scale) on the fast rung, so a change
-   of state morphs in place instead of cutting. */
 .voice-chip-face {
   grid-area: 1 / 1;
   display: grid;
@@ -88,8 +76,6 @@
   transition-duration: var(--dur-press);
 }
 
-/* Five capsules. Their height is a clip (round at both ends at any height),
-   written per frame by the meter; their colour says whose voice it is. */
 .voice-meter {
   display: grid;
   grid-auto-flow: column;
@@ -109,15 +95,13 @@
   color: hsl(var(--foreground));
 }
 .voice-meter[data-meter="alevr"] {
-  color: hsl(var(--foreground));
+  color: hsl(var(--primary));
 }
 .voice-meter[data-meter="rest"],
 .voice-meter[data-meter="none"] {
   color: hsl(var(--muted-foreground) / 0.7);
 }
 
-/* Waiting for the line (connecting, reconnecting): the dots take turns,
-   opacity only. Under reduced motion they stand still and the word says it. */
 @keyframes voice-dot-wait {
   0%,
   100% {
@@ -134,8 +118,6 @@
   }
 }
 
-/* The word: the old one leaves a rung faster than the new one arrives, in
-   one cell, so the chip reads one word at a time. */
 @keyframes voice-word-in {
   from {
     opacity: 0;
@@ -167,10 +149,6 @@
 
 /* ———————————————————————— targets ———————————————————————— */
 
-/* 44 by 44 on every pointer. The drawn disc stays 36 on a mouse so the call
-   row keeps the composer's height; an invisible pad centred on it takes the
-   rest, and the row's 8px gap means two pads meet without overlapping.
-   Under a coarse pointer the discs are drawn at 44 already. */
 .voice-target {
   position: relative;
 }
@@ -185,10 +163,6 @@
   border-radius: 999px;
 }
 
-/* The verbs never give up width: on a narrow composer the chip's word
-   truncates before any control is pushed under End. (The shell's trailing
-   cluster may shrink by design, for the model chip's label; in a call it
-   holds nothing that can.) */
 [data-composer-row] div:has(> .voice-call-controls),
 [data-composer-row] div:has(> div > .voice-call-controls) {
   flex-shrink: 0;
@@ -196,10 +170,6 @@
 
 /* ———————————————————————— exit ———————————————————————— */
 
-/* End cross-fades the call row back into the composer's own row with an
-   element-scoped view transition on the call's frame (VoiceCallEnd): one
-   object changing its mind, on the exit rung, faster than it arrived.
-   Browsers without scoped transitions switch at once. */
 .voice-call-frame::view-transition-group(*) {
   animation-duration: var(--dur-exit);
   animation-timing-function: var(--ease-in);
@@ -208,76 +178,255 @@
 .voice-call-frame::view-transition-new(*) {
   animation-duration: var(--dur-exit);
 }
-/* Reduced motion keeps the cross-fade (opacity) and drops any geometry. */
 @media (prefers-reduced-motion: reduce) {
   .voice-call-frame::view-transition-group(*) {
     animation: none !important;
   }
 }
 
+/* ———————————————————————— voice stage & fluid orb (voice-stage.tsx) ———————————————————————— */
 
-/* ———————————————————————— the call view (voice-stage.tsx) ———————————————————————— */
-
-/* The stage opens on the slow rung, from slightly smaller, like a sheet
-   arriving; its travel collapses under reduced motion with the parts'. */
 .voice-stage {
   animation: voice-stage-in var(--dur-slow) var(--ease-out-soft) both;
 }
 @keyframes voice-stage-in {
   from {
     opacity: 0;
-    transform: scale(calc(1 - 0.04 * var(--motion-shift, 1)));
+    transform: scale(calc(1 - 0.03 * var(--motion-shift, 1)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-/* The orb: a lit graphite sphere (a highlight up and to the left, depth at the
-   rim) and a soft halo behind it. Its tone is the voice it follows: yours in
-   the ink, Alevr's in the accent; thinking and connecting rest in the quiet
-   ink, muted is desaturated. Only transform and opacity move, from script. */
+@keyframes voice-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(4px * var(--motion-shift, 1)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.voice-caption {
+  animation: voice-caption-in var(--dur-base) var(--ease-out-soft) both;
+}
+
+/* Multi-layered atmospheric sphere: crisp monochrome-silver & slate-indigo
+   aesthetics in light and dark modes (zero neon rainbow). Only transform and
+   opacity animate per frame from voice-stage.tsx. */
 .voice-orb {
-  --orb-tone: var(--foreground);
+  --orb-primary: var(--foreground);
+  --orb-secondary: var(--muted-foreground);
+  --orb-glow: var(--foreground);
   will-change: transform;
 }
+
 .voice-orb[data-orb="alevr"],
 .voice-orb[data-orb="speaking"] {
-  --orb-tone: var(--primary);
+  --orb-primary: var(--primary);
+  --orb-secondary: 224 58% 66%;
+  --orb-glow: var(--primary);
 }
+
+.voice-orb[data-orb="you"],
+.voice-orb[data-orb="listening"] {
+  --orb-primary: 222 18% 24%;
+  --orb-secondary: 220 14% 46%;
+  --orb-glow: 222 22% 38%;
+}
+.dark .voice-orb[data-orb="you"],
+.dark .voice-orb[data-orb="listening"] {
+  --orb-primary: 220 20% 88%;
+  --orb-secondary: 222 18% 64%;
+  --orb-glow: 222 28% 72%;
+}
+
 .voice-orb[data-orb="thinking"],
 .voice-orb[data-orb="connecting"],
-.voice-orb[data-orb="reconnecting"],
-.voice-orb[data-orb="approval"] {
-  --orb-tone: var(--muted-foreground);
+.voice-orb[data-orb="reconnecting"] {
+  --orb-primary: var(--muted-foreground);
+  --orb-secondary: var(--border);
+  --orb-glow: var(--muted-foreground);
 }
+
+.voice-orb[data-orb="approval"] {
+  --orb-primary: var(--signal);
+  --orb-secondary: var(--muted-foreground);
+  --orb-glow: var(--signal);
+}
+
+.voice-orb[data-orb="muted"] {
+  --orb-primary: var(--muted-foreground);
+  --orb-secondary: var(--border);
+  --orb-glow: var(--muted-foreground);
+}
+
+.voice-orb__aura {
+  background: radial-gradient(
+    circle,
+    hsl(var(--orb-glow) / 0.24) 0%,
+    hsl(var(--orb-glow) / 0.1) 46%,
+    transparent 72%
+  );
+  opacity: 0.18;
+  transform: scale(1.08);
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+.dark .voice-orb__aura {
+  background: radial-gradient(
+    circle,
+    hsl(var(--orb-glow) / 0.3) 0%,
+    hsl(var(--orb-glow) / 0.12) 48%,
+    transparent 74%
+  );
+}
+
+.voice-orb__ring {
+  border: 1px solid hsl(var(--orb-primary) / 0.24);
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 56%,
+    hsl(var(--orb-glow) / 0.14) 84%,
+    transparent 100%
+  );
+  opacity: 0.28;
+  transform: scale(1.03);
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+.dark .voice-orb__ring {
+  border-color: hsl(var(--orb-primary) / 0.3);
+}
+
 .voice-orb__core {
   background:
-    radial-gradient(circle at 34% 28%, hsl(0 0% 100% / 0.55), transparent 42%),
-    radial-gradient(circle at 50% 62%, hsl(var(--orb-tone) / 0.92), hsl(var(--orb-tone) / 0.62) 58%, hsl(var(--orb-tone) / 0.42));
+    radial-gradient(circle at 32% 24%, hsl(0 0% 100% / 0.65) 0%, transparent 46%),
+    radial-gradient(circle at 68% 78%, hsl(var(--orb-secondary) / 0.52) 0%, transparent 56%),
+    radial-gradient(
+      circle at 50% 54%,
+      hsl(var(--orb-primary) / 0.92) 0%,
+      hsl(var(--orb-primary) / 0.72) 56%,
+      hsl(var(--orb-secondary) / 0.56) 100%
+    );
   box-shadow:
-    inset 0 -10px 24px hsl(var(--orb-tone) / 0.35),
-    0 18px 40px -18px hsl(var(--orb-tone) / 0.55);
-  transition: background var(--dur-base) var(--ease-out-soft), filter var(--dur-base) var(--ease-out-soft);
+    inset 0 2px 10px hsl(0 0% 100% / 0.38),
+    inset 0 -14px 28px hsl(var(--orb-primary) / 0.38),
+    0 20px 44px -18px hsl(var(--orb-glow) / 0.45);
   transform-origin: center;
+  will-change: transform;
 }
 .dark .voice-orb__core {
   background:
-    radial-gradient(circle at 34% 28%, hsl(0 0% 100% / 0.35), transparent 42%),
-    radial-gradient(circle at 50% 62%, hsl(var(--orb-tone) / 0.95), hsl(var(--orb-tone) / 0.6) 58%, hsl(var(--orb-tone) / 0.38));
+    radial-gradient(circle at 32% 24%, hsl(0 0% 100% / 0.48) 0%, transparent 46%),
+    radial-gradient(circle at 68% 78%, hsl(var(--orb-secondary) / 0.46) 0%, transparent 56%),
+    radial-gradient(
+      circle at 50% 54%,
+      hsl(var(--orb-primary) / 0.94) 0%,
+      hsl(var(--orb-primary) / 0.68) 56%,
+      hsl(var(--orb-secondary) / 0.48) 100%
+    );
+  box-shadow:
+    inset 0 2px 12px hsl(0 0% 100% / 0.28),
+    inset 0 -14px 30px hsl(var(--orb-primary) / 0.42),
+    0 22px 48px -16px hsl(var(--orb-glow) / 0.52);
 }
-.voice-orb[data-orb="muted"] .voice-orb__core {
-  filter: grayscale(1) opacity(0.6);
-}
-.voice-orb[data-orb="thinking"] .voice-orb__core {
-  transform: scale(0.92);
-}
-.voice-orb__halo {
-  background: radial-gradient(circle, hsl(var(--orb-tone) / 0.32), transparent 68%);
-  opacity: 0.18;
-  transform: scale(1.04);
+
+.voice-orb__veil {
+  background:
+    radial-gradient(circle at 38% 36%, hsl(0 0% 100% / 0.44) 0%, transparent 52%),
+    radial-gradient(circle at 66% 64%, hsl(var(--orb-secondary) / 0.52) 0%, transparent 58%);
+  opacity: 0.34;
   transform-origin: center;
+  will-change: transform, opacity;
 }
-@media (prefers-reduced-motion: reduce) {
-  .voice-orb__core,
-  .voice-orb__halo {
-    transition: none;
+
+.voice-orb__highlight {
+  background: radial-gradient(
+    ellipse 56% 34% at 36% 22%,
+    hsl(0 0% 100% / 0.52) 0%,
+    hsl(0 0% 100% / 0.14) 54%,
+    transparent 76%
+  );
+  opacity: 0.62;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+.dark .voice-orb__highlight {
+  background: radial-gradient(
+    ellipse 56% 34% at 36% 22%,
+    hsl(0 0% 100% / 0.36) 0%,
+    hsl(0 0% 100% / 0.1) 54%,
+    transparent 76%
+  );
+}
+
+.voice-orb[data-orb="muted"] .voice-orb__core,
+.voice-orb[data-orb="muted"] .voice-orb__highlight {
+  filter: grayscale(1);
+  opacity: 0.52;
+}
+.voice-orb[data-orb="muted"] .voice-orb__aura,
+.voice-orb[data-orb="muted"] .voice-orb__ring {
+  opacity: 0.12;
+}
+
+.voice-orb[data-orb="thinking"] .voice-orb__core {
+  transform: scale(0.9);
+}
+
+@keyframes voice-orb-calm-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+@keyframes voice-orb-ring-breathe {
+  0%,
+  100% {
+    transform: scale(0.99);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 0.48;
+  }
+}
+
+@keyframes voice-orb-think-core {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.86;
+  }
+  50% {
+    transform: scale(0.93);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .voice-orb[data-orb="connecting"] .voice-orb__core,
+  .voice-orb[data-orb="reconnecting"] .voice-orb__core {
+    animation: voice-orb-calm-breathe var(--loop-galaxy) var(--ease-breathe) infinite;
+  }
+  .voice-orb[data-orb="connecting"] .voice-orb__ring,
+  .voice-orb[data-orb="reconnecting"] .voice-orb__ring {
+    animation: voice-orb-ring-breathe var(--loop-galaxy) var(--ease-breathe) infinite;
+  }
+  .voice-orb[data-orb="thinking"] .voice-orb__core {
+    animation: voice-orb-think-core var(--loop-breathe) var(--ease-breathe) infinite;
+  }
+  .voice-orb[data-orb="thinking"] .voice-orb__ring {
+    animation: voice-orb-ring-breathe var(--loop-breathe) var(--ease-breathe) infinite;
   }
 }

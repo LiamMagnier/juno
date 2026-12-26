@@ -16,6 +16,8 @@ import { providerText } from "../voice-context.js";
  * Latency is higher than true S2S; barge-in aborts both the LLM stream and
  * the TTS task.
  */
+export const MINIMAX_VOICE_LLM_MODEL = "MiniMax-M4";
+
 export class MinimaxComposedSession implements VoiceProviderSession {
   readonly provider = "minimax" as const;
   private events: ProviderEvents | null = null;
@@ -35,7 +37,7 @@ export class MinimaxComposedSession implements VoiceProviderSession {
   private baseUrl = (process.env.MINIMAX_BASE_URL || "https://api.minimax.io/v1").replace(/\/$/, "");
 
   constructor(options: { model?: string } = {}) {
-    this.llmModel = options.model || process.env.RELAY_MINIMAX_MODEL || "MiniMax-M4";
+    this.llmModel = options.model || process.env.RELAY_MINIMAX_MODEL || MINIMAX_VOICE_LLM_MODEL;
   }
 
   established(): SessionEstablished {

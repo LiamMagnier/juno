@@ -1,9 +1,15 @@
 import "server-only";
+import { existsSync } from "node:fs";
 import { env } from "@/lib/env";
 import { dockerComputerProvider } from "./docker";
 import { fakeComputerProvider } from "./fake";
 import { remoteComputerProvider } from "./remote";
 import type { ComputerProvider } from "./types";
+
+const DEFAULT_BROKER_SOCKET = "/run/juno-computers/broker.sock";
+const SUDO_BROKER_BIN = "/usr/local/sbin/juno-computer-docker-broker";
+const SUDO_BROKER_POLICY = "/etc/juno/computer-broker.json";
+const DISABLED_MODES = new Set(["off", "none", "disabled"]);
 
 let availabilityCache: {
   providerName: string;
@@ -18,8 +24,42 @@ export function resetComputerProviderCache(): void {
   availabilityRequest = null;
 }
 
-export function computerProvider(): ComputerProvider | null {
-  const mode = env.agentComputer.provider.toLowerCase();
+/**
+ * Resolves the configured broker socket path (when running with a socket-based
+ * Docker broker), defaulting to `/run/juno-computers/broker.sock`.
+ */
+export function localDockerBrokerSocket(processEnv: NodeJS.ProcessEnv = process.env): string {
+  const configured = (processEnv.AGENT_COMPUTER_BROKER_SOCKET ?? processEnv.COMPUTER_BROKER_SOCKET ?? "").trim();
+  return configured || DEFAULT_BROKER_SOCKET;
+}
+
+/**
+ * Auto-detects a locally provisioned Linux Docker computer broker when
+ * `COMPUTER_PROVIDER` is unset: accepts either the broker Unix socket
+ * (`/run/juno-computers/broker.sock`) or the root-owned narrow sudo broker
+ * installed by `deploy/agent-computers/setup-vm.sh`.
+ */
+export function hasLocalDockerBroker(
+  platform: NodeJS.Platform = process.platform,
+  checkExists: (path: string) => boolean = existsSync,
+  processEnv: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (platform !== "linux") return false;
+  if (checkExists(localDockerBrokerSocket(processEnv))) return true;
+  return checkExists(SUDO_BROKER_BIN) && checkExists(SUDO_BROKER_POLICY);
+}
+
+export function resolveComputerProvider(opts?: {
+  mode?: string;
+  nodeEnv?: string;
+  platform?: NodeJS.Platform;
+  checkExists?: (path: string) => boolean;
+  processEnv?: NodeJS.ProcessEnv;
+}): ComputerProvider | null {
+  const mode = (opts?.mode ?? env.agentComputer.provider).trim().toLowerCase();
+  if (DISABLED_MODES.has(mode)) {
+    return null;
+  }
   if (mode === "docker") {
     return dockerComputerProvider;
   }
@@ -30,12 +70,19 @@ export function computerProvider(): ComputerProvider | null {
     return remoteComputerProvider();
   }
   if (mode === "fake") {
-    if (process.env.NODE_ENV === "production") {
+    if ((opts?.nodeEnv ?? process.env.NODE_ENV) === "production") {
       return null;
     }
     return fakeComputerProvider;
   }
+  if (mode === "" && hasLocalDockerBroker(opts?.platform, opts?.checkExists, opts?.processEnv)) {
+    return dockerComputerProvider;
+  }
   return null;
+}
+
+export function computerProvider(): ComputerProvider | null {
+  return resolveComputerProvider();
 }
 
 export async function isAgentComputerConfigured(): Promise<boolean> {

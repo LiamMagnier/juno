@@ -51,7 +51,7 @@ export function VoiceCallChip({ view, stop }: { view: VoiceCallView; stop?: Reac
       data-voice-state={view.state}
       // The voice-call-part entrance (voice-call.css): the chip rises in on the left as the controls arrive on the right.
       // A quiet pill in the model chip's place: one object, a picture and a word.
-      className="voice-call-part voice-chip flex h-8 min-w-0 select-none items-center gap-2 rounded-full border border-border/80 bg-secondary/65 px-2.5 coarse:gap-1 coarse:px-1.5"
+      className="voice-call-part voice-chip flex h-9 min-w-0 select-none items-center gap-2 rounded-full border border-border/75 bg-secondary/75 px-3 coarse:gap-1 coarse:px-2"
     >
       <span aria-hidden="true" className="grid h-6 w-[23px] shrink-0 place-items-center">
         <span className="voice-chip-face" data-shown={view.mark === "meter"}>

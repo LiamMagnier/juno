@@ -112,6 +112,7 @@ const METERED: Record<string, string> = {
   // ── the voice relay (reports to /api/voice/spend every 5s)
   "relay/src/providers/registry.ts": "per-minute rates; session reports to /api/voice/spend",
   "relay/src/providers/gemini-live.ts": "audio seconds + thinking tokens + delegate cost → /api/voice/spend",
+  "relay/src/providers/gemini-live-interactions.ts": "Live Interactions WS + REST session; per-minute rate & fallback billed via /api/voice/spend",
   "relay/src/providers/gemini-delegate.ts": "geminiDelegateCostUsd → extraCostUsd",
   "relay/src/providers/gpt-live.ts": "per-minute voice layer + delegation estimate/top-up → /api/voice/spend",
   "relay/src/providers/minimax-composed.ts": "per-character TTS extraCostUsd → /api/voice/spend",

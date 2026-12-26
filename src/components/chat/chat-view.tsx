@@ -3441,54 +3441,6 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
   const headerConversation = currentConversationId ? conversations.find((c) => c.id === currentConversationId) : undefined;
   const headerTitle = headerConversation?.title ?? "";
 
-  // Subtle, calm Auto-Mode capability pill — shown ONLY when Code or Work/Orbit
-  // auto-engages or the model escalates via tools (zero noisy switcher in plain chat).
-  const unifiedModePillNode = !privateMode && unifiedModePill ? (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {hasWorkspacePaneContent ? (
-          <button
-            type="button"
-            data-unified-mode-pill={unifiedModePill.mode}
-            onClick={() =>
-              dispatchWorkspacePane({
-                type: "open_workspace",
-                tab: unifiedModePill.suggestedPaneTab ?? (patchSession ? "diff" : "terminal"),
-                conversationId: currentConversationId,
-                focusReason: "code",
-              })
-            }
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface-2 px-2.5 text-label font-medium text-muted-foreground shadow-elev-1 transition-colors duration-fast hover:border-border hover:text-foreground"
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 rounded-full",
-                unifiedModePill.mode === "code" ? "bg-primary" : "bg-success"
-              )}
-            />
-            <span>{unifiedModePill.label}</span>
-          </button>
-        ) : (
-          <span
-            data-unified-mode-pill={unifiedModePill.mode}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface-2 px-2.5 text-label font-medium text-muted-foreground shadow-elev-1"
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 rounded-full",
-                unifiedModePill.mode === "code" ? "bg-primary" : "bg-success"
-              )}
-            />
-            <span>{unifiedModePill.label}</span>
-          </span>
-        )}
-      </TooltipTrigger>
-      <TooltipContent>{unifiedModePill.detail}</TooltipContent>
-    </Tooltip>
-  ) : null;
-
   const actionsContent = (
     <div
       className={cn(
@@ -3499,8 +3451,6 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
         (sidePanelOpen || thoughtOpenId) && "hidden"
       )}
     >
-      {/* When a brand-new thread has no title yet, keep the auto-mode pill quiet here. */}
-      {!headerTitle && unifiedModePillNode}
       {/* "Memory off for this chat", said quietly in the cluster that holds
           its switch (the More menu). First, as a fact about the chat rather
           than something in it. */}
@@ -3669,13 +3619,8 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
               ) : undefined}
               project={
                 showProjectCrumb && projectMeta ? (
-                  <>
-                    <Link href={`/projects/${projectMeta.id}`} className={threadProjectClass}>{projectMeta.name}</Link>
-                    {unifiedModePillNode}
-                  </>
-                ) : (
-                  unifiedModePillNode
-                )
+                  <Link href={`/projects/${projectMeta.id}`} className={threadProjectClass}>{projectMeta.name}</Link>
+                ) : undefined
               }
               actions={actionsContent}
             />

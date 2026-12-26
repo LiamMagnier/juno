@@ -1,10 +1,11 @@
 /*
- * Phase 2 — Unified Workspace Split/Canvas Pane & Zero-CLS Streaming Technical UX.
+ * Unified Workspace Split/Canvas Pane & Codex / Code v2 Chronological WorkLog.
  *
  * Uses Phase 1 (`design-lead`) CSS custom properties with safe fallbacks so light,
- * dark, and high-contrast themes render cohesively before and after Phase 1 lands.
+ * dark, and high-contrast themes render cohesively.
  * Zero viewport media queries for split transitions: container queries (`@[50rem]/split:`)
  * govern side-by-side vs sheet layout.
+ * Zero `backdrop-filter`, zero universal sibling selectors.
  */
 
 .ws-pane {
@@ -25,9 +26,53 @@
 }
 
 .ws-pane-header {
-  min-height: 48px;
-  background: var(--ws-surface);
+  min-height: 44px;
+  background: var(--ws-bg);
   border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-pane-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 12px;
+  background: var(--ws-bg);
+  border-bottom: 1px solid var(--ws-border);
+}
+
+.ws-pane-tablist {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.ws-pane-tab {
+  position: relative;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 0;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out);
+}
+
+.ws-pane-tab:hover {
+  color: hsl(var(--foreground));
+}
+
+.ws-pane-tab[data-state="active"] {
+  background: transparent;
+  color: hsl(var(--foreground));
+  box-shadow: inset 0 -1.5px 0 0 hsl(var(--foreground));
 }
 
 .ws-pane-scroll {
@@ -125,12 +170,261 @@
   border-left: 1px solid var(--ws-border);
 }
 
+/* ── Codex / Code v2 Chronological WorkLog (Zero Boxy Cards) ────────────── */
+
+.ws-worklog {
+  contain: layout style;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.ws-worklog-rail {
+  border-left: 1px solid hsl(var(--border-hairline, var(--border) / 0.6));
+  padding-left: 12px;
+  margin-top: 4px;
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ws-foldh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  width: 100%;
+  text-align: left;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  line-height: 20px;
+  border-radius: 4px;
+  transition: color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out);
+}
+
+.ws-foldh:hover {
+  color: hsl(var(--foreground));
+}
+
+.ws-foldh-chev {
+  flex: none;
+  transition: transform var(--dur-exit, 160ms) var(--ease-out-strong, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.ws-foldh[aria-expanded="true"] .ws-foldh-chev {
+  transform: rotate(90deg);
+}
+
+.ws-foldh-rule {
+  flex: 1;
+  min-width: 16px;
+  height: 1px;
+  background: hsl(var(--border-hairline, var(--border) / 0.6));
+  margin-left: 4px;
+}
+
+.ws-fold-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-exit, 160ms) var(--ease-in-out, ease-in-out);
+}
+
+.ws-fold-body[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.ws-fold-body > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws-wl-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 0;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  color: hsl(var(--muted-foreground));
+}
+
+.ws-wl-verb {
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+  color: hsl(var(--muted-foreground));
+  transition: color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out);
+}
+
+.ws-wl-row-btn:hover .ws-wl-verb {
+  color: hsl(var(--foreground));
+}
+
+.ws-wl-verb--live {
+  color: hsl(var(--foreground));
+  animation: ws-wl-breathe var(--loop-breathe, 1.8s) var(--ease-breathe, cubic-bezier(0.45, 0, 0.55, 1)) infinite;
+}
+
+.ws-wl-verb--error {
+  color: hsl(var(--destructive-ink, var(--destructive)));
+}
+
+@keyframes ws-wl-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.ws-wl-file {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  color: hsl(var(--foreground));
+  text-decoration: none;
+}
+
+.ws-wl-file:hover {
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--foreground) / 0.35);
+  text-underline-offset: 3px;
+}
+
+.ws-wl-cmd {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  color: hsl(var(--foreground) / 0.85);
+}
+
+.ws-wl-counts {
+  margin-left: auto;
+  padding-left: 8px;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+.ws-wl-add {
+  color: hsl(var(--success-ink, var(--success)));
+}
+
+.ws-wl-del {
+  color: hsl(var(--destructive-ink, var(--destructive)));
+}
+
+.ws-wl-meta {
+  margin-left: auto;
+  padding-left: 8px;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+  color: hsl(var(--muted-foreground));
+}
+
+.ws-wl-meta--error {
+  color: hsl(var(--destructive-ink, var(--destructive)));
+}
+
+.ws-wl-chev {
+  flex: none;
+  align-self: center;
+  opacity: 0.45;
+  transition: opacity var(--dur-fast, 120ms) var(--ease-out-soft, ease-out),
+    transform var(--dur-exit, 160ms) var(--ease-out-strong, cubic-bezier(0.32, 0.72, 0, 1));
+}
+
+.ws-wl-row-btn:hover .ws-wl-chev,
+.ws-wl-row-btn[aria-expanded="true"] .ws-wl-chev {
+  opacity: 1;
+}
+
+.ws-wl-row-btn[aria-expanded="true"] .ws-wl-chev {
+  transform: rotate(90deg);
+}
+
+.ws-wl-detail-wrap {
+  margin: 2px 0 6px 0;
+  border-left: 1px solid hsl(var(--border-hairline, var(--border) / 0.6));
+  background: hsl(var(--surface-2, var(--muted) / 0.45));
+  border-radius: 0 6px 6px 0;
+  overflow: hidden;
+}
+
+.ws-wl-detail {
+  padding: 8px 10px;
+  font-family: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  color: hsl(var(--foreground) / 0.88);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.ws-wl-detail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  border-top: 1px solid hsl(var(--border-hairline, var(--border) / 0.5));
+  font-size: 11.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+/* Crisp compact hairline Changed-files bar below settled WorkLog */
+.ws-changed-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 7px 0;
+  border-top: 1px solid hsl(var(--border-hairline, var(--border) / 0.6));
+  border-bottom: 1px solid hsl(var(--border-hairline, var(--border) / 0.6));
+  font-size: 12.5px;
+  line-height: 18px;
+  color: hsl(var(--muted-foreground));
+}
+
+.ws-changed-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  transition: color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out),
+    background-color var(--dur-fast, 120ms) var(--ease-out-soft, ease-out);
+}
+
+.ws-changed-action:hover {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+}
+
 /* ── Zero-CLS Streaming Technical Cards (Plan, Test Output, Diff Summary) ── */
 
 .ws-stream-card {
-  border: 1px solid hsl(var(--border-hairline, var(--border) / 0.7));
-  background: hsl(var(--surface-2, var(--card)));
-  border-radius: 12px;
+  border-top: 1px solid hsl(var(--border-hairline, var(--border) / 0.6));
+  border-bottom: 1px solid hsl(var(--border-hairline, var(--border) / 0.6));
+  background: transparent;
   overflow: hidden;
   contain: layout style;
 }
@@ -139,8 +433,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 4px 2px;
   width: 100%;
   text-align: left;
 }
@@ -170,10 +464,10 @@
 
 .ws-build-row {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 4px 0;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 0;
 }
 
 .ws-files-building {
@@ -211,7 +505,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ws-stream-card__collapse {
+  .ws-stream-card__collapse,
+  .ws-fold-body,
+  .ws-foldh-chev,
+  .ws-wl-chev {
     transition: none;
+  }
+
+  .ws-wl-verb--live {
+    animation: none;
   }
 }

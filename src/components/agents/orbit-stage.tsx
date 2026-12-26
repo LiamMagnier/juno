@@ -28,7 +28,7 @@ import type { AgentState } from "@/lib/agents/domain";
 import type { ClientAgent } from "@/lib/agents/types";
 import { cn } from "@/lib/utils";
 import { AgentPresence } from "./agent-presence";
-import { formatAgo, localStateSentence } from "./agent-bits";
+import { localStateSentence } from "./agent-bits";
 import { announceAgentsChanged, computerAction, retireAgent, updateAgent } from "./agents-transport";
 
 const ROW_FACE = 28;
@@ -55,25 +55,17 @@ function subtitleOf(agent: ClientAgent): string {
   return agent.role?.trim() || (agent.nextRoutine ? localStateSentence(agent, "idle") : "Personal agent");
 }
 
-function targetWord(agent: ClientAgent, machine: { kind: "cloud" | "mac"; name: string }): string {
-  if (machine.kind === "mac") return machine.name;
-  if (agent.computer?.enabled && agent.computer.status === "awake") return "Cloud sandbox · Live";
-  return "Cloud sandbox";
-}
-
 /**
- * Linear-style hairline-divided roster rows for Your Agents.
- *
- * Replaces chunky multi-badge card grids with one calm, scannable list:
- * avatar + name + quiet role subtitle, single understated state word,
- * execution target, relative timestamp, and hover-revealed actions.
+ * Ultra-clean minimal hairline rows for Your Agents:
+ * avatar, name, 1-line description, quiet status word, hover `Desktop` & `Open`
+ * actions, and subtle overflow menu. Zero stacked badge soup.
  */
 export function OrbitCrew({
   agents,
-  asked,
+  asked: _asked,
   hrefOf,
-  machineOf = () => ({ kind: "cloud", name: "Cloud sandbox" }),
-  onAssignTask,
+  machineOf = () => ({ kind: "cloud", name: "Cloud" }),
+  onAssignTask: _onAssignTask,
   onOpenDesktop,
   onChanged,
 }: {
@@ -97,10 +89,8 @@ export function OrbitCrew({
         >
           <CrewRow
             agent={agent}
-            asked={asked.has(agent.id)}
             href={hrefOf(agent)}
             machine={machineOf(agent)}
-            onAssignTask={onAssignTask}
             onOpenDesktop={onOpenDesktop}
             onChanged={onChanged}
           />
@@ -112,18 +102,14 @@ export function OrbitCrew({
 
 function CrewRow({
   agent,
-  asked,
   href,
   machine,
-  onAssignTask,
   onOpenDesktop,
   onChanged,
 }: {
   agent: ClientAgent;
-  asked: boolean;
   href: string;
   machine: { kind: "cloud" | "mac"; name: string };
-  onAssignTask?: (agent: ClientAgent) => void;
   onOpenDesktop?: (agent: ClientAgent) => void;
   onChanged: () => void;
 }) {
@@ -138,10 +124,8 @@ function CrewRow({
   const busy = !paused && (agent.state === "working" || agent.state === "thinking");
   const state = statusWord(agent);
   const subtitle = subtitleOf(agent);
-  const target = targetWord(agent, machine);
-  const last = agent.task && !asked ? formatAgo(agent.task.lastActivityAt) : formatAgo(agent.updatedAt);
   const isCloud = machine.kind === "cloud";
-  const machineHref = `${href}${href.includes("?") ? "&" : "?"}agent=machine`;
+  const machineHref = `${href}${href.includes("?") ? "&" : "?"}agent=computer`;
   const computerAwake = agent.computer?.enabled && agent.computer.status === "awake";
 
   const act = async (patch: Parameters<typeof updateAgent>[1]) => {
@@ -167,7 +151,7 @@ function CrewRow({
       setRetiring(false);
       announceAgentsChanged();
       onChanged();
-      toast.success(`${agent.name} was removed from Orbit.`);
+      toast.success(`${agent.name} was removed.`);
     } else {
       setRetireError(outcome.message);
     }
@@ -201,7 +185,6 @@ function CrewRow({
       data-state={paused ? "sleeping" : agent.state}
       className="orbit-row relative flex min-h-[3.5rem] items-center gap-3 px-4 py-2.5"
     >
-      {/* Primary clickable area: avatar + name + quiet subtitle */}
       <Link
         href={href}
         prefetch={false}
@@ -224,16 +207,10 @@ function CrewRow({
         </span>
       </Link>
 
-      {/* Understated tabular metadata columns */}
-      <div className="hidden shrink-0 items-center gap-5 text-caption @[34rem]/orbit:flex">
-        <span className={cn("w-20 text-right", state.toneClass)}>{state.label}</span>
-        <span className="hidden w-36 truncate text-right text-muted-foreground @[46rem]/orbit:inline">
-          {target}
-        </span>
-        <span className="hidden w-14 text-right font-mono text-micro tabular-nums text-muted-foreground @[54rem]/orbit:inline">
-          {last}
-        </span>
-      </div>
+      {/* Single quiet status word */}
+      <span className={cn("hidden shrink-0 text-caption @[28rem]/orbit:inline", state.toneClass)}>
+        {state.label}
+      </span>
 
       {/* Hover/focus-revealed actions + overflow menu */}
       <div className="flex shrink-0 items-center gap-0.5">
@@ -246,18 +223,7 @@ function CrewRow({
             aria-label={`Open ${agent.name}’s desktop`}
           >
             <Monitor className="size-3.5" aria-hidden="true" />
-            <span className="hidden @[40rem]/orbit:inline">{waking ? "Starting…" : "Open desktop"}</span>
-          </button>
-        ) : null}
-
-        {onAssignTask ? (
-          <button
-            type="button"
-            disabled={paused}
-            onClick={() => onAssignTask(agent)}
-            className="orbit-row__action inline-flex h-7 items-center rounded-full px-2.5 text-caption text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground disabled:opacity-45 coarse:min-h-10"
-          >
-            Assign
+            <span className="hidden @[34rem]/orbit:inline">{waking ? "Starting…" : "Desktop"}</span>
           </button>
         ) : null}
 
@@ -281,11 +247,11 @@ function CrewRow({
           <DropdownMenuContent align="end" className="min-w-44">
             {isCloud ? (
               <DropdownMenuItem onSelect={() => void handleOpenDesktop()}>
-                <Monitor className="size-4" aria-hidden="true" /> Open live desktop
+                <Monitor className="size-4" aria-hidden="true" /> Desktop
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem onSelect={() => setStudio(true)}>
-              <Shapes className="size-4" aria-hidden="true" /> Personalize
+              <Shapes className="size-4" aria-hidden="true" /> Appearance
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void act({ pinned: !agent.pinnedAt })}>
               <Pin className="size-4" aria-hidden="true" /> {agent.pinnedAt ? "Unpin" : "Pin"}
@@ -302,7 +268,7 @@ function CrewRow({
                 setRetiring(true);
               }}
             >
-              <Trash2 className="size-4" aria-hidden="true" /> Remove agent…
+              <Trash2 className="size-4" aria-hidden="true" /> Remove…
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -315,8 +281,8 @@ function CrewRow({
         open={retiring}
         onOpenChange={setRetiring}
         title={`Remove ${agent.name}?`}
-        description="This pauses its routines and removes its saved computer logins. Your conversations stay in history."
-        confirmLabel="Remove agent"
+        description="This pauses its schedules and removes its saved computer logins. Your conversations stay in history."
+        confirmLabel="Remove"
         busy={retiring && saving}
         onConfirm={() => void remove()}
       >

@@ -17,7 +17,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MENU_W_WIDE, menuRowClass } from "@/components/ui/menu-recipe";
+import { menuRowClass } from "@/components/ui/menu-recipe";
 import {
   Tooltip,
   TooltipContent,
@@ -113,7 +113,7 @@ export type PlusMenuSection = PlusMenuItem[];
  * visibly two different objects. They are one object now; anything this menu
  * needs on top is stated here, beside the rows that need it.
  */
-export const plusMenuRowClass = cn(menuRowClass, "min-h-9");
+export const plusMenuRowClass = cn(menuRowClass, "min-h-[34px]");
 
 /** The composer and account menus use the shared fast popover timing. */
 export const menuEntranceClass =
@@ -225,23 +225,18 @@ export const PlusMenuRow = React.forwardRef<
       {note ? (
         <span className="max-w-28 text-right font-sans text-label font-normal text-muted-foreground">{note}</span>
       ) : toggle ? (
-        /* A toggle draws a switch: the state is legible at rest, off as well
-           as on, where a tick only ever said "on". */
+        /* Refined ultra-compact switch (28×16): crisp, quiet, bespoke — never a chunky black blob. */
         <span
           aria-hidden="true"
           className={cn(
-            "relative h-4 w-7 shrink-0 rounded-full transition-colors duration-base ease-out-expo",
-            // On is the label's own ink, not a colour (owner, 6 Nov 2026).
-            ticked ? "bg-foreground" : "bg-foreground/[0.14]",
+            "relative h-[16px] w-[28px] shrink-0 rounded-full transition-colors duration-base ease-out-expo",
+            ticked ? "bg-foreground/90" : "bg-foreground/[0.12]",
           )}
         >
           <span
             className={cn(
-              // On, the thumb takes the page's ground: the track is the
-              // homepage's solid primary (near-white in the dark theme), and a
-              // white thumb on it vanished. Off, a white thumb on a faint track.
-              "absolute left-0.5 top-0.5 size-3 rounded-full bg-background shadow-[0_1px_2px_rgb(0_0_0/0.18)] transition-[transform] [transition-duration:var(--spring-reward-dur)] [transition-timing-function:var(--spring-reward)] motion-reduce:transition-none",
-              ticked && "translate-x-3",
+              "absolute left-[2px] top-[2px] size-[12px] rounded-full bg-background shadow-[0_1px_1.5px_rgb(0_0_0/0.16)] transition-[transform] [transition-duration:var(--spring-reward-dur)] [transition-timing-function:var(--spring-reward)] motion-reduce:transition-none",
+              ticked && "translate-x-[12px]",
             )}
           />
         </span>
@@ -418,9 +413,8 @@ export function PlusMenu({
           event.preventDefault();
           back();
         }}
-        // No padding restated: the shell's own p-1.5 is what makes its 14px
-        // edge concentric with the 8px rows inside it (14 − 6 = 8).
-        className={cn(MENU_W_WIDE, composerMenuClass, "cmenu-scroll max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto")}
+        // Tight Claude-grade floating sheet: 240px width, 16px corners, p-1.5 concentric inset.
+        className={cn("w-60", composerMenuClass, "cmenu-scroll max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto")}
       >
         <MenuScrollEdges />
         {compact && panel?.kind === "sub" ? (
@@ -521,7 +515,7 @@ export function PlusMenu({
                           // the shell's p-1.5 would otherwise drop it 6px low.
                           alignOffset={-7}
                           collisionPadding={16}
-                          className={cn("flex flex-col", MENU_W_WIDE, composerMenuClass)}
+                          className={cn("flex flex-col w-64", composerMenuClass)}
                         >
                           {item.render()}
                         </DropdownMenuSubContent>

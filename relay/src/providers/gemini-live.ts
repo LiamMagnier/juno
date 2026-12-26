@@ -21,8 +21,6 @@ const DEFAULT_LIVE_URL =
 /** Dec 2026 Google Gemini Live production models. */
 export const GEMINI_LIVE_MODEL = "gemini-live-1";
 export const GEMINI_LIVE_DUPLEX_MODEL = "gemini-live-duplex-1";
-export const GEMINI_4_LIVE_MODEL = "gemini-4-live";
-export const GEMINI_4_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate";
 
 /** The REST host the token exchange talks to; tests point it elsewhere. */
 function restBase(): string {
@@ -106,6 +104,9 @@ export class GeminiLiveSession implements VoiceProviderSession {
   private readonly pendingDelegations = new Map<string, AbortController>();
   /** The chat's tools this session declared, beside the delegate. */
   private declaredTools: VoiceToolDeclaration[] = [];
+  /** When `gemini-live-duplex-1` is requested directly, route over Live Interactions v1beta. */
+  private interactionsSession: VoiceProviderSession | null = null;
+  private hasEmittedAudioInTurn = false;
 
   /**
    * Gemini Live 1 is Google's default production Live model (`minimal|low|medium|high`
@@ -128,6 +129,9 @@ export class GeminiLiveSession implements VoiceProviderSession {
   }
 
   established(): SessionEstablished {
+    if (this.interactionsSession?.established) {
+      return this.interactionsSession.established();
+    }
     return {
       thinking: this.thinking,
       model: this.model,
@@ -145,6 +149,20 @@ export class GeminiLiveSession implements VoiceProviderSession {
     this.declaredTools = events.onToolCall
       ? (seed.tools ?? []).filter((tool) => tool.name !== GEMINI_DELEGATE_FUNCTION)
       : [];
+    // Google rejects `gemini-live-duplex-1` on BidiGenerateContent; always use
+    // the v1beta Live Interactions WebSocket transport (with automatic fallback
+    // back to `gemini-live-1` on BidiGenerateContent if unavailable).
+    if (this.model === GEMINI_LIVE_DUPLEX_MODEL) {
+      const { GeminiLiveInteractionsSession } = await import("./gemini-live-interactions.js");
+      const interactions = new GeminiLiveInteractionsSession({
+        effort: this.effort,
+        thinking: this.thinking,
+        model: this.model,
+      });
+      await interactions.connect(seed, events);
+      this.interactionsSession = interactions;
+      return;
+    }
     try {
       await this.openConnection(seed, /* seedHistory */ true);
     } catch (err) {
@@ -307,15 +325,11 @@ export class GeminiLiveSession implements VoiceProviderSession {
         model: `models/${this.model}`,
         generationConfig: {
           responseModalities: ["AUDIO"],
-          // Exactly one of these models wants a thinking level, and the other
-          // refuses one. Extended Thinking fails setup without `thinkingLevel`
-          // ("Thinking level must be specified for this model"), and plain
-          // 3.8 Live fails setup WITH it — so this cannot be a constant, and
-          // sending it to both is as broken as sending it to neither.
-          // The level is the caller's rung: Medium runs "low", which keeps a
-          // live call conversational, and High runs "high" — depth bought
-          // with the one thing a spoken turn cannot spend, which is time.
-          ...(this.liveThinkingLevel ? { thinkingConfig: { thinkingLevel: this.liveThinkingLevel } } : {}),
+          // BidiGenerateContent requires UPPERCASE thinkingLevel ("MINIMAL" |
+          // "LOW" | "MEDIUM" | "HIGH"); lowercase is rejected with WS close 1007.
+          ...(this.liveThinkingLevel
+            ? { thinkingConfig: { thinkingLevel: this.liveThinkingLevel.toUpperCase() } }
+            : {}),
           ...(seed.voice
             ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: seed.voice } } } }
             : {}),
@@ -323,14 +337,25 @@ export class GeminiLiveSession implements VoiceProviderSession {
         // The shared instructions say the call cannot browse; with a
         // web-searching delegate it can, and must be told so or it refuses.
         // With the chat's tools it can do more again, and is told that instead.
+        // Note: `gemini-live-1` does not support `clientContent` history seeding
+        // with `role: "model"` turns on BidiGenerateContent, so prior turns are
+        // folded into systemInstruction instead.
         systemInstruction: {
           parts: [
             {
-              text: this.declaredTools.length
-                ? withToolsLimit(seed.instructions, seed.toolInstructions, { delegateSearches: this.delegate.webSearch })
-                : this.delegate.webSearch
-                  ? withWebSearchLimit(seed.instructions)
-                  : seed.instructions,
+              text: (() => {
+                const base = this.declaredTools.length
+                  ? withToolsLimit(seed.instructions, seed.toolInstructions, { delegateSearches: this.delegate.webSearch })
+                  : this.delegate.webSearch
+                    ? withWebSearchLimit(seed.instructions)
+                    : seed.instructions;
+                if (!seedHistory || !seed.transcript.length || this.model !== GEMINI_LIVE_MODEL) return base;
+                const prior = seed.transcript
+                  .filter((t) => t.text.trim())
+                  .map((t) => `${t.role === "assistant" ? "Assistant" : "User"}: ${providerText(t.text, t.context)}`)
+                  .join("\n");
+                return prior ? `${base}\n\nRecent conversation context:\n${prior}` : base;
+              })(),
             },
           ],
         },
@@ -363,8 +388,9 @@ export class GeminiLiveSession implements VoiceProviderSession {
 
     await setupDone;
 
-    // Resumption restores server-side context; only seed history on first open.
-    if (seedHistory && seed.transcript.length) {
+    // Resumption restores server-side context; only seed history via clientContent
+    // on models that support it (gemini-live-1 folds prior turns into systemInstruction).
+    if (seedHistory && seed.transcript.length && this.model !== GEMINI_LIVE_MODEL) {
       this.send({
         clientContent: {
           turns: seed.transcript
@@ -377,10 +403,13 @@ export class GeminiLiveSession implements VoiceProviderSession {
   }
 
   sendAudio(pcm16k: Buffer): void {
+    if (this.interactionsSession) {
+      this.interactionsSession.sendAudio(pcm16k);
+      return;
+    }
     const base64 = pcm16k.toString("base64");
     this.send({
       realtimeInput: {
-        mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: base64 }],
         audio: { data: base64, mimeType: "audio/pcm;rate=16000" },
       },
     });
@@ -388,20 +417,31 @@ export class GeminiLiveSession implements VoiceProviderSession {
   }
 
   sendText(text: string): void {
+    if (this.interactionsSession) {
+      this.interactionsSession.sendText(text);
+      return;
+    }
     this.send({ clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } });
   }
 
   sendVideoFrame(jpeg: Buffer): void {
+    if (this.interactionsSession) {
+      this.interactionsSession.sendVideoFrame(jpeg);
+      return;
+    }
     const base64 = jpeg.toString("base64");
     this.send({
       realtimeInput: {
-        mediaChunks: [{ mimeType: "image/jpeg", data: base64 }],
         video: { data: base64, mimeType: "image/jpeg" },
       },
     });
   }
 
   interrupt(): void {
+    if (this.interactionsSession) {
+      this.interactionsSession.interrupt();
+      return;
+    }
     // Gemini has no explicit cancel event; its VAD cancels on user speech.
     // For the manual mute-button case, drop our speaking state so the client
     // UI recovers; the client flushes its own playback queue.
@@ -409,6 +449,7 @@ export class GeminiLiveSession implements VoiceProviderSession {
     if (hadActiveOutput) {
       this.suppressAssistantOutput = true;
       this.assistantSpeaking = false;
+      this.hasEmittedAudioInTurn = false;
       this.events?.onTurn("end");
     }
     this.events?.onInterrupted();
@@ -418,6 +459,12 @@ export class GeminiLiveSession implements VoiceProviderSession {
     this.closedByUs = true;
     for (const controller of this.pendingDelegations.values()) controller.abort();
     this.pendingDelegations.clear();
+    if (this.interactionsSession) {
+      const delegated = this.interactionsSession;
+      this.interactionsSession = null;
+      await delegated.close();
+      return;
+    }
     this.ws?.close();
     this.ws = null;
   }
@@ -436,6 +483,7 @@ export class GeminiLiveSession implements VoiceProviderSession {
       serverContent?: {
         interrupted?: boolean;
         turnComplete?: boolean;
+        interactionStatus?: string;
         inputTranscription?: { text?: string };
         outputTranscription?: { text?: string };
         modelTurn?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string }; text?: string }> };
@@ -514,22 +562,32 @@ export class GeminiLiveSession implements VoiceProviderSession {
     for (const part of suppressAssistantOutput ? [] : sc.modelTurn?.parts ?? []) {
       const inline = part.inlineData;
       if (inline?.data && inline.mimeType?.startsWith("audio/pcm")) {
+        const rate = Number(/rate=(\d+)/.exec(inline.mimeType)?.[1] ?? 24000);
+        const pcm = Buffer.from(inline.data, "base64");
+        // Discard tiny leading <= 4-byte all-zero PCM chunks before playback/metering.
+        if (!this.hasEmittedAudioInTurn && pcm.length <= 4 && pcm.every((b) => b === 0)) continue;
+        if (pcm.length === 0) continue;
+        this.hasEmittedAudioInTurn = true;
         if (!this.assistantSpeaking) {
           this.assistantSpeaking = true;
           ev.onTurn("start");
         }
-        const rate = Number(/rate=(\d+)/.exec(inline.mimeType)?.[1] ?? 24000);
-        const pcm = Buffer.from(inline.data, "base64");
         ev.onAudio(pcm, rate);
         ev.onUsage({ audioOutSec: pcm.length / 2 / rate });
       }
     }
-    if (sc.turnComplete) {
+    // Under LOW/MEDIUM/HIGH thinking, gemini-live-1 emits turnComplete: true on
+    // intermediate spoken updates with interactionStatus === "IN_PROGRESS"; wait
+    // for interactionStatus === "IDLE" (or absent interactionStatus).
+    const interactionSettled =
+      sc.interactionStatus === "IDLE" || (sc.turnComplete && sc.interactionStatus !== "IN_PROGRESS");
+    if (interactionSettled) {
       // Fallback for textless/error responses where no model delta marked the
       // boundary. The pending flag prevents a duplicate final event.
       if (!suppressAssistantOutput) this.finalizeUserTranscript();
       if (!suppressAssistantOutput && this.assistantSpeaking) {
         this.assistantSpeaking = false;
+        this.hasEmittedAudioInTurn = false;
         ev.onTurn("end");
         // Gemini transcription arrives as rolling partials; mark the turn's
         // transcript final so clients can commit the caption line.

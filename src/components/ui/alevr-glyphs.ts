@@ -104,7 +104,7 @@ function slider(y: number, x0: number, x1: number, knob: number, moved: number, 
  * wrapped in `.gm` so the orbital ring rotates smoothly around the planet on hover.
  */
 function orbitGlyph(planet: number, rx: number, ry: number, tilt: number): string {
-  const air = 1.4;
+  const air = 1.65;
   const back = Math.sqrt(((planet + air) ** 2 - ry ** 2) / (rx ** 2 - ry ** 2));
   const ringPt = (t: number) => `${n2(12 + rx * Math.cos(t))} ${n2(12 + ry * Math.sin(t))}`;
   const t1 = -Math.acos(back);
@@ -143,10 +143,10 @@ const BUBBLE = "M7.8 18.87A8.35 8.35 0 1 0 4.15 14.5Q4.18 17.55 3.55 20.15Q5.85 
 const SQUARE_BUBBLE = "M6.5 4.25h11a2.25 2.25 0 0 1 2.25 2.25v8a2.25 2.25 0 0 1-2.25 2.25H9.3L4.75 20v-3.3A2.25 2.25 0 0 1 4.25 14.5v-8A2.25 2.25 0 0 1 6.5 4.25Z";
 const PAGE = "M13.75 3.25H7.5a2.25 2.25 0 0 0-2.25 2.25v13a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25V8.25Z";
 const PAGE_FOLD = "M13.75 3.25V7.25a1 1 0 0 0 1 1h4";
-const FOLDER = "M3 7.25A2.25 2.25 0 0 1 5.25 5h3.5a2 2 0 0 1 1.48.65l1.1 1.2a2 2 0 0 0 1.48.65h5.94A2.25 2.25 0 0 1 21 9.75v7.75a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 17.5Z";
-/** Folder back (with index tab) and separate front cover so the cover lifts cleanly on `open`. */
-const FOLDER_BACK = "M5.25 19.75A2.25 2.25 0 0 1 3 17.5V6.75A2.25 2.25 0 0 1 5.25 4.5h3.5a2 2 0 0 1 1.48.65l1.1 1.2a2 2 0 0 0 1.48.65h5.94A2.25 2.25 0 0 1 21 9.25v1.25";
-const FOLDER_FRONT = "M3 10.25h18v7.25a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 17.5Z";
+const FOLDER = "M3.5 7.25A2.25 2.25 0 0 1 5.75 5h3.3a2 2 0 0 1 1.48.65l1.02 1.15a2 2 0 0 0 1.48.65h5.22A2.25 2.25 0 0 1 20.5 9.7v7.55a2.25 2.25 0 0 1-2.25 2.25H5.75A2.25 2.25 0 0 1 3.5 17.25Z";
+/** Folder back (with index tab) and separate front cover with generous air so the cover lifts cleanly on `open`. */
+const FOLDER_BACK = "M5.75 19.5A2.25 2.25 0 0 1 3.5 17.25V6.75A2.25 2.25 0 0 1 5.75 4.5h3.35a2 2 0 0 1 1.48.65l1.02 1.15a2 2 0 0 0 1.48.65h5.17a2.25 2.25 0 0 1 2.25 2.25v1.3";
+const FOLDER_FRONT = "M3.5 10.5h17v6.75a2.25 2.25 0 0 1-2.25 2.25H5.75A2.25 2.25 0 0 1 3.5 17.25Z";
 const MONITOR = R(3, 4.25, 18, 12.25, 2.5) + P("M12 16.5V20", "M8 20h8");
 const CLOUD = "M7.5 19h9.25a4.25 4.25 0 0 0 .55-8.46A5.75 5.75 0 0 0 6.2 9.6 4.75 4.75 0 0 0 7.5 19Z";
 const SHIELD = "M12 3.5l7 2.55v5.2c0 4.5-2.9 7.75-7 9.25-4.1-1.5-7-4.75-7-9.25v-5.2Z";
@@ -162,7 +162,7 @@ const BOT = R(4.5, 8, 15, 11.5, 3.5) + P("M12 8V5") + D(12, 4.25, 1.2) + P("M3 1
 const PANEL_BOX = R(3, 4, 18, 16, 2.5);
 const BELL_BODY = "M5 17h14c-1.2-1.25-1.75-2.75-1.75-4.75V9.25a5.25 5.25 0 0 0-10.5 0v3C6.75 14.25 6.2 15.75 5 17Z";
 const BOOKMARK_BODY = "M7 3.5h10a1.75 1.75 0 0 1 1.75 1.75v15.25L12 16.5l-6.75 4V5.25A1.75 1.75 0 0 1 7 3.5Z";
-const HEARTBEAT = "M3 12h3.5l2.5-6.25 5 12.5 2.75-6.25H21";
+const HEARTBEAT = "M3.25 12h3.5l2.6-6.5 5.1 13 2.8-6.5h3.5";
 const SLASH = "M3.5 3.5l17 17";
 
 // --- the drawings, by concept ----------------------------------------------
@@ -184,13 +184,13 @@ export const GLYPHS: Record<string, Glyph> = {
     m: "tilt",
   },
   "new-chat": {
-    b: P("M11.25 4.25H6.5a2.25 2.25 0 0 0-2.25 2.25v11a2.25 2.25 0 0 0 2.25 2.25h11a2.25 2.25 0 0 0 2.25-2.25v-4.75") +
+    b: P("M12.25 4.25H6.5A2.5 2.5 0 0 0 4 6.75v10.75A2.5 2.5 0 0 0 6.5 20h10.75a2.5 2.5 0 0 0 2.5-2.5v-5.75") +
       INK("M8.6 16.75h2.9") +
-      M(P(pencil(9.25, 14.75, 11.4, 1.85, 2.7))),
+      M(P(pencil(9.5, 14.5, 12.2, 1.55, 2.7))),
     m: "write",
   },
   code: {
-    b: M(P("M8 7.5L3.5 12 8 16.5")) + M2(P("M16 7.5l4.5 4.5-4.5 4.5")),
+    b: M(P("M7.75 7.5L3.5 12l4.25 4.5")) + M2(P("M16.25 7.5L20.5 12l-4.25 4.5")),
     m: "spread",
   },
   design: {
@@ -199,14 +199,16 @@ export const GLYPHS: Record<string, Glyph> = {
     m: "peel",
   },
   library: {
-    // Two upright volumes + right leaning volume pivoted at its bottom corner with crisp air between all three spines.
-    b: R(3.25, 5.5, 3, 14.5, 0.9) + P("M3.25 9h3") +
-      R(8, 4.25, 3, 15.75, 0.9) + P("M8 8h3") +
-      MO(16, 20, `<g transform="rotate(-10 16 20)">${R(16, 6.25, 3, 13.75, 0.9)}${P("M16 9.75h3")}</g>`),
+    // Three airy Claude-grade books (two upright sharing one crisp spine + one leaning right at 13°) with wide open interiors.
+    b: R(3.25, 4.25, 4.35, 15.75, 1) +
+      P("M7.6 6h3.25a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7.6") +
+      MO(14.0, 19.6, `<g transform="rotate(13 14.0 19.6)">${R(14.0, 6.2, 3.85, 13.4, 1)}</g>`),
     m: "lean",
   },
   projects: {
-    b: P(FOLDER_BACK) + MO(3, 19.75, P(FOLDER_FRONT, "M8.5 15h7")),
+    // Architectural stacked-cards folder (Claude-grade): crisp rounded back card peeking cleanly above an airy open front card.
+    b: P("M6.25 8V6.25A2.25 2.25 0 0 1 8.5 4h7a2.25 2.25 0 0 1 2.25 2.25V8") +
+      MO(12, 20, R(3.5, 8, 17, 12, 2.5)),
     m: "open",
   },
   "activity-feed": {
@@ -218,7 +220,7 @@ export const GLYPHS: Record<string, Glyph> = {
     m: "hop",
   },
   orbit: {
-    b: orbitGlyph(4.25, 9.1, 3.35, -24),
+    b: orbitGlyph(4.0, 9.25, 3.45, -24),
     m: "orbit",
   },
   agent: {
@@ -228,22 +230,22 @@ export const GLYPHS: Record<string, Glyph> = {
 
   // call & voice
   mic: {
-    b: M(R(8.75, 3, 6.5, 11.5, 3.25)) + P("M5.25 11a6.75 6.75 0 0 0 13.5 0", "M12 17.75V21"),
+    b: M(R(9, 3.25, 6, 10.75, 3)) + P("M5.25 10.75a6.75 6.75 0 0 0 13.5 0", "M12 17.5V20.75"),
     m: "lift",
   },
   "mic-off": {
     // True negative-space knockout around the 45° slash (zero <mask> IDs).
     b: P(
-      "M8.75 6.25a3.25 3.25 0 0 1 6.5 0v5.5",
-      "M15.05 14.4a3.25 3.25 0 0 1-6.3-.9V9.1",
-      "M5.25 11a6.75 6.75 0 0 0 11.4 4.9",
-      "M18.75 11c0 1.2-.32 2.33-.88 3.3",
-      "M12 17.75V21",
+      "M9 6.25a3 3 0 0 1 6 0v5.1",
+      "M14.8 14.0a3 3 0 0 1-5.8-.9V9.1",
+      "M5.25 10.75a6.75 6.75 0 0 0 11.4 4.9",
+      "M18.75 10.75c0 1.2-.32 2.33-.88 3.3",
+      "M12 17.5V20.75",
       SLASH,
     ),
   },
   customize: {
-    b: slider(8, 3.25, 20.75, 14.5, 9.5, 2.5, "gm") + slider(16, 3.25, 20.75, 9.5, 14.5, 2.5, "gm2"),
+    b: slider(7.5, 3.5, 20.5, 14.75, 9.25, 2.35, "gm") + slider(16.5, 3.5, 20.5, 9.25, 14.75, 2.35, "gm2"),
     m: "slide",
   },
   stop: {
@@ -298,7 +300,7 @@ export const GLYPHS: Record<string, Glyph> = {
   "panel-right": { b: PANEL_BOX + M(P("M15 4v16")), m: "divide-r" },
 
   // actions
-  plus: { b: M(P("M12 5v14", "M5 12h14")), m: "turn" },
+  plus: { b: M(P("M12 4.75v14.5", "M4.75 12h14.5")), m: "turn" },
   minus: { b: P("M5 12h14") },
   close: { b: M(P("M6.5 6.5l11 11", "M17.5 6.5l-11 11")), m: "rot" },
   check: { b: DRAW("M4.75 12.75L9.5 17.5 19.25 7"), m: "draw" },
@@ -318,10 +320,10 @@ export const GLYPHS: Record<string, Glyph> = {
   send: { b: M(P("M20.25 3.75l-9.75 9.75", "M20.25 3.75L13.9 20.25l-3.4-6.75-6.75-3.4Z")), m: "ne" },
   share: { b: P("M8 9.75H7a2.25 2.25 0 0 0-2.25 2.25v6.25A2.25 2.25 0 0 0 7 20.5h10a2.25 2.25 0 0 0 2.25-2.25V12A2.25 2.25 0 0 0 17 9.75h-1") + M(P("M12 14.25V3.5", "M8.25 7.25L12 3.5l3.75 3.75")), m: "u" },
   printer: { b: P("M7 9V4.5h10V9", "M7 16.5H6a2.5 2.5 0 0 1-2.5-2.5v-2.5A2.5 2.5 0 0 1 6 9h12a2.5 2.5 0 0 1 2.5 2.5V14a2.5 2.5 0 0 1-2.5 2.5h-1") + M(R(7, 13.5, 10, 6.5, 1)), m: "d" },
-  search: { b: MO(10.5, 10.5, C(10.5, 10.5, 6.75), P("M15.3 15.3l4.95 4.95")), m: "tilt" },
+  search: { b: MO(10.75, 10.75, C(10.75, 10.75, 7), P("M15.7 15.7l4.55 4.55")), m: "tilt" },
   research: { b: P("M4 5.5h16", "M4 10.5h5", "M4 15.5h5") + MO(15, 14, C(15, 14, 3.75), P("M17.7 16.7L20.25 19.25")), m: "tilt" },
-  edit: { b: INK("M4.4 20.75h3.2") + M(P(pencil(4.75, 19.25, 17.6, 2.05, 3.1, 13.6))), m: "write" },
-  attach: { b: M(P("M19.5 11.5l-7.6 7.6a5 5 0 0 1-7.1-7.1l8.1-8.1a3.35 3.35 0 0 1 4.75 4.75l-7.95 7.95a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3")), m: "tilt" },
+  edit: { b: INK("M4.25 20.75h3.2") + M(P(pencil(4.5, 19.5, 17.8, 1.75, 3.2, 13.8))), m: "write" },
+  attach: { b: M(P("M19.6 11.4l-7.4 7.4a5.1 5.1 0 0 1-7.2-7.2l8.2-8.2a3.55 3.55 0 0 1 5 5l-7.9 7.9a1.95 1.95 0 0 1-2.75-2.75l7.15-7.15")), m: "tilt" },
 
   // files & folders
   document: {
@@ -344,7 +346,7 @@ export const GLYPHS: Record<string, Glyph> = {
   plan: { b: P("M12 6.5h8", "M12 12.5h8", "M12 18.5h8") + DRAW("M4 6.5l1.5 1.5 3-3") + P("M4 12.5l1.5 1.5 3-3") + D(6, 18.5), m: "draw" },
 
   // media
-  image: { b: R(3.5, 4.5, 17, 15, 2.5) + M(C(9, 9.75, 1.75)) + P("M20.5 15l-4.2-4.2a1.5 1.5 0 0 0-2.1 0L5.25 19.5"), m: "u" },
+  image: { b: R(3.5, 4.25, 17, 15.5, 2.75) + M(C(9, 9.5, 1.65)) + P("M20.5 15.25l-4.35-4.35a1.65 1.65 0 0 0-2.33 0L5.75 19.75"), m: "u" },
   "image-plus": { b: P("M20.5 11V7a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 7v10A2.5 2.5 0 0 0 6 19.5h6", "M3.5 16l4-4a1.5 1.5 0 0 1 2.1 0L13 15.5") + C(9, 9.5, 1.5) + M(P("M18 14v6", "M15 17h6")), m: "turn" },
   "image-off": {
     b: P(
@@ -359,7 +361,7 @@ export const GLYPHS: Record<string, Glyph> = {
   film: { b: R(4, 3.5, 16, 17, 2.5) + P("M8 3.5v17", "M16 3.5v17", "M4 12h16", "M4 7.75h4", "M16 7.75h4", "M4 16.25h4", "M16 16.25h4") },
   video: { b: R(3, 6, 13, 12, 2.5) + M(P("M16 10.5l4.2-2.6a.5.5 0 0 1 .8.4v7.4a.5.5 0 0 1-.8.4L16 13.5")), m: "r" },
   music: { b: M(P("M9 18V6l11-2v12") + C(6.5, 18, 2.5) + C(17.5, 16, 2.5)), m: "tilt" },
-  voice: { b: wave("M4 10v4", "M8 7v10", "M12 4v16", "M16 8v8", "M20 10.5v3"), m: "wave" },
+  voice: { b: wave("M4 10v4", "M8 6.75v10.5", "M12 4.25v15.5", "M16 7.5v9", "M20 10v4"), m: "wave" },
   "read-aloud": {
     b: P("M3.5 9.75v4.5a1.25 1.25 0 0 0 1.25 1.25H7.4l4.05 3.3a.65.65 0 0 0 1.05-.5V5.7a.65.65 0 0 0-1.05-.5L7.4 8.5H4.75A1.25 1.25 0 0 0 3.5 9.75Z") +
       `<g class="gw" style="--i:0"><path d="M16 9.25a4 4 0 0 1 0 5.5"/></g><g class="gw" style="--i:1"><path d="M18.75 6.5a8 8 0 0 1 0 11"/></g>`,
@@ -390,7 +392,7 @@ export const GLYPHS: Record<string, Glyph> = {
       SLASH,
     ),
   },
-  screenshot: { b: M(P("M4 8.5V6.75A2.75 2.75 0 0 1 6.75 4H8.5", "M15.5 4h1.75A2.75 2.75 0 0 1 20 6.75V8.5", "M20 15.5v1.75A2.75 2.75 0 0 1 17.25 20H15.5", "M8.5 20H6.75A2.75 2.75 0 0 1 4 17.25V15.5")) + C(12, 12, 2.5), m: "squeeze" },
+  screenshot: { b: M(P("M3.75 8V6.25A2.5 2.5 0 0 1 6.25 3.75H8", "M16 3.75h1.75a2.5 2.5 0 0 1 2.5 2.5V8", "M20.25 16v1.75a2.5 2.5 0 0 1-2.5 2.5H16", "M8 20.25H6.25a2.5 2.5 0 0 1-2.5-2.5V16")) + C(12, 12, 2.65), m: "squeeze" },
   keyboard: { b: R(3, 6, 18, 12, 2.5) + P("M7.5 14.5h9") + D(7.25, 10, 1) + D(10.4, 10, 1) + D(13.6, 10, 1) + D(16.75, 10, 1) },
   offline: {
     b: D(12, 18.75, 1.25) + P(
@@ -447,7 +449,12 @@ export const GLYPHS: Record<string, Glyph> = {
   workflow: { b: M(R(3.5, 3.5, 7, 7, 2)) + R(13.5, 13.5, 7, 7, 2) + P("M7 10.5V14a3 3 0 0 0 3 3h3.5"), m: "pop" },
   database: { b: P("M4.5 6c0-1.4 3.36-2.5 7.5-2.5s7.5 1.1 7.5 2.5-3.36 2.5-7.5 2.5S4.5 7.4 4.5 6Z", "M4.5 6v12c0 1.4 3.36 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6", "M4.5 12c0 1.4 3.36 2.5 7.5 2.5s7.5-1.1 7.5-2.5") },
   cube: { b: M(P("M12 3.25l8 4.4v8.7l-8 4.4-8-4.4v-8.7Z", "M4 7.65l8 4.35 8-4.35", "M12 12v8.75")), m: "pop" },
-  app: { b: M(P("M9 3.25v4", "M15 3.25v4")) + P("M6.5 7.25h11v3a5.5 5.5 0 0 1-11 0Z", "M12 15.75v5"), m: "u" },
+  app: {
+    // Sleek Claude-style 45° diagonal plug with crisp prong separation.
+    b: P("M10.75 7.75l5.5 5.5-2.15 2.15a3.89 3.89 0 0 1-5.5-5.5Z", "M8.6 15.4L4.5 19.5") +
+      M(P("M12 9l3.25-3.25", "M15 12l3.25-3.25")),
+    m: "ne",
+  },
   wrench: { b: MO(14, 10, P("M14.6 6.4a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.75 5.75 0 0 1-7.6 7.6l-6.4 6.4a2.1 2.1 0 0 1-3-3l6.4-6.4a5.75 5.75 0 0 1 7.6-7.6Z")), m: "wiggle" },
   settings: { b: M(P(gear(8, 8.75, 6.85, 8.5, 7))) + C(12, 12, 3), m: "turn" },
   activity: { b: M(P(HEARTBEAT)), m: "beat" },
@@ -509,7 +516,7 @@ export const GLYPHS: Record<string, Glyph> = {
       `<path class="gline" pathLength="1" style="--i:0" d="M9 8h6"/><path class="gline" pathLength="1" style="--i:1" d="M9 11.5h6"/><path class="gline" pathLength="1" style="--i:2" d="M9 15h3.5"/>`,
     m: "lines",
   },
-  memory: { b: P("M13 3.5H7.75A2.75 2.75 0 0 0 5 6.25v11.5A2.75 2.75 0 0 0 7.75 20.5h8.5A2.75 2.75 0 0 0 19 17.75V12", "M3.5 8h3", "M3.5 12h3", "M3.5 16h3") + MO(15, 11, P(pencil(11.75, 13.25, 10.6, 1.75, 2.5))), m: "wiggle" },
+  memory: { b: P("M13.25 4H7.75A2.5 2.5 0 0 0 5.25 6.5v11A2.5 2.5 0 0 0 7.75 20h8.5a2.5 2.5 0 0 0 2.5-2.5v-5.75", "M3.75 9.25h2.75", "M3.75 14.75h2.75") + MO(15.25, 10.5, P(pencil(12, 12.5, 10.6, 1.5, 2.5))), m: "wiggle" },
   sources: { b: P("M12 6.5C10.2 5 7.7 4.5 3.5 4.5v14c4.2 0 6.7.5 8.5 2 1.8-1.5 4.3-2 8.5-2v-14c-4.2 0-6.7.5-8.5 2Z", "M12 6.5v14"), m: "pop" },
   learn: { b: M(P("M12 4.5L3 8.75 12 13l9-4.25Z")) + P("M6.5 10.75v4.5c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3v-4.5", "M21 8.75v5"), m: "lift" },
   thought: {
@@ -524,7 +531,12 @@ export const GLYPHS: Record<string, Glyph> = {
     ),
     m: "pop",
   },
-  "deep-field": { b: M(C(7, 15.75, 3.5) + C(17, 15.75, 3.5) + P("M10.5 15.75V8a2 2 0 0 0-2-2H7.4a2 2 0 0 0-1.95 1.55L3.6 15", "M13.5 15.75V8a2 2 0 0 1 2-2h1.1a2 2 0 0 1 1.95 1.55L20.4 15", "M10.5 11h3")), m: "lift" },
+  "deep-field": {
+    // Sleek angled precision telescope on a clean 2-leg tripod — unmistakably crisp down to 14px.
+    b: MO(11.5, 12.25, P("M4.3 11.6L16.5 4.0L19.1 9.0L5.7 14.4Z")) +
+      P("M11.5 12.4L7.5 20", "M11.5 12.4L15.75 20"),
+    m: "tilt",
+  },
 
   // time, nature & stateful marks
   clock: { b: RING + M(P("M12 7.5V12l3 2")), m: "turn" },
@@ -533,7 +545,7 @@ export const GLYPHS: Record<string, Glyph> = {
   sun: { b: C(12, 12, 3.75) + M(P("M12 3v2", "M12 19v2", "M3 12h2", "M19 12h2", "M5.6 5.6l1.4 1.4", "M17 17l1.4 1.4", "M5.6 18.4L7 17", "M17 7l1.4-1.4")), m: "turn" },
   moon: { b: M(P("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z")), m: "tilt" },
   cloud: { b: M(P(CLOUD)), m: "r" },
-  globe: { b: RING + P("M3.5 12h17") + M(P("M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5S9.7 5.9 12 3.5Z")), m: "squeeze" },
+  globe: { b: RING + P("M3.5 12h17") + M(P("M12 3.5c2.45 2.4 3.75 5.2 3.75 8.5s-1.3 6.1-3.75 8.5c-2.45-2.4-3.75-5.2-3.75-8.5S9.55 5.9 12 3.5Z")), m: "squeeze" },
   map: { b: P("M9 4.5L3.5 6.5v13l5.5-2 6 2 5.5-2v-13l-5.5 2Z", "M9 4.5v13", "M15 6.5v13"), m: "pop" },
   link: { b: M(P("M9.5 17H7.25a4.75 4.75 0 0 1 0-9.5H9.5")) + M2(P("M14.5 7.5h2.25a4.75 4.75 0 0 1 0 9.5H14.5")) + P("M8.5 12.25h7"), m: "squeeze" },
   "link-off": {
@@ -647,9 +659,9 @@ export const DISPLAY_OVERRIDES: Record<string, Glyph> = {
     m: "write",
   },
   SquarePen: {
-    b: P("M11.5 4.25H6.5a2.25 2.25 0 0 0-2.25 2.25v11a2.25 2.25 0 0 0 2.25 2.25h11a2.25 2.25 0 0 0 2.25-2.25v-5") +
-      INK("M8.75 16.5h3") +
-      M(P(pencil(9.5, 14.5, 11.2, 1.85, 2.65))),
+    b: P("M12.25 4.25H6.5A2.5 2.5 0 0 0 4 6.75v10.75A2.5 2.5 0 0 0 6.5 20h10.75a2.5 2.5 0 0 0 2.5-2.5v-5.75") +
+      INK("M8.6 16.75h2.9") +
+      M(P(pencil(9.5, 14.5, 12.2, 1.55, 2.7))),
     m: "write",
   },
   MessageSquare: {
@@ -669,7 +681,7 @@ export const DISPLAY_OVERRIDES: Record<string, Glyph> = {
     b: C(6.5, 5.5, 2.25) + C(6.5, 18.5, 2.25) + C(17.5, 18.5, 2.25) + P("M6.5 7.75v8.5") + dashed(P("M17.5 15.5V7")),
   },
   JunoCode: {
-    b: M(P("M8 7.5L3.5 12 8 16.5")) + M2(P("M16 7.5l4.5 4.5-4.5 4.5")) + P("M13.5 5.25l-3 13.5"),
+    b: M(P("M7.75 7.5L3.5 12l4.25 4.5")) + M2(P("M16.25 7.5L20.5 12l-4.25 4.5")) + P("M13.75 5.25l-3.5 13.5"),
     m: "spread",
   },
   // One unified panel frame; the divider glides toward the direction the panel moves.

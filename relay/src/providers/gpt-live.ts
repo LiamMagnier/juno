@@ -15,6 +15,8 @@ const DEFAULT_LIVE_URL = "wss://api.openai.com/v1/live/sessions";
 
 /** The voice model: https://developers.openai.com/api/docs/models/gpt-live-1.2 */
 export const GPT_LIVE_MODEL = "gpt-live-1.2";
+/** Automatic fallback if an account's /v1/live/sessions endpoint rejects gpt-live-1.2 as unsupported/not found. */
+export const GPT_LIVE_FALLBACK_MODEL = "gpt-live-1";
 /**
  * The backend Responses model GPT-Live delegates to. GPT-6.2 Sol accepts
  * low / medium / high / xhigh / max and NOT none or minimal, which is why
@@ -72,10 +74,11 @@ export class GptLiveSession implements VoiceProviderSession {
   private suppressAssistantOutput = false;
   private speechGapTimer: ReturnType<typeof setTimeout> | null = null;
   private startedResolve: (() => void) | null = null;
+  private startedReject: ((err: Error) => void) | null = null;
   /** The last error frame seen, so an abrupt close can quote it. */
   private lastErrorDetail = "";
   private readonly effort: VoiceReasoningEffort;
-  private readonly model: string;
+  private model: string;
   private readonly backendModel: string;
   private readonly webSearch: boolean;
 
@@ -111,6 +114,26 @@ export class GptLiveSession implements VoiceProviderSession {
 
   async connect(seed: VoiceSessionSeed, events: ProviderEvents): Promise<void> {
     this.events = events;
+    try {
+      await this.openAndStart(seed);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      const modelUnsupported =
+        this.model === GPT_LIVE_MODEL &&
+        /(?:model[^\n]*(?:not found|does not exist|unsupported|unavailable|invalid)|unknown model|no such model|invalid model)/i.test(
+          detail
+        );
+      if (!modelUnsupported) throw err;
+      console.error(`[gpt-live] ${this.model} rejected, retrying once with ${GPT_LIVE_FALLBACK_MODEL}:`, detail);
+      this.ws?.close();
+      this.ws = null;
+      this.lastErrorDetail = "";
+      this.model = GPT_LIVE_FALLBACK_MODEL;
+      await this.openAndStart(seed);
+    }
+  }
+
+  private async openAndStart(seed: VoiceSessionSeed): Promise<void> {
     const key = requiredEnv("OPENAI_API_KEY");
     const ws = new WebSocket(liveUrl(), { headers: { Authorization: `Bearer ${key}` } });
     this.ws = ws;
@@ -129,14 +152,17 @@ export class GptLiveSession implements VoiceProviderSession {
 
     ws.on("message", (data) => this.handleMessage(data));
     ws.on("close", (code, reason) => {
+      if (this.ws !== ws) return;
       const detail = reason?.toString() || "";
       if (detail) console.error("[gpt-live] closed", code, detail.slice(0, 300));
-      if (!this.closedByUs) {
+      if (!this.closedByUs && !this.startedResolve) {
         if (detail) this.events?.onError(`gpt-live closed (${code}): ${detail.slice(0, 200)}`);
         this.events?.onClosed("provider");
       }
     });
-    ws.on("error", (err) => this.events?.onError(`gpt-live: ${err.message}`));
+    ws.on("error", (err) => {
+      if (this.ws === ws && !this.startedResolve) this.events?.onError(`gpt-live: ${err.message}`);
+    });
 
     // The session config rejects unknown fields, so a rejected handshake comes
     // back as a close or a session.error rather than as a reply. Settle the
@@ -174,12 +200,14 @@ export class GptLiveSession implements VoiceProviderSession {
         ws.off("close", onStartClose);
         ws.off("error", onStartError);
         this.startedResolve = null;
+        this.startedReject = null;
         if (err) reject(err);
         else resolve();
       };
       ws.on("close", onStartClose);
       ws.on("error", onStartError);
       this.startedResolve = () => settle();
+      this.startedReject = (err: Error) => settle(err);
     });
 
     this.send({
@@ -362,6 +390,15 @@ export class GptLiveSession implements VoiceProviderSession {
         const detail =
           typeof msg.error === "string" ? msg.error : msg.error?.message || msg.message || "unknown error";
         this.lastErrorDetail = detail.slice(0, 200);
+        if (this.startedReject) {
+          this.startedReject(
+            new Error(
+              `gpt-live refused the session for model "${this.model}": ${this.lastErrorDetail}. ` +
+                `Check the model id and the backend delegation model "${this.backendModel}".`
+            )
+          );
+          return;
+        }
         ev.onError(`gpt-live: ${detail}`);
         if (msg.type === "session.error") ev.onClosed("error");
         return;

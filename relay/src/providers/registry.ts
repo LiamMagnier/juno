@@ -1,5 +1,6 @@
 import { DEFAULT_VOICE_REASONING_EFFORT, VOICE_REASONING_EFFORTS, type VoiceProviderId } from "../protocol.js";
-import { GeminiLiveSession } from "./gemini-live.js";
+import { GEMINI_LIVE_DUPLEX_MODEL, GeminiLiveSession } from "./gemini-live.js";
+import { GeminiLiveInteractionsSession } from "./gemini-live-interactions.js";
 import { GEMINI_DEFAULT_REASONING_EFFORT, GEMINI_REASONING_EFFORTS } from "./gemini-delegate.js";
 import { OpenAiVoiceSession } from "./openai-voice.js";
 import { MinimaxComposedSession } from "./minimax-composed.js";
@@ -44,7 +45,7 @@ function qwenDialectFor(modelOverride?: string): RealtimeDialect {
   return {
     provider: "qwen",
     url: () => {
-      const model = modelOverride || process.env.RELAY_QWEN_MODEL || "qwen3.8-omni-flash";
+      const model = modelOverride || process.env.RELAY_QWEN_MODEL || "qwen3.5-omni-flash-realtime";
       const base = process.env.RELAY_QWEN_REALTIME_URL || "wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime";
       return `${base}?model=${encodeURIComponent(model)}`;
     },
@@ -135,10 +136,10 @@ export function agentVoice(provider: VoiceProviderId, slot: number | null): stri
 
 /** Per-provider allowlist of voice model ids clients may explicitly request. */
 export const ALLOWED_VOICE_MODELS: Partial<Record<VoiceProviderId, readonly string[]>> = {
-  gemini: ["gemini-live-1", "gemini-live-duplex-1", "gemini-4-live", "gemini-4-live-translate"],
-  openai: ["gpt-live-1.2", "gpt-live-1", "gpt-realtime-2.1"],
+  gemini: ["gemini-live-1", "gemini-live-duplex-1"],
+  openai: ["gpt-live-1.2"],
   xai: ["grok-voice-3.0"],
-  qwen: ["qwen3.8-omni-flash", "qwen3.5-omni-flash-realtime"],
+  qwen: ["qwen3.5-omni-flash-realtime"],
   minimax: ["MiniMax-M4"],
 };
 
@@ -216,7 +217,9 @@ export const PROVIDERS: Record<VoiceProviderId, VoiceProviderFactory> = {
     pricing: { audioInPerSec: 0.005 / 60, audioOutPerSec: 0.018 / 60 },
     available: () => !!(process.env.GEMINI_LIVE_API_KEY || process.env.GOOGLE_API_KEY),
     create: ({ effort, thinking, model }) =>
-      new GeminiLiveSession({ ...(effort ? { effort } : { thinking }), ...(model ? { model } : {}) }),
+      model === GEMINI_LIVE_DUPLEX_MODEL
+        ? new GeminiLiveInteractionsSession({ ...(effort ? { effort } : { thinking }), model })
+        : new GeminiLiveSession({ ...(effort ? { effort } : { thinking }), ...(model ? { model } : {}) }),
   },
   qwen: {
     id: "qwen",

@@ -128,14 +128,14 @@ test("a Live tool call is answered from Gemini 3.8 Flash with a toolResponse", a
     else process.env[k] = v;
   }
   try {
-    const session = new GeminiLiveSession({ effort: "high", model: "gemini-live-duplex-1" });
+    const session = new GeminiLiveSession({ effort: "high", model: "gemini-live-1" });
     await session.connect(seed, silentEvents());
 
     const setup = (frames.find((f) => "setup" in f) as { setup: Record<string, unknown> }).setup;
     assert.deepEqual(setup.tools, [{ functionDeclarations: [JSON.parse(JSON.stringify(GEMINI_DELEGATE_DECLARATION))] }]);
-    // High on Gemini Live 1 Duplex: thinkingLevel high.
-    assert.equal(setup.model, "models/gemini-live-duplex-1");
-    assert.deepEqual((setup.generationConfig as Record<string, unknown>).thinkingConfig, { thinkingLevel: "high" });
+    // High on Gemini Live 1 BidiGenerateContent: UPPERCASE thinkingLevel HIGH.
+    assert.equal(setup.model, "models/gemini-live-1");
+    assert.deepEqual((setup.generationConfig as Record<string, unknown>).thinkingConfig, { thinkingLevel: "HIGH" });
     const instructions = (setup.systemInstruction as { parts: { text: string }[] }).parts[0].text;
     assert.match(instructions, /can search the web/);
 

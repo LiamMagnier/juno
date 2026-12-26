@@ -28,6 +28,7 @@ import {
 import { extractFencedCodeBlocks } from "@/lib/workspace/patch-apply";
 import type {
   AdditivePatchPayload,
+  AdditiveWorkspaceCommandPayload,
   AdditiveWorkspaceStepPayload,
   WorkspaceFileOperation,
   WorkspaceOperationStatus,
@@ -91,6 +92,7 @@ export type UnifiedAdditiveActivityEvent = Omit<ClientActivityEvent, "id" | "cre
   plan?: WorkspacePlanActivity;
   patch?: string | WorkspacePatchActivity | AdditivePatchPayload;
   workspaceStep?: AdditiveWorkspaceStepPayload;
+  workspaceCommand?: AdditiveWorkspaceCommandPayload;
   verification?: WorkspaceVerificationActivity;
   harness?: UnifiedHarnessActivityMeta;
   orbitMission?: OrbitMissionActivityMeta;
@@ -137,18 +139,19 @@ export function buildVolatileHarnessGuidance(
       : opts.hasLocalFolder
         ? "A synced local folder is mounted for this turn."
         : opts.workspaceToolsOn
-          ? "A real multi-file Code project workspace is attached for this turn with tools: `workspace_list_files`, `workspace_read_file`, `workspace_write_file`, `workspace_edit_file`, and `workspace_delete_file`."
+          ? "A real multi-file Code project workspace is attached for this turn with tools: `workspace_list_files`, `workspace_read_file`, `workspace_write_file`, `workspace_edit_file`, `workspace_delete_file`, and `workspace_run_command`."
           : "Include explicit file paths on fenced code blocks or unified diffs so reversible PatchSession review opens cleanly.";
     const projectWorkspaceRules =
       opts.workspaceToolsOn && (decision.wantsProjectWorkspace || decision.explicitCodeRequest)
         ? [
             "Build a REAL structured multi-file project using `workspace_write_file` and `workspace_edit_file` (separate entry HTML/app files, modular stylesheets, modular JS/TS/React components, and `package.json`/`README.md` as appropriate) so the Code Workspace opens live with Files, Diff, 1-click Rollback, and Live Preview.",
             "Build incrementally — one clean file per `workspace_write_file` call: write `index.html` first so Live Preview opens immediately, then `styles.css`, then modular `app.js` / components (~80–250 lines per file) so every file streams into the Workspace in seconds with zero stalls.",
-            "CRITICAL: Do NOT emit a single-file `<juno:artifact type=\"HTML\">` or `<juno:artifact type=\"REACT\">` tag for this request — write the project's actual files via `workspace_write_file` instead, then summarize the architecture and files created in chat.",
+            "After writing or editing code, run real verification commands via `workspace_run_command` (e.g. `node --check app.js`, `node test.js`, `npm test`, `python3 main.py`), fix any errors reported in stdout/stderr, and re-run until checks pass.",
+            "CRITICAL: Do NOT emit a single-file `<juno:artifact type=\"HTML\">` or `<juno:artifact type=\"REACT\">` tag for this request — write the project's actual files via `workspace_write_file` instead, then summarize the architecture, files created, and verification results in chat.",
             "For web projects, ensure the built-in multi-file preview renders cleanly out of the box (either `index.html` linking relative CSS/JS files in the workspace, or a React/TypeScript project with `src/App.tsx` + modular `src/components/*` + stylesheets).",
           ].join("\n")
         : opts.workspaceToolsOn
-          ? "Prefer `workspace_list_files` / `workspace_read_file` to inspect existing workspace files and `workspace_write_file` / `workspace_edit_file` to persist reversible multi-file changes directly to the Code Workspace (one clean file per call, starting with `index.html` for web apps)."
+          ? "Prefer `workspace_list_files` / `workspace_read_file` to inspect existing workspace files, `workspace_write_file` / `workspace_edit_file` to persist reversible multi-file changes directly to the Code Workspace (one clean file per call, starting with `index.html` for web apps), and `workspace_run_command` to verify syntax, builds, and tests."
           : "";
     const transitionLine =
       decision.escalatedFrom === "chat"
@@ -324,11 +327,13 @@ function isFileEditTool(toolName: string): boolean {
 }
 
 function isWorkspaceProjectWriteTool(toolName: string): boolean {
-  return /^(?:enter_code_workspace|workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(toolName);
+  return /^(?:enter_code_workspace|workspace_write_file|workspace_edit_file|workspace_delete_file|workspace_run_command)$/i.test(
+    toolName,
+  );
 }
 
 function isWorkspaceCodeTool(toolName: string): boolean {
-  return /^(?:enter_code_workspace|workspace_list_files|workspace_read_file|workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(
+  return /^(?:enter_code_workspace|workspace_list_files|workspace_read_file|workspace_write_file|workspace_edit_file|workspace_delete_file|workspace_run_command)$/i.test(
     toolName,
   );
 }
@@ -345,6 +350,8 @@ function workspaceOperationForTool(toolName: string): WorkspaceFileOperation {
       return "modify";
     case "workspace_delete_file":
       return "delete";
+    case "workspace_run_command":
+      return "command";
     default:
       return "create";
   }
@@ -361,6 +368,20 @@ function extractWorkspaceArgPath(argsText: string | undefined): string | undefin
     if (match?.[1]) return match[1];
   }
   return undefined;
+}
+
+function extractWorkspaceArgCommand(argsText: string | undefined): { command?: string; cwd?: string } {
+  if (!argsText) return {};
+  try {
+    const parsed = JSON.parse(argsText) as { command?: unknown; cwd?: unknown };
+    return {
+      ...(typeof parsed.command === "string" && parsed.command.trim() ? { command: parsed.command.trim() } : {}),
+      ...(typeof parsed.cwd === "string" && parsed.cwd.trim() ? { cwd: parsed.cwd.trim() } : {}),
+    };
+  } catch {
+    const match = argsText.match(/"command"\s*:\s*"([^"]+)"/);
+    return match?.[1] ? { command: match[1] } : {};
+  }
 }
 
 function parseLineCountsFromResult(
@@ -525,6 +546,7 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
   let finalized = false;
   const openToolSpans = new Map<string, ReturnType<HarnessTracer["startSpan"]>>();
   const openWorkspaceToolPaths = new Map<string, string | undefined>();
+  const openWorkspaceCommands = new Map<string, { command?: string; cwd?: string }>();
 
   const promoteMode: UnifiedHarnessTurnRuntime["promoteMode"] = (target, reason, extra) => {
     const previous = activeMode;
@@ -797,32 +819,49 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
         if (isWorkspaceCodeTool(effect.name)) {
           const op = workspaceOperationForTool(effect.name);
           const argPath = extractWorkspaceArgPath(effect.args);
+          const argCmd = op === "command" ? extractWorkspaceArgCommand(effect.args) : {};
           openWorkspaceToolPaths.set(effect.callId, argPath);
+          if (op === "command") openWorkspaceCommands.set(effect.callId, argCmd);
           const runningLabel =
-            op === "enter"
-              ? argPath
-                ? `Opening ${argPath}`
-                : "Opening Code Workspace"
-              : op === "list"
-                ? "Listing workspace files"
-                : op === "read"
-                  ? argPath
-                    ? `Reading ${argPath}`
-                    : "Reading workspace file"
-                  : op === "delete"
+            op === "command"
+              ? argCmd.command
+                ? `Running: ${argCmd.command}`
+                : "Running command"
+              : op === "enter"
+                ? argPath
+                  ? `Opening ${argPath}`
+                  : "Opening Code Workspace"
+                : op === "list"
+                  ? "Listing workspace files"
+                  : op === "read"
                     ? argPath
-                      ? `Deleting ${argPath}`
-                      : "Deleting file"
-                    : op === "modify"
+                      ? `Reading ${argPath}`
+                      : "Reading workspace file"
+                    : op === "delete"
                       ? argPath
-                        ? `Editing ${argPath}`
-                        : "Editing file"
-                      : argPath
-                        ? `Creating ${argPath}`
-                        : "Writing file";
+                        ? `Deleting ${argPath}`
+                        : "Deleting file"
+                      : op === "modify"
+                        ? argPath
+                          ? `Editing ${argPath}`
+                          : "Editing file"
+                        : argPath
+                          ? `Creating ${argPath}`
+                          : "Writing file";
           emitActivity({
             kind: "tool",
             title: runningLabel,
+            ...(op === "command" && argCmd.command
+              ? {
+                  workspaceCommand: {
+                    id: `ws_step_${effect.callId}`,
+                    callId: effect.callId,
+                    command: argCmd.command,
+                    ...(argCmd.cwd ? { cwd: argCmd.cwd } : {}),
+                    status: "running",
+                  },
+                }
+              : {}),
             workspaceStep: {
               id: `ws_step_${effect.callId}`,
               callId: effect.callId,
@@ -831,6 +870,8 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
               status: "running",
               label: runningLabel,
               ...(argPath ? { path: argPath } : {}),
+              ...(argCmd.command ? { command: argCmd.command } : {}),
+              ...(argCmd.cwd ? { cwd: argCmd.cwd } : {}),
             },
           });
         }
@@ -912,9 +953,53 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
         if (isWorkspaceCodeTool(effect.name)) {
           const baseOp = workspaceOperationForTool(effect.name);
           const argPath = openWorkspaceToolPaths.get(effect.callId) ?? extractWorkspaceArgPath(effect.args);
+          const argCmd = openWorkspaceCommands.get(effect.callId) ?? (baseOp === "command" ? extractWorkspaceArgCommand(effect.args) : {});
           openWorkspaceToolPaths.delete(effect.callId);
+          openWorkspaceCommands.delete(effect.callId);
 
-          if (!effect.ok) {
+          if (baseOp === "command") {
+            const cmd = argCmd.command;
+            const exitMatch = effect.result.match(/\bexit\s+(-?\d+)/i);
+            const parsedExit = exitMatch ? Number.parseInt(exitMatch[1], 10) : effect.ok ? 0 : 1;
+            const settledLabel = effect.ok
+              ? cmd
+                ? `Ran ${cmd}`
+                : "Ran command"
+              : cmd
+                ? `Failed ${cmd}`
+                : "Command failed";
+            emitActivity({
+              kind: effect.ok ? "tool" : "warning",
+              title: settledLabel,
+              ...(cmd
+                ? {
+                    workspaceCommand: {
+                      id: `ws_step_${effect.callId}`,
+                      callId: effect.callId,
+                      command: cmd,
+                      ...(argCmd.cwd ? { cwd: argCmd.cwd } : {}),
+                      status: effect.ok ? "passed" : "failed",
+                      exitCode: parsedExit,
+                      durationMs: effect.durationMs,
+                      output: effect.result.slice(0, 4_000),
+                    },
+                  }
+                : {}),
+              workspaceStep: {
+                id: `ws_step_${effect.callId}`,
+                callId: effect.callId,
+                toolName: effect.name,
+                operation: "command",
+                status: effect.ok ? "completed" : "error",
+                label: settledLabel,
+                ...(cmd ? { command: cmd } : {}),
+                ...(argCmd.cwd ? { cwd: argCmd.cwd } : {}),
+                exitCode: parsedExit,
+                output: effect.result.slice(0, 4_000),
+                durationMs: effect.durationMs,
+              },
+            });
+          } else if (!effect.ok) {
             const errLabel = argPath ? `Failed on ${argPath}` : `${effect.name} failed`;
             emitActivity({
               kind: "warning",
@@ -991,7 +1076,7 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
           // activity rows carrying exact file path, diff, content, language,
           // and PatchSession id — count them here so `complete()` does not
           // emit a duplicate fenced-block patch.
-          if (effect.name !== "enter_code_workspace") {
+          if (effect.name !== "enter_code_workspace" && effect.name !== "workspace_run_command") {
             emittedPatchCount += 1;
           }
         } else if (effect.ok && (isFileEditTool(effect.name) || (effect.run?.files && effect.run.files.length > 0))) {

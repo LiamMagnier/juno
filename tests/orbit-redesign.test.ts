@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import * as React from "react";
@@ -10,7 +11,7 @@ import { createAgentSchema } from "@/lib/agents/domain";
 import { AGENT_TEMPLATES } from "@/lib/agents/templates";
 import { deriveMissionTitle, matchSpecialistForMission } from "@/lib/agents/mission-router";
 import { ORBIT_SPECIALIST_PRESETS, specialistPresetInput } from "@/lib/agents/specialist-presets";
-import type { ClientAgent } from "@/lib/agents/types";
+import type { ClientAgent, ClientAgentDetail } from "@/lib/agents/types";
 import { OrbitInlineMissionCard } from "@/components/agents/orbit-inline-mission-card";
 import { OrbitMachinePane } from "@/components/agents/orbit-machine-pane";
 import { AgentsHome } from "@/components/agents/agents-home";
@@ -19,7 +20,8 @@ import {
   personalSandboxDesktopInput,
   pickLiveDesktopAgent,
 } from "@/components/agents/orbit-live-desktop-launcher";
-import { normalizeAgentPanelTab } from "@/components/agents/agent-panel";
+import { AgentProfile, normalizeAgentPanelTab } from "@/components/agents/agent-panel";
+import { AgentThreadHeader } from "@/components/agents/agent-thread-header";
 
 (globalThis as { React?: typeof React }).React = React;
 
@@ -165,7 +167,7 @@ test("Live Sandbox Desktop launcher selects best cloud desktop and generates sch
 });
 
 // ---------------------------------------------------------------------------
-// 3. Cross-worker locked contracts: OrbitInlineMissionCard & OrbitMachinePane
+// 3. Cross-worker locked contracts: OrbitInlineMissionCard & 3-tab OrbitMachinePane
 // ---------------------------------------------------------------------------
 
 test("OrbitInlineMissionCard renders all locked statuses cleanly with Orbit link and controls", () => {
@@ -205,7 +207,7 @@ test("OrbitInlineMissionCard renders all locked statuses cleanly with Orbit link
   assert.match(approvalHtml, /Review/);
 });
 
-test("OrbitMachinePane renders all 4 contextual tabs and uses zero viewport lg: classes", () => {
+test("OrbitMachinePane renders 3 clean tabs (Desktop | Activity | Files), hides inactive tabs with zero white void, and has zero telemetry pill strip or lg: classes", () => {
   const agent = mockAgent("scout", { name: "Scout", role: "Research" });
   const html = renderWithProviders(
     React.createElement(OrbitMachinePane, {
@@ -216,11 +218,25 @@ test("OrbitMachinePane renders all 4 contextual tabs and uses zero viewport lg: 
     }),
   );
   assert.match(html, /data-orbit-machine-pane="scout"/);
-  assert.match(html, /Live View/);
-  assert.match(html, /Activity[\s\S]*&amp; Files/);
-  assert.match(html, /Artifacts/);
-  assert.match(html, /Audit[\s\S]*&amp; Machine/);
+  assert.match(html, />Desktop</);
+  assert.match(html, />Activity</);
+  assert.match(html, />Files</);
   assert.match(html, /Open full-screen view/);
+  assert.match(html, /aria-label="Computer options"/);
+
+  // Old 4-tab + 3-sub-tab maze and telemetry pill strip are completely gone
+  assert.doesNotMatch(html, /Audit &amp; Machine/);
+  assert.doesNotMatch(html, /Activity &amp; Files/);
+  assert.doesNotMatch(html, /Steps &amp; Diffs/);
+  assert.doesNotMatch(html, /Sandbox telemetry connecting/);
+
+  // Every TabsContent hides inactive panels so flex-1 never creates a 350px white void
+  const paneSrc = stripComments(read("src/components/agents/orbit-machine-pane.tsx"));
+  const contentTags = paneSrc.match(/<TabsContent\b[\s\S]*?>/g) ?? [];
+  assert.equal(contentTags.length, 3);
+  for (const tag of contentTags) {
+    assert.match(tag, /data-\[state=inactive\]:hidden/, "inactive TabsContent must be display:none");
+  }
 
   // Guardrail: zero viewport `lg:` breakpoints in OrbitMachinePane or AgentComputerOverlay.
   for (const rel of [
@@ -238,10 +254,10 @@ test("OrbitMachinePane renders all 4 contextual tabs and uses zero viewport lg: 
 });
 
 // ---------------------------------------------------------------------------
-// 4. Anti-Slop Orbit Home SSR & Live Desktop Bar
+// 4. Gemini Agent / ChatGPT Dots Orbit Home, AgentPanel & ThreadHeader
 // ---------------------------------------------------------------------------
 
-test("AgentsHome renders serene composer, Live Sandbox Desktop bar, hairline roster rows, and starter chips without AI-slop pulse bar", () => {
+test("AgentsHome renders serene centered editorial canvas, central composer, 4 prompt pills, and clean hairline roster without clutter", () => {
   const agents = [
     mockAgent("scout", {
       name: "Scout",
@@ -265,35 +281,144 @@ test("AgentsHome renders serene composer, Live Sandbox Desktop bar, hairline ros
     React.createElement(AgentsHomeTyped, { initialAgents: agents, plan: "PRO" }),
   );
 
-  // Header + Live Desktop launcher
-  assert.match(html, /Launch live desktop/);
-  assert.match(html, /New agent/);
-  assert.match(html, /data-orbit-live-desktop-bar=""/);
-  assert.match(html, /Live sandbox desktop/);
-  assert.match(html, /Open desktop/);
-  assert.match(html, /Terminal/);
-  assert.match(html, /Files/);
-  assert.match(html, /New sandbox/);
+  // Centered editorial measure & quiet header controls
+  assert.match(html, /max-w-\[44rem\]/);
+  assert.match(html, />Desktop</);
+  assert.match(html, />New agent</);
 
-  // Serene composer
-  assert.match(html, /What should Orbit work on\?/);
+  // Serene central composer + 4 quiet prompt pills
+  assert.match(html, /What should Orbit handle\?/);
+  assert.match(html, /Weekly competitor brief/);
+  assert.match(html, /Triage my inbox/);
+  assert.match(html, /Monitor a website/);
+  assert.match(html, /Research &amp; summarize/);
 
-  // Hairline roster rows (no chunky multi-badge card grid)
+  // Hairline roster rows
   assert.match(html, /data-agent-row="scout"/);
   assert.match(html, /data-agent-row="orion"/);
-  assert.match(html, /Cloud sandbox · Live/);
-  assert.match(html, /Assign/);
 
-  // Starter chips row (no 4-col specialist card grid)
-  assert.match(html, /Deep research/);
-  assert.match(html, /Code &amp; PR/);
-  assert.match(html, /Competitive brief/);
-  assert.match(html, /Live browser task/);
-
-  // Anti-slop invariants: pulse bar & old specialist card grid are gone
+  // No filter rail when <= 3 agents, no search bar when <= 5 agents, no cluttered bars
+  assert.doesNotMatch(html, /aria-label="Filter agents"/);
+  assert.doesNotMatch(html, /Search agents/);
+  assert.doesNotMatch(html, /data-orbit-live-desktop-bar/);
   assert.doesNotMatch(html, /orbit-pulse-bar/);
   assert.doesNotMatch(html, /Quick-start specialists/);
 });
+
+test("AgentsHome reveals filters when > 3 agents and search when > 5 agents", () => {
+  const six = Array.from({ length: 6 }, (_, i) => mockAgent(`a${i}`, { name: `Agent ${i}` }));
+  const AgentsHomeTyped = AgentsHome as (
+    props: NonNullable<Parameters<typeof AgentsHome>[0]>,
+  ) => React.ReactElement;
+  const html = renderWithProviders(
+    React.createElement(AgentsHomeTyped, { initialAgents: six, plan: "PRO" }),
+  );
+  assert.match(html, /aria-label="Filter agents"/);
+  assert.match(html, /Search agents/);
+});
+
+test("AgentProfile puts Name, What it does, and Schedule up front and tucks advanced controls inside collapsed disclosure", () => {
+  const agent = mockAgent("scout", { name: "Scout", instructions: "Summarize weekly AI news." });
+  const detail = {
+    agent,
+    goals: [],
+    ideas: [],
+    notes: [],
+    routines: [],
+    tasks: [],
+    computer: null,
+    computerConfigured: false,
+    computerAccess: { ok: false, reason: "server_off", message: "Computers aren’t available on this server.", upgradePlan: null },
+  } as unknown as ClientAgentDetail;
+  const html = renderWithProviders(
+    React.createElement(AgentProfile, { detail, onChanged: () => {} }),
+  );
+  assert.match(html, />Name</);
+  assert.match(html, />What it does</);
+  assert.match(html, />Schedule</);
+  assert.match(html, /<details\b[^>]*>[\s\S]*Advanced settings/);
+  // Collapsed by default (no `open` attribute on <details>)
+  assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/);
+});
+
+test("AgentThreadHeader stays clean with Desktop, Settings, and overflow menu", () => {
+  const agent = mockAgent("scout", { name: "Scout", role: "Research" });
+  const html = renderWithProviders(
+    React.createElement(AgentThreadHeader, {
+      agent,
+      state: "idle",
+      taskTitle: null,
+      activePanelTab: null,
+      onTogglePanel: () => {},
+    }),
+  );
+  assert.match(html, /Scout/);
+  assert.match(html, />Desktop</);
+  assert.match(html, /aria-label="Scout settings"/);
+  assert.match(html, /aria-label="More for Scout"/);
+});
+
+// ---------------------------------------------------------------------------
+// 5. Auto-detect local Docker broker
+// ---------------------------------------------------------------------------
+
+test("computer provider auto-detects local Linux Docker broker when unset, and honors off/none/disabled kill switches", () => {
+  const mod = Module as unknown as {
+    _load: (request: string, parent: unknown, isMain: boolean) => unknown;
+  };
+  const origLoad = mod._load;
+  mod._load = function (request: string, parent: unknown, isMain: boolean) {
+    if (request === "server-only") return {};
+    return origLoad.call(this, request, parent, isMain);
+  };
+  try {
+    const req = createRequire(import.meta.url);
+    const { resolveComputerProvider } = req("../src/lib/computer/provider") as typeof import("@/lib/computer/provider");
+
+    // Hard kill switches always return null even when a Linux broker exists
+    for (const offMode of ["off", "none", "disabled", "OFF", " None "]) {
+      const p = resolveComputerProvider({
+        mode: offMode,
+        platform: "linux",
+        checkExists: () => true,
+      });
+      assert.equal(p, null, `mode=${offMode} must disable computers`);
+    }
+
+    // Auto-detects on Linux when broker socket exists
+    const viaSocket = resolveComputerProvider({
+      mode: "",
+      platform: "linux",
+      checkExists: (p) => p === "/run/juno-computers/broker.sock",
+    });
+    assert.equal(viaSocket?.name, "docker");
+
+    // Auto-detects on Linux when setup-vm.sh sudo broker + policy exist
+    const viaSudoBroker = resolveComputerProvider({
+      mode: "",
+      platform: "linux",
+      checkExists: (p) =>
+        p === "/usr/local/sbin/juno-computer-docker-broker" || p === "/etc/juno/computer-broker.json",
+    });
+    assert.equal(viaSudoBroker?.name, "docker");
+
+    // Stays off on non-Linux or when no broker is present
+    assert.equal(
+      resolveComputerProvider({ mode: "", platform: "win32", checkExists: () => true }),
+      null,
+    );
+    assert.equal(
+      resolveComputerProvider({ mode: "", platform: "linux", checkExists: () => false }),
+      null,
+    );
+  } finally {
+    mod._load = origLoad;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6. CSS & styling invariants
+// ---------------------------------------------------------------------------
 
 test("agents.css obeys zero backdrop-filter, zero ease-in-out loops, and zero universal sibling selectors", () => {
   const css = read("src/components/agents/agents.css");

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
   ArrowUpRight,
   Check,
-  Monitor,
   Pause,
   Play,
   Square,
@@ -29,7 +28,7 @@ import { statusSentence } from "@/components/work/work-vocabulary";
 import { TIMING } from "@/lib/interaction";
 import { cn } from "@/lib/utils";
 import { AgentFace } from "./agent-face";
-import { formatAgo, localStateSentence } from "./agent-bits";
+import { localStateSentence } from "./agent-bits";
 import { AGENTS_CHANGED_EVENT, announceAgentsChanged } from "./agents-transport";
 
 interface HydratedSessionMeta {
@@ -88,16 +87,13 @@ async function fetchSessionDetailWithApprovals(sessionId: string): Promise<Hydra
 }
 
 /**
- * Linear-style hairline-divided Active Missions list on Orbit Home.
- *
- * Clean, understated rows with status indicator, mission title, target agent,
- * live step summary, and compact inline Approve / Deny / Open desktop / Stop
- * actions.
+ * Calm hairline Active Runs list on Orbit Home.
+ * Only renders when something is actually running or needs approval — zero empty boxes.
  */
 export function OrbitActiveMissions({
   agents,
   onChanged,
-  onOpenDesktop,
+  onOpenDesktop: _onOpenDesktop,
   onStatsChange,
 }: {
   agents: readonly ClientAgent[];
@@ -193,19 +189,19 @@ export function OrbitActiveMissions({
     }
     if (!runId) {
       setBusyKey(null);
-      toast.error("Mission hasn’t reported its run yet. Try again in a moment.");
+      toast.error("Run isn’t ready yet. Try again in a moment.");
       return;
     }
     const res = await controlWorkRun(runId, action);
     setBusyKey(null);
     if (res.kind === "ok") {
-      toast.success(action === "pause" ? "Mission paused." : action === "resume" ? "Mission resumed." : "Mission stopped.");
+      toast.success(action === "pause" ? "Paused." : action === "resume" ? "Resumed." : "Stopped.");
       window.dispatchEvent(new CustomEvent(WORK_SYNC_EVENT));
       announceAgentsChanged();
       onChanged();
       void load();
     } else {
-      toast.error(res.kind === "blocked" ? res.explanation : res.message ?? "Couldn’t update this mission.");
+      toast.error(res.kind === "blocked" ? res.explanation : res.message ?? "Couldn’t update this run.");
     }
   };
 
@@ -215,13 +211,13 @@ export function OrbitActiveMissions({
     const res = await decideWorkApproval(approval.id, approval.actionDigest, decision);
     setBusyKey(null);
     if (res.kind === "ok") {
-      toast.success(decision === "allowed" ? "Approved — continuing." : "Declined.");
+      toast.success(decision === "allowed" ? "Approved." : "Denied.");
       window.dispatchEvent(new CustomEvent(WORK_SYNC_EVENT));
       announceAgentsChanged();
       onChanged();
       void load();
     } else {
-      toast.error(res.kind === "blocked" ? res.explanation : res.message ?? "Couldn’t record your decision.");
+      toast.error(res.kind === "blocked" ? res.explanation : res.message ?? "Couldn’t save your decision.");
     }
   };
 
@@ -229,7 +225,7 @@ export function OrbitActiveMissions({
     <section aria-labelledby="orbit-active-missions" className="orbit-active-missions">
       <div className="orbit-section-heading">
         <h2 id="orbit-active-missions" className="flex items-center gap-2">
-          <span>Active missions</span>
+          <span>Active runs</span>
           <span className="font-mono text-caption font-normal tabular-nums text-muted-foreground">
             {totalCount}
           </span>
@@ -255,7 +251,6 @@ export function OrbitActiveMissions({
                 isRunning={isRunning}
                 isPaused={isPaused}
                 busyKey={busyKey}
-                onOpenDesktop={agent && agent.executionTarget !== "mac" && onOpenDesktop ? () => onOpenDesktop(agent) : undefined}
                 onPause={() => void handleControl(session, "pause")}
                 onResume={() => void handleControl(session, "resume")}
                 onStop={() => void handleControl(session, "cancel")}
@@ -284,36 +279,19 @@ export function OrbitActiveMissions({
                 />
                 <AgentFace avatar={agent.avatar} state={agent.state} size={22} still />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <Link href={href} className="truncate text-ui font-medium text-foreground hover:underline underline-offset-4">
-                      {agent.task?.title?.trim() || agent.name}
-                    </Link>
-                    <span className="shrink-0 text-caption text-muted-foreground">{agent.name}</span>
-                  </div>
+                  <Link href={href} className="block truncate text-ui font-medium text-foreground hover:underline underline-offset-4">
+                    {agent.task?.title?.trim() || agent.name}
+                  </Link>
                   <p className="truncate text-caption text-muted-foreground">
                     {localStateSentence(agent, agent.state)}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {agent.executionTarget !== "mac" && onOpenDesktop ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onOpenDesktop(agent)}
-                      className="h-7 gap-1 rounded-full px-2.5 text-caption text-muted-foreground hover:text-foreground"
-                    >
-                      <Monitor className="size-3.5" aria-hidden="true" />
-                      <span className="hidden @[36rem]/orbit:inline">Open desktop</span>
-                    </Button>
-                  ) : null}
-                  <Button asChild size="sm" variant="ghost" className="h-7 gap-1 rounded-full px-2.5 text-caption text-foreground">
-                    <Link href={href}>
-                      <span>Review</span>
-                      <ArrowUpRight className="orbit-row__go size-3.5" aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
+                <Button asChild size="sm" variant="ghost" className="h-7 gap-1 rounded-full px-2.5 text-caption text-foreground">
+                  <Link href={href}>
+                    <span>Open</span>
+                    <ArrowUpRight className="orbit-row__go size-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
               </div>
             </li>
           );
@@ -331,7 +309,6 @@ function LiveMissionRow({
   isRunning,
   isPaused,
   busyKey,
-  onOpenDesktop,
   onPause,
   onResume,
   onStop,
@@ -345,7 +322,6 @@ function LiveMissionRow({
   isRunning: boolean;
   isPaused: boolean;
   busyKey: string | null;
-  onOpenDesktop?: () => void;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
@@ -393,20 +369,14 @@ function LiveMissionRow({
           >
             {session.title.trim() || session.goal}
           </Link>
-          {agent ? <span className="shrink-0 text-caption text-muted-foreground">{agent.name}</span> : null}
           <span className={cn("shrink-0 text-caption", statusMeta.inkClass ?? "text-muted-foreground")}>
             {statusMeta.label}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-caption text-muted-foreground">
-          {stepLine}
-          <span className="whitespace-nowrap font-mono text-micro tabular-nums text-muted-foreground">
-            {` · ${formatAgo(session.lastActivityAt)}`}
-          </span>
-        </p>
+        <p className="mt-0.5 truncate text-caption text-muted-foreground">{stepLine}</p>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         {canInlineApprove && pendingApproval ? (
           <>
             <Button
@@ -435,57 +405,45 @@ function LiveMissionRow({
           </>
         ) : (
           <>
-            {onOpenDesktop ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={onOpenDesktop}
-                className="h-7 gap-1 rounded-full px-2.5 text-caption text-muted-foreground hover:text-foreground"
-              >
-                <Monitor className="size-3.5" aria-hidden="true" />
-                <span className="hidden @[40rem]/orbit:inline">Open desktop</span>
-              </Button>
-            ) : null}
             {isRunning ? (
               <Button
                 type="button"
-                size="sm"
+                size="icon-sm"
                 variant="ghost"
-                className="h-7 gap-1 rounded-full px-2 text-caption text-muted-foreground hover:text-foreground"
+                aria-label="Pause run"
+                className="text-muted-foreground hover:text-foreground"
                 disabled={busyKey !== null}
                 loading={busyKey === `${session.id}:pause`}
                 onClick={onPause}
               >
                 <Pause className="size-3.5" aria-hidden="true" />
-                <span className="hidden @[48rem]/orbit:inline">Pause</span>
               </Button>
             ) : isPaused ? (
               <Button
                 type="button"
-                size="sm"
+                size="icon-sm"
                 variant="ghost"
-                className="h-7 gap-1 rounded-full px-2 text-caption text-muted-foreground hover:text-foreground"
+                aria-label="Resume run"
+                className="text-muted-foreground hover:text-foreground"
                 disabled={busyKey !== null}
                 loading={busyKey === `${session.id}:resume`}
                 onClick={onResume}
               >
                 <Play className="size-3.5" aria-hidden="true" />
-                <span className="hidden @[48rem]/orbit:inline">Resume</span>
               </Button>
             ) : null}
             {!isTerminalStatus(session.status) ? (
               <Button
                 type="button"
-                size="sm"
+                size="icon-sm"
                 variant="ghost"
-                className="h-7 gap-1 rounded-full px-2 text-caption text-muted-foreground hover:text-destructive-ink"
+                aria-label="Stop run"
+                className="text-muted-foreground hover:text-destructive-ink"
                 disabled={busyKey !== null}
                 loading={busyKey === `${session.id}:cancel`}
                 onClick={onStop}
               >
                 <Square className="size-3" aria-hidden="true" />
-                <span>Stop</span>
               </Button>
             ) : null}
           </>
@@ -493,7 +451,7 @@ function LiveMissionRow({
 
         <Button asChild size="sm" variant="ghost" className="h-7 gap-1 rounded-full px-2.5 text-caption text-foreground">
           <Link href={href}>
-            <span>{pendingApproval?.risk === "irreversible" ? "Review" : "Open"}</span>
+            <span>Open</span>
             <ArrowUpRight className="orbit-row__go size-3.5" aria-hidden="true" />
           </Link>
         </Button>

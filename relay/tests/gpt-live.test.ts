@@ -391,3 +391,47 @@ test("a GPT-Live session that comes up needs no notice and keeps the effort it w
     await session.close();
   });
 });
+
+test("if gpt-live-1.2 is rejected as unsupported/not found during session.start, GptLiveSession retries once with gpt-live-1", async () => {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const { port } = server.address() as { port: number };
+  const modelsSeen: string[] = [];
+  server.on("connection", (socket) => {
+    socket.on("message", (raw) => {
+      const msg = JSON.parse(raw.toString()) as { type?: string; session?: { model?: string } };
+      if (msg.type !== "session.start") return;
+      const model = msg.session?.model ?? "";
+      modelsSeen.push(model);
+      if (model === "gpt-live-1.2") {
+        socket.close(1007, "The model `gpt-live-1.2` does not exist");
+      } else {
+        socket.send(JSON.stringify({ type: "session.started" }));
+      }
+    });
+  });
+
+  const previousUrl = process.env.RELAY_OPENAI_LIVE_URL;
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousModel = process.env.RELAY_OPENAI_MODEL;
+  process.env.RELAY_OPENAI_LIVE_URL = `ws://127.0.0.1:${port}`;
+  process.env.OPENAI_API_KEY = "sk-test";
+  delete process.env.RELAY_OPENAI_MODEL;
+  try {
+    const { events, recorded } = recorder();
+    const session = new GptLiveSession();
+    await session.connect(seed, events);
+    assert.deepEqual(modelsSeen, ["gpt-live-1.2", "gpt-live-1"]);
+    assert.equal(session.established().model, "gpt-live-1");
+    assert.deepEqual(recorded.errors, [], "a clean model retry must not emit premature errors");
+    await session.close();
+  } finally {
+    if (previousUrl === undefined) delete process.env.RELAY_OPENAI_LIVE_URL;
+    else process.env.RELAY_OPENAI_LIVE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousModel === undefined) delete process.env.RELAY_OPENAI_MODEL;
+    else process.env.RELAY_OPENAI_MODEL = previousModel;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

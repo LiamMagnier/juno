@@ -128,12 +128,72 @@ export function WorkspaceRightPane({
     setPreviewConsoleEntries([]);
     onClearConsole?.();
   }, [onClearConsole]);
+  const commandConsoleEntries = React.useMemo<ConsoleEntry[]>(() => {
+    const out: ConsoleEntry[] = [];
+    const seenCmdIds = new Set<string>();
+    const cmds = technicalState?.commands ?? [];
+    for (const cmd of cmds) {
+      seenCmdIds.add(cmd.id);
+      if (cmd.callId) seenCmdIds.add(cmd.callId);
+      const cwdPrefix = cmd.cwd ? `[${cmd.cwd}] ` : "";
+      out.push({ level: "info", text: `$ ${cwdPrefix}${cmd.command}` });
+      if (cmd.status === "running") {
+        out.push({ level: "info", text: "running…" });
+        continue;
+      }
+      if (cmd.stdout && cmd.stdout.trim()) {
+        for (const line of cmd.stdout.trimEnd().split("\n")) {
+          out.push({ level: "log", text: line });
+        }
+      }
+      if (cmd.stderr && cmd.stderr.trim()) {
+        for (const line of cmd.stderr.trimEnd().split("\n")) {
+          out.push({ level: "error", text: line });
+        }
+      }
+      if (!cmd.stdout?.trim() && !cmd.stderr?.trim() && cmd.output?.trim()) {
+        const lvl: ConsoleEntry["level"] = cmd.status === "failed" ? "error" : "log";
+        for (const line of cmd.output.trimEnd().split("\n")) {
+          out.push({ level: lvl, text: line });
+        }
+      }
+      const dur =
+        cmd.durationMs != null && Number.isFinite(cmd.durationMs)
+          ? cmd.durationMs < 1000
+            ? `${Math.round(cmd.durationMs)}ms`
+            : `${(cmd.durationMs / 1000).toFixed(1)}s`
+          : null;
+      if (cmd.status === "unavailable") {
+        out.push({ level: "info", text: `static verification${dur ? ` · ${dur}` : ""}` });
+      } else {
+        const exitCode = cmd.exitCode ?? (cmd.status === "failed" ? 1 : 0);
+        out.push({
+          level: cmd.status === "failed" ? "error" : "info",
+          text: `exit ${exitCode}${dur ? ` · ${dur}` : ""}`,
+        });
+      }
+    }
+    for (const ver of technicalState?.verifications ?? []) {
+      if (seenCmdIds.has(ver.runId)) continue;
+      if (!ver.command && !ver.output) continue;
+      out.push({ level: "info", text: `$ ${ver.command || ver.summary}` });
+      if (ver.output?.trim()) {
+        const lvl: ConsoleEntry["level"] = ver.status === "failed" ? "error" : "log";
+        for (const line of ver.output.trimEnd().split("\n")) {
+          out.push({ level: lvl, text: line });
+        }
+      }
+    }
+    return out;
+  }, [technicalState?.commands, technicalState?.verifications]);
+
   const mergedConsoleEntries = React.useMemo(
-    () =>
-      consoleEntries && consoleEntries.length > 0
-        ? [...consoleEntries, ...previewConsoleEntries]
-        : previewConsoleEntries,
-    [consoleEntries, previewConsoleEntries],
+    () => [
+      ...commandConsoleEntries,
+      ...(consoleEntries ?? []),
+      ...previewConsoleEntries,
+    ],
+    [commandConsoleEntries, consoleEntries, previewConsoleEntries],
   );
 
   // Coordinate Focus/Canvas sidebar collapse non-destructively (Phase 1 contract).
@@ -246,9 +306,14 @@ export function WorkspaceRightPane({
     const hasFiles = workingFileCount > 0 || codeWorkspaceActive;
     const hasDiff = Boolean(patchSession);
     const hasPreview = Boolean(previewNode || orbit?.previewUrl || hasBuiltInProjectPreview);
+    const commandCount = technicalState?.commands?.length ?? 0;
+    const failedCommandCount =
+      (technicalState?.commands ?? []).filter((c) => c.status === "failed").length;
     const hasTerminal = Boolean(
       (terminals && terminals.length > 0) ||
         mergedConsoleEntries.length > 0 ||
+        commandCount > 0 ||
+        (technicalState?.verifications.length ?? 0) > 0 ||
         orbit ||
         patchSession
     );
@@ -260,10 +325,12 @@ export function WorkspaceRightPane({
     ).length;
     const realActivityCount =
       liveWorkspaceStepCount +
-      (technicalState?.verifications.length ?? 0) +
       visiblePlans.reduce((sum, p) => sum + p.totalCount, 0);
     const hasActivity = Boolean(activityNode || technicalState?.hasTechnicalContent);
     const headRev = patchSession?.revisions[patchSession.revisions.length - 1];
+    const previewErrorCount =
+      (consoleEntries ?? []).filter((e) => e.level === "error").length +
+      previewConsoleEntries.filter((e) => e.level === "error").length;
     return {
       hasFiles,
       codeWorkspaceActive,
@@ -275,7 +342,7 @@ export function WorkspaceRightPane({
       changedFilesCount: patchSession?.dirty
         ? workingFileCount
         : headRev?.stats.filesChanged,
-      terminalErrorCount: mergedConsoleEntries.filter((e) => e.level === "error").length,
+      terminalErrorCount: failedCommandCount + previewErrorCount,
       activityCount: realActivityCount > 0 ? realActivityCount : undefined,
     };
   }, [
@@ -285,6 +352,8 @@ export function WorkspaceRightPane({
     orbit,
     hasBuiltInProjectPreview,
     terminals,
+    consoleEntries,
+    previewConsoleEntries,
     mergedConsoleEntries,
     activityNode,
     technicalState,
@@ -327,8 +396,8 @@ export function WorkspaceRightPane({
         </button>
       )}
 
-      {/* Unified header */}
-      <header className="ws-pane-header flex shrink-0 items-center gap-2 px-3 py-2">
+      {/* Monochrome hairline header */}
+      <header className="ws-pane-header flex shrink-0 items-center gap-2 px-3 py-1.5">
         {sheet && (
           <Button
             type="button"
@@ -342,7 +411,7 @@ export function WorkspaceRightPane({
           </Button>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-ui font-semibold leading-tight text-foreground">{title}</h2>
+          <h2 className="truncate text-ui font-medium leading-tight text-foreground">{title}</h2>
           {subtitle && (
             <p className="truncate font-mono text-caption text-muted-foreground">{subtitle}</p>
           )}
@@ -388,10 +457,10 @@ export function WorkspaceRightPane({
         onValueChange={(value) => onTabChange(value as WorkspacePaneTab)}
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="shrink-0 border-b border-border/60 bg-card/80 px-3 py-1.5">
-          <TabsList className="h-8">
+        <div className="ws-pane-tabs shrink-0">
+          <TabsList className="ws-pane-tablist">
             {tabs.map((tab) => (
-              <TabsTrigger key={tab.id} value={tab.id} className="gap-1.5 px-2.5 text-caption">
+              <TabsTrigger key={tab.id} value={tab.id} className="ws-pane-tab gap-1.5">
                 <span>{tab.label}</span>
                 {tab.count != null && tab.count > 0 && (
                   <span className="font-mono text-caption tabular-nums text-muted-foreground">

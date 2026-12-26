@@ -101,7 +101,10 @@ import { recordTurnSpend } from "./spend";
 import { buildNativeTools, type TurnTools } from "./tools";
 import type { CrossTurn } from "./cross";
 import { LOCAL_FOLDER_MAX_TOOL_ROUNDS } from "@/lib/chat/local-folder";
-import { WORKSPACE_CODE_MAX_TOOL_ROUNDS } from "@/lib/tools/workspace-code-tools";
+import {
+  WORKSPACE_CODE_MAX_TOOL_ROUNDS,
+  createDefaultWorkspaceCommandRunner,
+} from "@/lib/tools/workspace-code-tools";
 import { ownedArtifactWhere } from "@/lib/artifact-access";
 import { PATCH_SESSION_IDENTIFIER_PREFIX } from "@/lib/workspace/patch-session";
 import { emptyTurnOutcome, type TurnOutcome } from "./finalize";
@@ -736,6 +739,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       localFolder,
       workspaceCodeToolsOn,
       workspaceTitle: convoWorkspace.codeWorkspaceName ?? (convoTitle && convoTitle !== "New chat" ? convoTitle : null),
+      workspaceCommandRunner: workspaceCodeToolsOn ? createDefaultWorkspaceCommandRunner() : undefined,
       onWorkspaceEntered: (info) => {
         unifiedHarness.promoteMode("code", "model_enter_code_workspace", {
           title: `Code Workspace · ${info.title}`,

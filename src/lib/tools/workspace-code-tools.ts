@@ -16,7 +16,13 @@
  *   - Zero raw `client.callTool` / `spec.execute` / `tool.execute` sinks.
  */
 
+import { spawn } from "node:child_process";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
 import type { UnifiedAdditiveActivityEvent } from "@/lib/harness/unified-runtime";
+import { blockedText, guardCommand } from "@/lib/sandbox/command-guard";
+import { redactSandboxOutput } from "@/lib/sandbox/runtime/policy";
 import type { NativeChatTool, PortableSchema } from "@/lib/tools/types";
 import { buildMultiFileDiff, sanitizeWorkspacePath } from "@/lib/workspace/patch-apply";
 import {
@@ -33,16 +39,44 @@ export const WORKSPACE_CODE_TOOL_IDS = [
   "workspace_write_file",
   "workspace_edit_file",
   "workspace_delete_file",
+  "workspace_run_command",
 ] as const;
 
 export type WorkspaceCodeToolId = (typeof WORKSPACE_CODE_TOOL_IDS)[number];
 
-/** Plenty of tool rounds to scaffold, read, edit, and verify a real multi-file project. */
+/** Plenty of tool rounds to scaffold, read, edit, run commands, and verify a real multi-file project. */
 export const WORKSPACE_CODE_MAX_TOOL_ROUNDS = 24;
 
 export const WORKSPACE_MAX_FILES = 60;
 export const WORKSPACE_MAX_FILE_CHARS = 200_000;
 const WORKSPACE_TOOL_TIMEOUT_MS = 30_000;
+export const WORKSPACE_COMMAND_DEFAULT_TIMEOUT_SEC = 15;
+export const WORKSPACE_COMMAND_MAX_TIMEOUT_SEC = 30;
+export const WORKSPACE_COMMAND_MAX_OUTPUT_CHARS = 16_000;
+const WORKSPACE_COMMAND_MAX_LENGTH = 4_096;
+
+export interface WorkspaceCommandExecutionInput {
+  command: string;
+  cwd?: string;
+  timeoutMs: number;
+  files: Readonly<Record<string, PatchFileSnapshot>>;
+  signal?: AbortSignal;
+}
+
+export interface WorkspaceCommandExecutionResult {
+  available: boolean;
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+  durationMs: number;
+  timedOut?: boolean;
+  truncated?: boolean;
+  unavailableReason?: string;
+}
+
+export type WorkspaceCommandRunner = (
+  input: WorkspaceCommandExecutionInput,
+) => Promise<WorkspaceCommandExecutionResult>;
 
 export interface WorkspaceCodeStore {
   load(): Promise<PatchSession | null>;
@@ -313,7 +347,396 @@ export const WORKSPACE_CODE_TOOL_SCHEMAS: Readonly<Record<WorkspaceCodeToolId, P
     },
     required: ["path"],
   },
+  workspace_run_command: {
+    type: "object",
+    properties: {
+      command: {
+        type: "string",
+        description:
+          "Shell command to run inside an isolated copy of the current workspace files (e.g. 'node --check app.js', 'node test.js', 'npm test', 'python3 main.py').",
+      },
+      cwd: {
+        type: "string",
+        description: "Optional workspace-relative subdirectory to run the command from (defaults to workspace root).",
+      },
+      timeoutSec: {
+        type: "integer",
+        description: "Optional timeout in seconds (1 to 30, default 15).",
+      },
+    },
+    required: ["command"],
+  },
 };
+
+const WORKSPACE_HOST_ESCAPE_PATTERN =
+  /(?:^|[\s"'=:])(?:\.\.(?:[\\/]|$)|\/(?:etc|proc|sys|var|root|home|Users|Library|System|private|boot|dev)(?:\/|$)|~\/|[A-Za-z]:\\)/;
+
+const WORKSPACE_BLOCKED_NETWORK_OR_HOST_BIN =
+  /(?:^|[;&|(\n]\s*)(?:curl|wget|ssh|scp|sftp|ftp|telnet|nc|ncat|netcat|powershell|pwsh|cmd\.exe|reg|netsh|wmic|diskpart|bcdedit|certutil|bitsadmin|sc\.exe)\b/i;
+
+const WORKSPACE_BLOCKED_INSTALL_PATTERN =
+  /(?:^|[;&|(\n]\s*)(?:npm|pnpm|yarn|bun)\s+(?:i|install|add|ci)\b|(?:^|[;&|(\n]\s*)(?:pip|pip3|uv|cargo|go|brew|apt|apt-get)\s+(?:install|add)\b/i;
+
+export interface WorkspaceCommandValidation {
+  ok: boolean;
+  command: string;
+  cwd?: string;
+  reason?: string;
+  code?: "invalid_args" | "blocked";
+}
+
+/**
+ * Strictly validates a `workspace_run_command` call before execution:
+ * denies destructive patterns, privilege escalation, secret access, network
+ * exfiltration, host-escape path traversal, and invalid `cwd`.
+ */
+export function validateWorkspaceCommand(
+  rawCommand: unknown,
+  rawCwd?: unknown,
+): WorkspaceCommandValidation {
+  if (typeof rawCommand !== "string" || !rawCommand.trim()) {
+    return { ok: false, command: "", reason: "Missing required string parameter 'command'.", code: "invalid_args" };
+  }
+  const command = rawCommand.trim();
+  if (command.length > WORKSPACE_COMMAND_MAX_LENGTH) {
+    return {
+      ok: false,
+      command,
+      reason: `Command exceeds maximum length of ${WORKSPACE_COMMAND_MAX_LENGTH} characters.`,
+      code: "invalid_args",
+    };
+  }
+  if (/[\u0000\u001b]/.test(command)) {
+    return { ok: false, command, reason: "Command contains disallowed control characters.", code: "blocked" };
+  }
+
+  let safeCwd: string | undefined;
+  if (rawCwd !== undefined && rawCwd !== null && rawCwd !== "") {
+    if (typeof rawCwd !== "string") {
+      return { ok: false, command, reason: "Parameter 'cwd' must be a relative workspace path.", code: "invalid_args" };
+    }
+    const trimmedCwd = rawCwd.trim();
+    if (trimmedCwd && trimmedCwd !== "." && trimmedCwd !== "./") {
+      const sanitized = sanitizeWorkspacePath(trimmedCwd);
+      if (!sanitized) {
+        return {
+          ok: false,
+          command,
+          reason: "Invalid 'cwd'. Provide a clean workspace-relative directory without '..' or leading '/'.",
+          code: "invalid_args",
+        };
+      }
+      safeCwd = sanitized;
+    }
+  }
+
+  const cloudVerdict = guardCommand(command, "cloud-sandbox");
+  if (cloudVerdict.risk === "block") {
+    return {
+      ok: false,
+      command,
+      reason: blockedText(cloudVerdict, "in the workspace sandbox"),
+      code: "blocked",
+    };
+  }
+  const hostVerdict = guardCommand(command, "mac-folder");
+  if (hostVerdict.risk === "block") {
+    return {
+      ok: false,
+      command,
+      reason: blockedText(hostVerdict, "in the workspace sandbox"),
+      code: "blocked",
+    };
+  }
+  if (WORKSPACE_HOST_ESCAPE_PATTERN.test(command)) {
+    return {
+      ok: false,
+      command,
+      reason:
+        "Blocked by workspace sandbox: commands must stay inside the materialized workspace directory and cannot reference parent ('..') or host absolute paths.",
+      code: "blocked",
+    };
+  }
+  if (WORKSPACE_BLOCKED_NETWORK_OR_HOST_BIN.test(command)) {
+    return {
+      ok: false,
+      command,
+      reason:
+        "Blocked by workspace sandbox: network transfer and host administration binaries are not permitted.",
+      code: "blocked",
+    };
+  }
+  if (WORKSPACE_BLOCKED_INSTALL_PATTERN.test(command)) {
+    return {
+      ok: false,
+      command,
+      reason:
+        "Blocked by workspace sandbox: package installation requires network egress, which is disabled in the isolated workspace runner.",
+      code: "blocked",
+    };
+  }
+  return { ok: true, command, ...(safeCwd ? { cwd: safeCwd } : {}) };
+}
+
+function inferVerificationKindFromCommand(command: string): "test" | "lint" | "typecheck" | "build" {
+  if (/\b(?:eslint|lint|biome|stylelint)\b/i.test(command)) return "lint";
+  if (/\b(?:tsc|typecheck|mypy|pyright)\b/i.test(command)) return "typecheck";
+  if (/\b(?:build|vite\s+build|next\s+build|esbuild|webpack)\b/i.test(command)) return "build";
+  return "test";
+}
+
+function formatCommandDuration(durationMs: number): string {
+  if (!Number.isFinite(durationMs) || durationMs < 0) return "0ms";
+  if (durationMs < 1000) return `${Math.round(durationMs)}ms`;
+  const sec = durationMs / 1000;
+  return sec < 60 ? `${sec.toFixed(sec < 10 ? 1 : 0)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
+}
+
+/**
+ * Lightweight static syntax check fallback when no command runner binary is
+ * available on the host. Never crashes and never touches host files.
+ */
+export function verifyWorkspaceFilesStatically(
+  files: Readonly<Record<string, PatchFileSnapshot>>,
+): { ok: boolean; summary: string; issues: string[] } {
+  const entries = Object.values(files);
+  const issues: string[] = [];
+  for (const file of entries) {
+    const lower = file.path.toLowerCase();
+    if (lower.endsWith(".json")) {
+      try {
+        JSON.parse(file.content);
+      } catch (err) {
+        issues.push(`${file.path}: invalid JSON (${err instanceof Error ? err.message : "parse error"})`);
+      }
+    } else if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+      const openScript = (file.content.match(/<script\b/gi) ?? []).length;
+      const closeScript = (file.content.match(/<\/script>/gi) ?? []).length;
+      if (openScript !== closeScript) {
+        issues.push(`${file.path}: unbalanced <script> tags (${openScript} open, ${closeScript} close)`);
+      }
+      const openStyle = (file.content.match(/<style\b/gi) ?? []).length;
+      const closeStyle = (file.content.match(/<\/style>/gi) ?? []).length;
+      if (openStyle !== closeStyle) {
+        issues.push(`${file.path}: unbalanced <style> tags (${openStyle} open, ${closeStyle} close)`);
+      }
+    }
+  }
+  const checked = entries.length;
+  const summary =
+    issues.length === 0
+      ? `Checked ${checked} ${checked === 1 ? "file" : "files"} statically with 0 syntax issues.`
+      : `Found ${issues.length} static syntax ${issues.length === 1 ? "issue" : "issues"} across ${checked} files:\n${issues.map((i) => `- ${i}`).join("\n")}`;
+  return { ok: issues.length === 0, summary, issues };
+}
+
+function buildSanitizedCommandEnv(tempDir: string): NodeJS.ProcessEnv {
+  const nodeDir = path.dirname(process.execPath);
+  const basePath =
+    process.platform === "win32"
+      ? `${nodeDir};C:\\Windows\\System32;C:\\Windows`
+      : `${nodeDir}:/usr/local/bin:/usr/bin:/bin`;
+  const env: NodeJS.ProcessEnv = {
+    PATH: basePath,
+    HOME: tempDir,
+    TMPDIR: tempDir,
+    TEMP: tempDir,
+    TMP: tempDir,
+    NODE_ENV: "test",
+    NO_COLOR: "1",
+    CI: "1",
+    LANG: "C.UTF-8",
+  };
+  if (process.platform === "win32") {
+    env.USERPROFILE = tempDir;
+    env.SystemRoot = process.env.SystemRoot || "C:\\Windows";
+    env.ComSpec = process.env.ComSpec || "C:\\Windows\\System32\\cmd.exe";
+  }
+  return env;
+}
+
+/**
+ * Isolated workspace command runner: materializes the current workspace's files
+ * into a fresh temporary directory, executes the validated command with a
+ * strictly secret-free environment, bounded timeout, and bounded output cap,
+ * then deletes the temporary directory cleanly.
+ */
+export function createDefaultWorkspaceCommandRunner(opts?: {
+  allowInProduction?: boolean;
+}): WorkspaceCommandRunner {
+  return async ({ command, cwd, timeoutMs, files, signal }) => {
+    const startedAt = Date.now();
+    // Never run local child processes on multi-tenant production web nodes unless explicitly opted in.
+    if (
+      process.env.NODE_ENV === "production" &&
+      !opts?.allowInProduction &&
+      process.env.WORKSPACE_LOCAL_EXEC !== "1"
+    ) {
+      return {
+        available: false,
+        exitCode: null,
+        stdout: "",
+        stderr: "",
+        durationMs: 0,
+        unavailableReason: "Command runner unavailable on this host",
+      };
+    }
+
+    let tempDir: string | null = null;
+    try {
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "alevr-ws-"));
+      const rootReal = path.resolve(tempDir);
+
+      // Materialize workspace files strictly inside tempDir.
+      for (const [relPath, snap] of Object.entries(files)) {
+        const clean = sanitizeWorkspacePath(relPath);
+        if (!clean) continue;
+        const absTarget = path.resolve(rootReal, clean);
+        if (absTarget !== rootReal && !absTarget.startsWith(`${rootReal}${path.sep}`)) {
+          continue;
+        }
+        await fs.mkdir(path.dirname(absTarget), { recursive: true });
+        await fs.writeFile(absTarget, snap.content, "utf8");
+      }
+
+      const targetCwd = cwd ? path.resolve(rootReal, cwd) : rootReal;
+      if (targetCwd !== rootReal && !targetCwd.startsWith(`${rootReal}${path.sep}`)) {
+        return {
+          available: true,
+          exitCode: 1,
+          stdout: "",
+          stderr: `Working directory escapes workspace root: ${cwd}`,
+          durationMs: Date.now() - startedAt,
+        };
+      }
+      await fs.mkdir(targetCwd, { recursive: true });
+
+      const env = buildSanitizedCommandEnv(rootReal);
+
+      return await new Promise<WorkspaceCommandExecutionResult>((resolve) => {
+        let stdout = "";
+        let stderr = "";
+        let truncated = false;
+        let timedOut = false;
+        let settled = false;
+
+        const child = spawn(command, {
+          cwd: targetCwd,
+          env,
+          shell: true,
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+
+        const finish = (result: WorkspaceCommandExecutionResult) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", onAbort);
+          resolve(result);
+        };
+
+        const appendChunk = (target: "stdout" | "stderr", chunk: Buffer | string) => {
+          const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+          const currentLen = stdout.length + stderr.length;
+          if (currentLen >= WORKSPACE_COMMAND_MAX_OUTPUT_CHARS) {
+            truncated = true;
+            return;
+          }
+          const remaining = WORKSPACE_COMMAND_MAX_OUTPUT_CHARS - currentLen;
+          const slice = text.length > remaining ? (truncated = true, text.slice(0, remaining)) : text;
+          if (target === "stdout") stdout += slice;
+          else stderr += slice;
+        };
+
+        child.stdout?.on("data", (chunk: Buffer | string) => appendChunk("stdout", chunk));
+        child.stderr?.on("data", (chunk: Buffer | string) => appendChunk("stderr", chunk));
+
+        const killChild = () => {
+          try {
+            child.kill("SIGTERM");
+            setTimeout(() => {
+              try {
+                if (child.exitCode === null) child.kill("SIGKILL");
+              } catch {
+                /* already exited */
+              }
+            }, 300).unref();
+          } catch {
+            /* ignore */
+          }
+        };
+
+        const timer = setTimeout(() => {
+          timedOut = true;
+          killChild();
+        }, timeoutMs);
+        timer.unref?.();
+
+        const onAbort = () => {
+          killChild();
+        };
+        if (signal?.aborted) {
+          onAbort();
+        } else {
+          signal?.addEventListener("abort", onAbort, { once: true });
+        }
+
+        child.on("error", (err: NodeJS.ErrnoException) => {
+          if (err.code === "ENOENT" || err.code === "EACCES") {
+            finish({
+              available: false,
+              exitCode: null,
+              stdout: "",
+              stderr: "",
+              durationMs: Date.now() - startedAt,
+              unavailableReason: "Command runner unavailable on this host",
+            });
+            return;
+          }
+          finish({
+            available: true,
+            exitCode: 1,
+            stdout: redactSandboxOutput(stdout).text,
+            stderr: redactSandboxOutput(stderr || err.message).text,
+            durationMs: Date.now() - startedAt,
+            timedOut,
+            truncated,
+          });
+        });
+
+        child.on("close", (code) => {
+          const safeOut = redactSandboxOutput(stdout).text;
+          const safeErr = redactSandboxOutput(stderr).text;
+          finish({
+            available: true,
+            exitCode: timedOut ? 124 : (code ?? 1),
+            stdout: safeOut,
+            stderr: timedOut
+              ? `${safeErr}${safeErr ? "\n" : ""}Command timed out after ${Math.round(timeoutMs / 1000)}s.`
+              : safeErr,
+            durationMs: Date.now() - startedAt,
+            timedOut,
+            truncated,
+          });
+        });
+      });
+    } catch {
+      return {
+        available: false,
+        exitCode: null,
+        stdout: "",
+        stderr: "",
+        durationMs: Date.now() - startedAt,
+        unavailableReason: "Command runner unavailable on this host",
+      };
+    } finally {
+      if (tempDir) {
+        await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+  };
+}
 
 function formatLineDelta(addedLines: number, removedLines: number): string {
   if (addedLines > 0 && removedLines > 0) return `+${addedLines} / -${removedLines}`;
@@ -338,6 +761,7 @@ export interface CreateWorkspaceCodeToolsInput {
     summary: string | null;
     fileCount: number;
   }) => void;
+  commandRunner?: WorkspaceCommandRunner;
   newCallId?: () => string;
 }
 
@@ -826,5 +1250,213 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
     },
   };
 
-  return [enterTool, listTool, readTool, writeTool, editTool, deleteTool];
+  const commandRunner = input.commandRunner ?? createDefaultWorkspaceCommandRunner();
+
+  const runCommandTool: NativeChatTool = {
+    tool: {
+      type: "function",
+      function: {
+        name: "workspace_run_command",
+        description:
+          "Run a verification, syntax, build, or test command (e.g. 'node --check app.js', 'node test.js', 'npm test', 'python3 main.py') inside an isolated copy of this workspace's files. Captures exit code, stdout, stderr, and duration and streams live output to the WorkLog and Terminal tab.",
+        parameters: WORKSPACE_CODE_TOOL_SCHEMAS.workspace_run_command as unknown as Record<string, unknown>,
+      },
+    },
+    label: "Run workspace command",
+    access: "read",
+    canonical: "run_code",
+    timeoutMs: WORKSPACE_COMMAND_MAX_TIMEOUT_SEC * 1000 + 5_000,
+    dedupe: false,
+    present: (args) => ({
+      action: "run",
+      command: sanitizePresentPath(args.command),
+      ...(typeof args.cwd === "string" && args.cwd.trim() ? { cwd: sanitizePresentPath(args.cwd) } : {}),
+    }),
+    async execute(args, signal, opts) {
+      opts?.onAuthorized?.();
+      return runSerialized(async () => {
+        const validation = validateWorkspaceCommand(args.command, args.cwd);
+        if (!validation.ok) {
+          const err = validation.reason ?? "Invalid command.";
+          return {
+            ok: false,
+            text: err,
+            body: err,
+            status: "failed",
+            error: { code: validation.code ?? "invalid_args" },
+          };
+        }
+
+        const rawTimeout =
+          typeof args.timeoutSec === "number" && Number.isFinite(args.timeoutSec)
+            ? Math.floor(args.timeoutSec)
+            : WORKSPACE_COMMAND_DEFAULT_TIMEOUT_SEC;
+        const timeoutSec = Math.max(1, Math.min(WORKSPACE_COMMAND_MAX_TIMEOUT_SEC, rawTimeout));
+        const timeoutMs = timeoutSec * 1000;
+        const callId = issueCallId();
+        const kind = inferVerificationKindFromCommand(validation.command);
+
+        const current = await ensureLoaded();
+        const files = current ? cloneSnapshots(current.workingFiles) : {};
+
+        // Emit live running event immediately so WorkLog & Terminal update in real time.
+        input.onPatchActivity?.({
+          kind: "tool",
+          title: `Running: ${validation.command}`,
+          ...(validation.cwd ? { detail: validation.cwd } : {}),
+          workspaceCommand: {
+            id: callId,
+            callId,
+            command: validation.command,
+            ...(validation.cwd ? { cwd: validation.cwd } : {}),
+            status: "running",
+          },
+          workspaceStep: {
+            id: callId,
+            callId,
+            toolName: "workspace_run_command",
+            operation: "command",
+            status: "running",
+            label: `Running: ${validation.command}`,
+            command: validation.command,
+            ...(validation.cwd ? { cwd: validation.cwd } : {}),
+          },
+          verification: {
+            runId: callId,
+            kind,
+            status: "running",
+            summary: validation.command,
+          },
+        });
+
+        const result = await commandRunner({
+          command: validation.command,
+          cwd: validation.cwd,
+          timeoutMs,
+          files,
+          signal,
+        });
+
+        if (!result.available) {
+          const staticCheck = verifyWorkspaceFilesStatically(files);
+          const message = `Command runner unavailable on this host; verified syntax statically. ${staticCheck.summary}`;
+          input.onPatchActivity?.({
+            kind: "tool",
+            title: `Ran ${validation.command} (static verification)`,
+            detail: staticCheck.summary,
+            workspaceCommand: {
+              id: callId,
+              callId,
+              command: validation.command,
+              ...(validation.cwd ? { cwd: validation.cwd } : {}),
+              status: "unavailable",
+              exitCode: null,
+              durationMs: result.durationMs,
+              output: message,
+            },
+            workspaceStep: {
+              id: callId,
+              callId,
+              toolName: "workspace_run_command",
+              operation: "command",
+              status: staticCheck.ok ? "completed" : "error",
+              label: `Ran ${validation.command} (static verification)`,
+              command: validation.command,
+              ...(validation.cwd ? { cwd: validation.cwd } : {}),
+              exitCode: null,
+              durationMs: result.durationMs,
+              output: message,
+              detail: "static verification",
+            },
+            verification: {
+              runId: callId,
+              kind,
+              status: staticCheck.ok ? "passed" : "failed",
+              summary: validation.command,
+              durationMs: result.durationMs,
+              output: message,
+            },
+          });
+          return {
+            ok: staticCheck.ok,
+            text: message,
+            body: message,
+            ...(staticCheck.ok ? {} : { status: "failed" as const, error: { code: "tool_error" as const } }),
+          };
+        }
+
+        const passed = result.exitCode === 0 && !result.timedOut;
+        const dur = formatCommandDuration(result.durationMs);
+        const exitNum = result.exitCode ?? (passed ? 0 : 1);
+        const combinedOutput = [result.stdout.trimEnd(), result.stderr.trimEnd()]
+          .filter((part) => part.length > 0)
+          .join("\n")
+          .slice(0, WORKSPACE_COMMAND_MAX_OUTPUT_CHARS);
+        const settledTitle = `Ran ${validation.command} (exit ${exitNum} · ${dur})`;
+
+        input.onPatchActivity?.({
+          kind: passed ? "tool" : "warning",
+          title: settledTitle,
+          detail: `exit ${exitNum} · ${dur}${result.truncated ? " · output truncated" : ""}`,
+          workspaceCommand: {
+            id: callId,
+            callId,
+            command: validation.command,
+            ...(validation.cwd ? { cwd: validation.cwd } : {}),
+            status: passed ? "passed" : "failed",
+            exitCode: exitNum,
+            durationMs: result.durationMs,
+            stdout: result.stdout,
+            stderr: result.stderr,
+            output: combinedOutput,
+          },
+          workspaceStep: {
+            id: callId,
+            callId,
+            toolName: "workspace_run_command",
+            operation: "command",
+            status: passed ? "completed" : "error",
+            label: settledTitle,
+            command: validation.command,
+            ...(validation.cwd ? { cwd: validation.cwd } : {}),
+            exitCode: exitNum,
+            durationMs: result.durationMs,
+            stdout: result.stdout,
+            stderr: result.stderr,
+            output: combinedOutput,
+            detail: `exit ${exitNum} · ${dur}`,
+          },
+          verification: {
+            runId: callId,
+            kind,
+            status: passed ? "passed" : "failed",
+            summary: validation.command,
+            durationMs: result.durationMs,
+            output: combinedOutput || (passed ? "(no output)" : `Command exited with code ${exitNum}`),
+          },
+        });
+
+        const parts = [`$ ${validation.command}`, `exit ${exitNum} · ${dur}`];
+        if (result.stdout.trim()) parts.push(`stdout:\n${result.stdout.trimEnd()}`);
+        if (result.stderr.trim()) parts.push(`stderr:\n${result.stderr.trimEnd()}`);
+        if (!result.stdout.trim() && !result.stderr.trim()) parts.push("(no output)");
+        if (result.truncated) parts.push("(output truncated)");
+        const text = parts.join("\n");
+
+        return {
+          ok: passed,
+          text,
+          body: text,
+          ...(passed
+            ? {}
+            : {
+                status: "failed" as const,
+                error: { code: result.timedOut ? ("timeout" as const) : ("tool_error" as const) },
+              }),
+        };
+      });
+    },
+  };
+
+  return [enterTool, listTool, readTool, writeTool, editTool, deleteTool, runCommandTool];
 }

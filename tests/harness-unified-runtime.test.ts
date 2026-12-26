@@ -216,12 +216,12 @@ test("production turn pipeline, unified /chat/[id] route, and ChatView satisfy w
   assert.match(pageSrc, /surface === "v2"/);
   assert.match(pageSrc, /<ChatView/);
 
-  // 4. chat-view.tsx declutters top bar (ContinueOnMenu moved into ConversationMoreMenu),
-  //    adds subtle Auto-Mode pill, auto-opens WorkspaceRightPane, and preserves split-layout rules
+  // 4. chat-view.tsx declutters top bar (ContinueOnMenu moved into ConversationMoreMenu,
+  //    cheap mode dot pill removed), auto-opens WorkspaceRightPane, and preserves split-layout rules
   const chatViewSrc = readSource("src/components/chat/chat-view.tsx");
   assert.doesNotMatch(chatViewSrc, /<ContinueOnMenu/);
   assert.match(chatViewSrc, /continueOn=\{\{/);
-  assert.match(chatViewSrc, /data-unified-mode-pill=/);
+  assert.doesNotMatch(chatViewSrc, /data-unified-mode-pill=/);
   assert.match(chatViewSrc, /autoOpenedWorkspaceKeyRef/);
   assert.doesNotMatch(chatViewSrc.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, ""), /\blg:/);
   assert.doesNotMatch(chatViewSrc, /\(max-width: 1023px\)/);

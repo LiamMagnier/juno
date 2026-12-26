@@ -124,7 +124,7 @@ function VoiceLiveModelsGroup() {
   return (
     <SettingsGroup
       title="Voice & Live"
-      description="Real-time speech-to-speech, full-duplex audio/video, translation, and live transcription models."
+      description="Real-time speech-to-speech and full-duplex audio/video models for live voice conversations."
     >
       <SettingRow
         label="Default live voice model"

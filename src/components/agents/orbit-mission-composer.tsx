@@ -4,10 +4,10 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  CalendarClock,
   Check,
   ChevronDown,
-  Plug,
+  Cloud,
+  Laptop,
   Plus,
   Sparkles,
 } from "@/components/ui/icons";
@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   ComposerPrimaryAction,
   ComposerShell,
@@ -29,8 +30,6 @@ import {
   composerFieldClass,
 } from "@/components/ui/composer-shell";
 import { useOptionalApp } from "@/components/app/app-provider";
-import { JunoMark } from "@/components/brand/logo";
-import { ProviderLogo } from "@/components/brand/provider-logo";
 import { ModelCombobox } from "@/components/settings/model-picker";
 import { AUTO_MODEL_ID_SETTING, chatModels } from "@/components/settings/model-list";
 import { resolveModel } from "@/lib/models";
@@ -60,7 +59,7 @@ import {
   startAgentTask,
   updateAgent,
 } from "./agents-transport";
-import { RunsOnChip, runsOnInput, type RunsOn } from "./orbit-computers";
+import { CLOUD_LABEL, runsOnInput, type RunsOn } from "./orbit-computers";
 import type { WorkHostsState } from "./use-work-hosts";
 
 export type MissionAssignee = "auto" | "new" | string;
@@ -100,16 +99,20 @@ function agentStageHref(agent: Pick<ClientAgent, "id" | "conversationId">): stri
 }
 
 /**
- * Serene Mission Composer for Orbit Home, matching Alevr's main Chat composer:
- * `rounded-[24px]`, crisp `1px` `--border-hairline`, subtle `--elev-1` shadow,
- * clean `bg-surface-1` ground, single quiet bottom control strip, and crisp
- * monochrome ink Send arrow.
+ * Serene central Orbit composer (Gemini Agent / ChatGPT Dots simplicity).
+ *
+ * Clean rounded input matching Alevr's main Chat composer with only two quiet
+ * controls underneath: target agent selector (`Auto` or pick agent) and a
+ * quiet `+` options popover (Schedule, Connectors, Model, Cloud/Mac), plus
+ * the crisp Send arrow.
  */
 export function OrbitMissionComposer({
   team,
   hosts,
   assignee,
   onAssigneeChange,
+  draft,
+  onDraftChange,
   autoFocus = false,
   fieldRef,
   onLaunched,
@@ -118,6 +121,8 @@ export function OrbitMissionComposer({
   hosts: WorkHostsState;
   assignee: MissionAssignee;
   onAssigneeChange: (next: MissionAssignee) => void;
+  draft?: string;
+  onDraftChange?: (next: string) => void;
   autoFocus?: boolean;
   fieldRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
   onLaunched?: () => void;
@@ -126,7 +131,16 @@ export function OrbitMissionComposer({
   const app = useOptionalApp();
   const connectors = useLinkedConnectors();
 
-  const [value, setValue] = React.useState("");
+  const [internalValue, setInternalValue] = React.useState("");
+  const value = draft !== undefined ? draft : internalValue;
+  const setValue = React.useCallback(
+    (next: string) => {
+      if (onDraftChange) onDraftChange(next);
+      else setInternalValue(next);
+    },
+    [onDraftChange],
+  );
+
   const [runsOn, setRunsOn] = React.useState<RunsOn>({ target: "cloud" });
   const [modelId, setModelId] = React.useState<string | null>(null);
   const [schedule, setSchedule] = React.useState<MissionScheduleChoice>("once");
@@ -178,7 +192,7 @@ export function OrbitMissionComposer({
       timezone: browserTimezone(),
     });
     if (res.kind === "failed") {
-      toast.error(`Mission started, but schedule could not be saved: ${res.message}`);
+      toast.error(`Started, but schedule could not be saved: ${res.message}`);
     }
   };
 
@@ -278,26 +292,35 @@ export function OrbitMissionComposer({
       onLaunched?.();
       router.push(agentStageHref(outcome.value));
     } catch {
-      setError(`Couldn’t launch that mission. Your prompt is still here; try again.`);
+      setError(`Couldn’t start that. Your prompt is still here; try again.`);
       setBusy(false);
     }
   };
+
+  const activeOptionsCount =
+    (schedule !== "once" ? 1 : 0) +
+    (connectorIds.length > 0 ? 1 : 0) +
+    (modelId ? 1 : 0) +
+    (!selectedAgent && runsOn.target === "mac" ? 1 : 0);
 
   const statusLine = (() => {
     if (error) return null;
     if (busy) {
       if (selectedAgent) return `Starting with ${selectedAgent.name}…`;
-      if (autoMatch?.kind === "existing" && autoMatch.agent) return `Assigning to ${autoMatch.agent.name}…`;
+      if (autoMatch?.kind === "existing" && autoMatch.agent) return `Starting with ${autoMatch.agent.name}…`;
       return `Creating ${freshName}…`;
     }
     if (selectedAgent) {
-      return `Assigned to ${selectedAgent.name}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}`;
+      return `For ${selectedAgent.name}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}`;
     }
     if (autoMatch?.kind === "existing" && autoMatch.agent) {
-      return `Routing to ${autoMatch.agent.name} (${autoMatch.reason})`;
+      return `Using ${autoMatch.agent.name}`;
     }
     if (assignee === "new") {
-      return `New agent ${freshName}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}`;
+      return `Creates ${freshName}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}`;
+    }
+    if (schedule !== "once") {
+      return SCHEDULE_CHOICE_LABELS[schedule].label;
     }
     return null;
   })();
@@ -312,7 +335,7 @@ export function OrbitMissionComposer({
       }}
     >
       <h2 id="orbit-mission-heading" className="sr-only">
-        What should Orbit work on?
+        What should Orbit handle?
       </h2>
 
       <ComposerShell
@@ -343,15 +366,15 @@ export function OrbitMissionComposer({
             }}
             placeholder={
               selectedAgent
-                ? `Give ${selectedAgent.name} a task…`
-                : "What should Orbit work on?"
+                ? `Ask ${selectedAgent.name}…`
+                : "What should Orbit handle?"
             }
-            aria-label="What should Orbit work on?"
+            aria-label="What should Orbit handle?"
             className={composerFieldClass}
           />
         }
         leading={
-          <div className="flex flex-wrap items-center gap-0.5">
+          <div className="flex items-center gap-1">
             <AssigneeChip
               team={team}
               value={assignee}
@@ -363,31 +386,29 @@ export function OrbitMissionComposer({
               }}
               disabled={busy}
             />
-            {!selectedAgent ? (
-              <RunsOnChip value={runsOn} onChange={setRunsOn} hosts={hosts} disabled={busy} />
-            ) : null}
-            <ScheduleChip value={schedule} onChange={setSchedule} disabled={busy} />
-            {connectors && connectors.length > 0 ? (
-              <ConnectorsChip
-                options={connectors}
-                value={connectorIds}
-                onChange={setConnectorIds}
-                disabled={busy}
-              />
-            ) : null}
+            <OptionsPopover
+              schedule={schedule}
+              onScheduleChange={setSchedule}
+              runsOn={runsOn}
+              onRunsOnChange={setRunsOn}
+              showRunsOn={!selectedAgent}
+              hosts={hosts}
+              connectors={connectors ?? []}
+              connectorIds={connectorIds}
+              onConnectorIdsChange={setConnectorIds}
+              modelId={modelId}
+              onModelIdChange={setModelId}
+              activeCount={activeOptionsCount}
+              disabled={busy}
+            />
           </div>
-        }
-        trailing={
-          app ? (
-            <MissionModelChip modelId={modelId} onChange={setModelId} disabled={busy} />
-          ) : undefined
         }
         action={
           <ComposerPrimaryAction
             face={busy ? "busy" : "send"}
             type="submit"
             disabled={busy || !value.trim()}
-            aria-label={selectedAgent ? `Start mission with ${selectedAgent.name}` : FEATURE_NAMES.createAgent.label}
+            aria-label={selectedAgent ? `Start with ${selectedAgent.name}` : FEATURE_NAMES.createAgent.label}
           />
         }
         dimmed={busy}
@@ -406,14 +427,17 @@ export function OrbitMissionComposer({
               Cancel
             </Button>
             <Button type="button" size="sm" loading={busy} onClick={() => void launch(true)}>
-              Confirm &amp; launch
+              Confirm
             </Button>
           </div>
         </div>
       ) : null}
 
       {error || statusLine ? (
-        <div className="mt-2 flex items-center justify-between gap-2 px-1 text-caption leading-4 text-muted-foreground" aria-live="polite">
+        <div
+          className="mt-2 flex items-center justify-between gap-2 px-1 text-caption leading-4 text-muted-foreground"
+          aria-live="polite"
+        >
           {error ? (
             <span role="alert" className="text-destructive-ink">
               {error}
@@ -427,7 +451,7 @@ export function OrbitMissionComposer({
               onClick={() => onAssigneeChange("auto")}
               className="shrink-0 text-caption text-muted-foreground transition-colors duration-fast hover:text-foreground"
             >
-              Reset assignee
+              Reset
             </button>
           ) : null}
         </div>
@@ -464,7 +488,7 @@ function AssigneeChip({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
-        aria-label={`Assign mission to: ${label}`}
+        aria-label={`Agent: ${label}`}
         className={cn(composerChipClass, "max-w-[12rem] shrink-0")}
       >
         {chosen ? (
@@ -477,21 +501,21 @@ function AssigneeChip({
         <span className="truncate">{label}</span>
         <ChevronDown className={composerChevronClass} aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Assignee</DropdownMenuLabel>
+      <DropdownMenuContent align="start" className="w-60">
+        <DropdownMenuLabel>Agent</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => onChange("auto")} className="items-start py-2">
           <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-ui font-medium">Auto-pick</span>
-            <span className="block text-caption text-muted-foreground">Matches your best agent or creates one</span>
+            <span className="block text-ui font-medium">Auto</span>
+            <span className="block text-caption text-muted-foreground">Picks the right agent or makes one</span>
           </span>
           <Check className={cn("mt-0.5 size-4 shrink-0", value === "auto" ? "opacity-100" : "opacity-0")} aria-hidden="true" />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => onChange("new")} className="items-start py-2">
           <Plus className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-ui font-medium">New {AGENT_NOUN.singular} ({freshName})</span>
-            <span className="block text-caption text-muted-foreground">Dedicated brief, memory, and sandbox</span>
+            <span className="block text-ui font-medium">New {AGENT_NOUN.singular}</span>
+            <span className="block text-caption text-muted-foreground">Fresh instructions and memory</span>
           </span>
           <Check className={cn("mt-0.5 size-4 shrink-0", value === "new" ? "opacity-100" : "opacity-0")} aria-hidden="true" />
         </DropdownMenuItem>
@@ -521,140 +545,183 @@ function AssigneeChip({
   );
 }
 
-function MissionModelChip({
+function OptionsPopover({
+  schedule,
+  onScheduleChange,
+  runsOn,
+  onRunsOnChange,
+  showRunsOn,
+  hosts,
+  connectors,
+  connectorIds,
+  onConnectorIdsChange,
   modelId,
-  onChange,
+  onModelIdChange,
+  activeCount,
   disabled,
 }: {
+  schedule: MissionScheduleChoice;
+  onScheduleChange: (next: MissionScheduleChoice) => void;
+  runsOn: RunsOn;
+  onRunsOnChange: (next: RunsOn) => void;
+  showRunsOn: boolean;
+  hosts: WorkHostsState;
+  connectors: readonly ConnectorOption[];
+  connectorIds: readonly string[];
+  onConnectorIdsChange: (next: string[]) => void;
   modelId: string | null;
-  onChange: (next: string | null) => void;
+  onModelIdChange: (next: string | null) => void;
+  activeCount: number;
   disabled?: boolean;
 }) {
   const app = useOptionalApp();
   const chat = React.useMemo(() => (app ? chatModels(app.models) : []), [app]);
-  const chosen = React.useMemo(
+  const chosenModel = React.useMemo(
     () => (modelId && modelId !== AUTO_MODEL_ID_SETTING ? chat.find((m) => m.id === modelId) ?? resolveModel(modelId) : null),
     [chat, modelId],
   );
-  const selected = React.useMemo(() => new Set(modelId ? [modelId] : []), [modelId]);
-  if (!app) return null;
+  const selectedModelSet = React.useMemo(() => new Set(modelId ? [modelId] : []), [modelId]);
+  const macs = hosts.kind === "ok" ? hosts.hosts.filter((h) => h.enabled) : [];
+  const chosenConnectors = new Set(connectorIds);
+  const scheduleOptions: MissionScheduleChoice[] = ["once", "daily", "weekdays", "weekly"];
 
   return (
-    <ModelCombobox
-      models={chat}
-      plan={app.quota.plan}
-      mode="single"
-      includeAuto
-      selected={selected}
-      label="Mission model"
-      onSelect={(next) => onChange(next === AUTO_MODEL_ID_SETTING ? null : next)}
-    >
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={`Model: ${chosen ? chosen.name : "Default"}`}
-        className={cn(composerChipClass, "max-w-[10.5rem] shrink-0", chosen && "text-foreground")}
-      >
-        {chosen ? (
-          <ProviderLogo provider={chosen.provider} className="size-3.5 shrink-0 text-foreground" />
-        ) : (
-          <JunoMark className="size-3.5 shrink-0" />
-        )}
-        <span className="truncate" translate={chosen ? "no" : undefined}>
-          {chosen ? chosen.name : "Model"}
-        </span>
-        <ChevronDown className={composerChevronClass} aria-hidden="true" />
-      </button>
-    </ModelCombobox>
-  );
-}
-
-function ScheduleChip({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: MissionScheduleChoice;
-  onChange: (next: MissionScheduleChoice) => void;
-  disabled?: boolean;
-}) {
-  const options: MissionScheduleChoice[] = ["once", "daily", "weekdays", "weekly"];
-  const isScheduled = value !== "once";
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={disabled}
-        aria-label={`Schedule: ${SCHEDULE_CHOICE_LABELS[value].label}`}
-        className={cn(composerChipClass, "shrink-0", isScheduled && "text-foreground")}
-      >
-        <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-        {isScheduled ? <span>{SCHEDULE_CHOICE_LABELS[value].label}</span> : null}
-        <ChevronDown className={composerChevronClass} aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Schedule</DropdownMenuLabel>
-        {options.map((opt) => (
-          <DropdownMenuItem key={opt} onSelect={() => onChange(opt)} className="items-start py-2">
-            <span className="min-w-0 flex-1">
-              <span className="block text-ui font-medium">{SCHEDULE_CHOICE_LABELS[opt].label}</span>
-              <span className="block text-caption text-muted-foreground">{SCHEDULE_CHOICE_LABELS[opt].detail}</span>
-            </span>
-            <Check className={cn("mt-0.5 size-4 shrink-0", value === opt ? "opacity-100" : "opacity-0")} aria-hidden="true" />
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function ConnectorsChip({
-  options,
-  value,
-  onChange,
-  disabled,
-}: {
-  options: readonly ConnectorOption[];
-  value: readonly string[];
-  onChange: (next: string[]) => void;
-  disabled?: boolean;
-}) {
-  const chosen = new Set(value);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        disabled={disabled}
-        aria-label={value.length > 0 ? `Connected apps: ${value.length} selected` : "Connected apps"}
-        className={cn(composerChipClass, "shrink-0", value.length > 0 && "text-foreground")}
-      >
-        <Plug className="size-3.5 shrink-0" aria-hidden="true" />
-        {value.length > 0 ? <span>{value.length}</span> : null}
-        <ChevronDown className={composerChevronClass} aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-60 p-1">
-        <DropdownMenuLabel>Connected apps</DropdownMenuLabel>
-        <div className="space-y-0.5">
-          {options.map((opt) => {
-            const checked = chosen.has(opt.id);
-            return (
-              <label
-                key={opt.id}
-                className="flex cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 text-ui text-foreground hover:bg-accent"
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={activeCount > 0 ? `Options (${activeCount} active)` : "Options"}
+          className={cn(composerChipClass, "shrink-0", activeCount > 0 && "text-foreground")}
+        >
+          <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+          {activeCount > 0 ? (
+            <span className="font-mono text-micro tabular-nums">{activeCount}</span>
+          ) : null}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 space-y-4 p-3.5">
+        {/* Schedule */}
+        <div className="space-y-1.5">
+          <p className="text-caption font-medium text-muted-foreground">Schedule</p>
+          <div className="grid grid-cols-2 gap-1">
+            {scheduleOptions.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                aria-pressed={schedule === opt}
+                onClick={() => onScheduleChange(opt)}
+                className={cn(
+                  "rounded-control px-2.5 py-1.5 text-left text-caption transition-colors duration-fast",
+                  schedule === opt
+                    ? "bg-accent font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )}
               >
-                <Checkbox
-                  checked={checked}
-                  onCheckedChange={(next) => {
-                    const set = new Set(chosen);
-                    if (next === true) set.add(opt.id);
-                    else set.delete(opt.id);
-                    onChange([...set]);
-                  }}
-                />
-                <span className="min-w-0 flex-1 truncate">{opt.label}</span>
-              </label>
-            );
-          })}
+                {SCHEDULE_CHOICE_LABELS[opt].label}
+              </button>
+            ))}
+          </div>
         </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+
+        {/* Model */}
+        {app ? (
+          <div className="space-y-1.5">
+            <p className="text-caption font-medium text-muted-foreground">Model</p>
+            <ModelCombobox
+              models={chat}
+              plan={app.quota.plan}
+              mode="single"
+              includeAuto
+              selected={selectedModelSet}
+              label="Model"
+              onSelect={(next) => onModelIdChange(next === AUTO_MODEL_ID_SETTING ? null : next)}
+            >
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 rounded-control border border-hairline bg-background px-2.5 py-1.5 text-caption text-foreground hover:bg-accent"
+              >
+                <span className="truncate">{chosenModel ? chosenModel.name : "Default model"}</span>
+                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </ModelCombobox>
+          </div>
+        ) : null}
+
+        {/* Target machine (only if user has paired Macs) */}
+        {showRunsOn && macs.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-caption font-medium text-muted-foreground">Runs on</p>
+            <div className="space-y-1">
+              <button
+                type="button"
+                onClick={() => onRunsOnChange({ target: "cloud" })}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-caption transition-colors duration-fast",
+                  runsOn.target === "cloud"
+                    ? "bg-accent font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )}
+              >
+                <Cloud className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-left">{CLOUD_LABEL}</span>
+                {runsOn.target === "cloud" ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+              </button>
+              {macs.map((host) => {
+                const selected = runsOn.target === "mac" && runsOn.hostId === host.id;
+                return (
+                  <button
+                    key={host.id}
+                    type="button"
+                    onClick={() => onRunsOnChange({ target: "mac", hostId: host.id })}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-control px-2.5 py-1.5 text-caption transition-colors duration-fast",
+                      selected
+                        ? "bg-accent font-medium text-foreground"
+                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    )}
+                  >
+                    <Laptop className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate text-left" translate="no">
+                      {host.displayName}
+                    </span>
+                    {selected ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Connected apps */}
+        {connectors.length > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-caption font-medium text-muted-foreground">Apps</p>
+            <div className="max-h-36 space-y-0.5 overflow-y-auto">
+              {connectors.map((opt) => {
+                const checked = chosenConnectors.has(opt.id);
+                return (
+                  <label
+                    key={opt.id}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-control px-2 py-1.5 text-caption text-foreground hover:bg-accent"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(next) => {
+                        const set = new Set(chosenConnectors);
+                        if (next === true) set.add(opt.id);
+                        else set.delete(opt.id);
+                        onConnectorIdsChange([...set]);
+                      }}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }

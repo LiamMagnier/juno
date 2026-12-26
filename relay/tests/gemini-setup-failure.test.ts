@@ -302,5 +302,5 @@ test("the thinking level goes only to the model that requires one", async () => 
   const plain = (setups[0].setup as { generationConfig: Record<string, unknown> }).generationConfig;
   const extended = (setups[1].setup as { generationConfig: Record<string, unknown> }).generationConfig;
   assert.equal(plain.thinkingConfig, undefined, "the plain model must be sent no level at all");
-  assert.deepEqual(extended.thinkingConfig, { thinkingLevel: "low" });
+  assert.deepEqual(extended.thinkingConfig, { thinkingLevel: "LOW" });
 });

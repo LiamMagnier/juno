@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Monitor, MoreHorizontal, Pause, Play, Shapes, User } from "@/components/ui/icons";
+import { Monitor, MoreHorizontal, Pause, Play, Settings, Shapes } from "@/components/ui/icons";
 import { AgentPresence, AgentStatusLine } from "@/components/agents/agent-presence";
 import { AgentFaceStudio } from "@/components/agents/agent-face-studio";
 import { localStateSentence } from "@/components/agents/agent-bits";
@@ -36,10 +36,9 @@ import { threadWorkNotice } from "@/components/agents/thread-agent-state";
 export { threadAgentState } from "@/components/agents/thread-agent-state";
 
 /**
- * The presence bar an agent's thread gains: its live face on its halo, its
- * name and the one sentence it is living right now, over a faint wash of its
- * own colour. Pressing the face opens the profile. Right side: its computer
- * (when it has one), the profile, and Pause, Pin, Duplicate, Retire.
+ * Serene agent thread header:
+ * clean avatar + agent name + subtle live status word + ONE clean `Desktop`
+ * button + `Settings` button + `...` menu. Zero noisy badges.
  */
 export function AgentThreadHeader({
   agent,
@@ -83,7 +82,7 @@ export function AgentThreadHeader({
     state === "thinking"
       ? "Thinking"
       : usingComputer && state === "working"
-        ? "Using its computer"
+        ? "Using desktop"
         : localStateSentence(
             taskTitle ? { ...agent, task: agent.task ? { ...agent.task, title: taskTitle } : agent.task } : agent,
             state
@@ -126,30 +125,16 @@ export function AgentThreadHeader({
     }
   };
 
-  // The sentence is inked by what it says, beside the face that says the
-  // same: the needs-you ember (never --attention, which is for warnings) for
-  // a wait, the blocked ink for a block, and the plain status line for
-  // anything else, even while another task needs you (a "Thinking" is never
-  // painted as an alert).
   const asking = state === "waiting";
   const blocked = state === "blocked";
-  // Cloud work cannot start right now: said in words where the state goes,
-  // rather than a thread that looks ready and then refuses every task.
   const workNotice = asking || blocked || agent.needsYou > 0 ? null : threadWorkNotice(agent, state);
   const profileOpen = activePanelTab === "profile";
 
-  // One live copy of a face per screen: while the profile's face or the empty
-  // thread's greeting (both larger) is up, this one is held still, so two
-  // copies of one agent never blink and glance out of step. One face, one
-  // element throughout: held, it eases into its still frame from where it is
-  // (a blink under way finishes first), never a swap for another copy.
   const greeting = useGreetingShown(agent.id);
   const faceStill = profileOpen || greeting;
-  const { ref: barRef } = useBarRoom();
 
   return (
     <div
-      ref={barRef}
       className="agent-thread-bar @container/bar relative isolate flex shrink-0 justify-center px-4 py-2.5"
       style={{ "--bar-tone": `var(--agent-${agent.avatar.tone})` } as React.CSSProperties}
     >
@@ -160,21 +145,30 @@ export function AgentThreadHeader({
           onClick={() => onTogglePanel?.("profile")}
           data-face-trigger
           className="flex min-w-0 flex-1 items-center gap-3 rounded-control py-0.5 pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label={`${agent.name}. ${workNotice ?? sentence}. Open profile`}
+          aria-label={`${agent.name}. ${workNotice ?? sentence}. Open settings`}
           aria-expanded={profileOpen}
         >
-          <AgentPresence avatar={agent.avatar} state={state} size={34} spread={0.4} gaze still={faceStill} />
-          {/* A floor, so the labelled actions beside it never squeeze the
-              name and the state sentence out (the face never carries the
-              state alone). */}
+          <AgentPresence avatar={agent.avatar} state={state} size={32} spread={0.4} gaze still={faceStill} />
           <span className="min-w-[7rem] flex-1">
-            <span className="block truncate font-serif text-body-lg leading-6 tracking-[-0.012em] text-foreground [font-optical-sizing:auto]">{agent.name}</span>
+            <span className="block truncate font-sans text-ui font-medium leading-5 text-foreground">
+              {agent.name}
+            </span>
             {asking || blocked ? (
-              <span className={cn("block truncate text-caption font-medium", asking ? "text-status-needs-you-ink" : "text-destructive-ink")} aria-live="polite">
+              <span
+                className={cn(
+                  "block truncate text-caption font-medium",
+                  asking ? "text-status-needs-you-ink" : "text-destructive-ink",
+                )}
+                aria-live="polite"
+              >
                 {sentence}
               </span>
             ) : workNotice ? (
-              <span className="block truncate text-caption font-medium text-[hsl(var(--attention))]" aria-live="polite" data-work-notice="cloud">
+              <span
+                className="block truncate text-caption font-medium text-[hsl(var(--attention))]"
+                aria-live="polite"
+                data-work-notice="cloud"
+              >
                 {workNotice}
               </span>
             ) : (
@@ -191,48 +185,40 @@ export function AgentThreadHeader({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  aria-label={`${agent.name}’s live machine`}
+                  aria-label={`${agent.name}’s desktop`}
                   aria-pressed={machineOpen}
-                  onClick={() => onTogglePanel?.("machine")}
+                  onClick={() => onTogglePanel?.(activePanelTab === "machine" ? "machine" : "computer")}
                   className={cn(
                     "h-8 gap-1.5 rounded-full border border-transparent px-2.5 text-caption text-muted-foreground hover:bg-accent hover:text-foreground",
-                    machineOpen && "border-[hsl(var(--border-hairline))] bg-[hsl(var(--surface-2))] text-foreground",
+                    machineOpen && "border-hairline bg-surface-2 text-foreground",
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      computerAwake ? "bg-success" : agent.executionTarget === "mac" ? "bg-presence" : "bg-muted-foreground/45",
-                    )}
-                  />
+                  {computerAwake ? (
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
+                  ) : null}
                   <Monitor className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="hidden @[32rem]/bar:inline">Machine</span>
+                  <span className="hidden @[28rem]/bar:inline">Desktop</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{machineOpen ? "Hide live machine" : "Open live machine"}</TooltipContent>
+              <TooltipContent>{machineOpen ? "Hide desktop" : "Open desktop"}</TooltipContent>
             </Tooltip>
           ) : null}
-          {/* One quiet row of icons, like the chat header's: the profile
-              (the face beside it opens it too), the computer when it has one,
-              and the menu. Appearance and Pause were labelled buttons that
-              came and went with the bar's width; they live in the menu, every
-              width the same. */}
+
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                aria-label={`About ${agent.name}`}
+                aria-label={`${agent.name} settings`}
                 aria-pressed={profileOpen}
                 onClick={() => onTogglePanel?.("profile")}
                 className={cn("text-muted-foreground hover:text-foreground", profileOpen && "bg-selected text-foreground")}
               >
-                <User className="size-4" aria-hidden="true" />
+                <Settings className="size-4" aria-hidden="true" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{`About ${agent.name}`}</TooltipContent>
+            <TooltipContent>Settings</TooltipContent>
           </Tooltip>
 
           <DropdownMenu>
@@ -281,9 +267,6 @@ export function AgentThreadHeader({
         open={confirmRetire}
         onOpenChange={setConfirmRetire}
         title={`Retire ${agent.name}?`}
-        // Said as it is: retiring switches routines off and deletes the
-        // computer and its saved logins (store.ts retire); a task already
-        // running is not cancelled by it.
         description={`Its routines stop, and its computer and saved logins are deleted. This conversation stays in your history.`}
         confirmLabel="Retire"
         onConfirm={() => {
@@ -295,23 +278,15 @@ export function AgentThreadHeader({
   );
 }
 
-/**
- * The empty thread greets in the agent's own voice. No suggestion chips: the
- * composer below is the invitation, and its placeholder says what to type.
- */
-// After `--delay-greeting`, on the tile stagger (45ms, at most four steps,
-// spec D17) and the expo token. It was 80 + 40·step on a literal curve: a
-// retired 80, a step on no rung, and a curve reduced motion could not flatten.
 function GREETING_RISE(step: number): React.CSSProperties {
-  return { ...staggerDelay(step, "base", TIMING_TOKENS.delay.greeting), animationDuration: "var(--dur-slow)", animationTimingFunction: "var(--ease-out-expo)", animationFillMode: "both" };
+  return {
+    ...staggerDelay(step, "base", TIMING_TOKENS.delay.greeting),
+    animationDuration: "var(--dur-slow)",
+    animationTimingFunction: "var(--ease-out-expo)",
+    animationFillMode: "both",
+  };
 }
 
-/*
- * Which agents' greetings are on screen, so the header can draw its face
- * still beside the greeting's live one (one live copy of a face per screen,
- * docs/design/AGENTS.md §4.2). Both live in this file; the thread page needs
- * to know nothing about it.
- */
 const greetingsShown = new Map<string, number>();
 const greetingListeners = new Set<() => void>();
 function noteGreeting(agentId: string, delta: 1 | -1) {
@@ -334,21 +309,6 @@ function useGreetingShown(agentId: string) {
   );
 }
 
-/** Whether the bar has room for its named actions (the same 44rem its container query uses), for the parts a portal takes out of it. */
-function useBarRoom() {
-  const ref = React.useRef<HTMLDivElement | null>(null);
-  const [roomy, setRoomy] = React.useState(true);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const rem = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    const observer = new ResizeObserver(([entry]) => setRoomy(entry.contentRect.width >= 44 * rem()));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, roomy };
-}
-
 export function AgentGreeting({
   agent,
   onSelectSuggestion: _onSelectSuggestion,
@@ -366,9 +326,6 @@ export function AgentGreeting({
       <span className="motion-safe:animate-agent-arrive">
         <AgentPresence avatar={agent.avatar} state={paused ? "sleeping" : "idle"} size={88} spread={0.6} name={agent.name} gaze />
       </span>
-      {/* The homepage's display finish: tight serif tracking, optical sizing,
-          a calm lede, and the two lines arriving a beat after the face on
-          the same expo ease. */}
       <h1
         className="mt-7 text-balance font-serif text-display font-normal leading-[1.02] tracking-[-0.032em] text-foreground [font-optical-sizing:auto] motion-safe:animate-rise-in"
         style={GREETING_RISE(1)}

@@ -221,7 +221,7 @@ export const VOICE_PROVIDERS: VoiceProviderId[] =
 export const VOICE_PROVIDER_MODELS: Record<VoiceProviderId, string> = {
   openai: "gpt-live-1.2",
   gemini: "gemini-live-1",
-  qwen: "qwen3.8-omni-flash",
+  qwen: "qwen3.5-omni-flash-realtime",
   minimax: "MiniMax-M4",
   xai: "grok-voice-3.0",
   mock: "mock",
@@ -249,10 +249,10 @@ export interface VoiceCatalogEntry {
 }
 
 /**
- * Complete Voice & Live catalog across all supported labs (Dec 2026).
- * Rendered in Settings → Models (Voice & Live), Settings → Voice, and the
- * in-call switcher popover so every voice model including Gemini Live 1 Duplex
- * is discoverable and directly selectable.
+ * Curated conversational Voice & Live catalog across all supported labs.
+ * Rendered in Settings -> Models (Voice & Live), Settings -> Voice, and the
+ * in-call switcher popover. Only current, working conversational voice models
+ * belong here; retired ids stay in VOICE_MODEL_LABELS for past transcripts.
  */
 export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
   {
@@ -260,7 +260,7 @@ export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
     provider: "gemini",
     logoProvider: "google",
     name: "Gemini Live 1",
-    description: "Google's production Live model: 70+ languages, 2,000+ voices, screen vision, tools and thinking.",
+    description: "Google's production Live model: 70+ languages, screen vision, tools and thinking.",
     selectableInCall: true,
   },
   {
@@ -268,51 +268,17 @@ export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
     provider: "gemini",
     logoProvider: "google",
     name: "Gemini Live 1 Duplex",
-    description: "Full-duplex overlapping audio & video, natural backchannels, smooth barge-in, 1 FPS vision and async tools.",
+    description: "Full-duplex overlapping audio & video, natural backchannels, smooth barge-in and 1 FPS vision.",
     badge: "Full-duplex",
     selectableInCall: true,
-  },
-  {
-    id: "gemini-4-live",
-    provider: "gemini",
-    logoProvider: "google",
-    name: "Gemini 4 Live",
-    description: "Bidirectional Live WebSocket model with history seeding, voice replication and screen vision.",
-    selectableInCall: true,
-  },
-  {
-    id: "gemini-4-live-translate",
-    provider: "gemini",
-    logoProvider: "google",
-    name: "Gemini 4 Live Translate",
-    description: "Real-time speech-to-speech translation across 70+ languages.",
-    badge: "Translate",
-    selectableInCall: true,
-  },
-  {
-    id: "gemini-transcribe-live-1",
-    provider: "gemini",
-    logoProvider: "google",
-    name: "Gemini Transcribe Live 1",
-    description: "Real-time streaming speech-to-text transcription across 88 languages.",
-    badge: "Transcribe",
-    selectableInCall: false,
   },
   {
     id: "gpt-live-1.2",
     provider: "openai",
     logoProvider: "openai",
     name: "GPT-Live 1.2",
-    description: "OpenAI's full-duplex voice and live video streaming model; thinks with GPT-6.2 Sol.",
+    description: "OpenAI's full-duplex voice and live video model; thinks with GPT-6.2 Sol.",
     badge: "Full-duplex",
-    selectableInCall: true,
-  },
-  {
-    id: "gpt-realtime-2.1",
-    provider: "openai",
-    logoProvider: "openai",
-    name: "GPT-Realtime 2.1",
-    description: "OpenAI Realtime speech-to-speech with native function tool calling.",
     selectableInCall: true,
   },
   {
@@ -324,10 +290,10 @@ export const VOICE_CATALOG: readonly VoiceCatalogEntry[] = [
     selectableInCall: true,
   },
   {
-    id: "qwen3.8-omni-flash",
+    id: "qwen3.5-omni-flash-realtime",
     provider: "qwen",
     logoProvider: "qwen",
-    name: "Qwen3.8 Omni Flash",
+    name: "Qwen Omni Realtime",
     description: "Long omni-modal voice calls with image and live screen understanding.",
     selectableInCall: true,
   },
@@ -372,7 +338,7 @@ const VOICE_MODEL_LABELS: Record<string, string> = {
   "gpt-5.6-luna": "GPT-5.6 Luna",
   "gpt-realtime-2.1": "GPT-Realtime 2.1",
   "qwen3.8-omni-flash": "Qwen3.8 Omni Flash",
-  "qwen3.5-omni-flash-realtime": "Qwen3.5 Omni Flash",
+  "qwen3.5-omni-flash-realtime": "Qwen Omni Realtime",
   "MiniMax-M4": "MiniMax M4",
   "grok-voice-3.0": "Grok Voice 3.0",
   "grok-voice-latest": "Grok Voice",

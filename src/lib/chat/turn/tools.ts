@@ -26,7 +26,11 @@ import type { CrossTurn } from "./cross";
 import { computerAccessFor } from "@/lib/computer/access";
 import { createLocalFolderTools } from "@/lib/chat/local-folder-tools";
 import type { LocalFolderGrant } from "@/lib/chat/local-folder";
-import { createWorkspaceCodeTools } from "@/lib/tools/workspace-code-tools";
+import {
+  createDefaultWorkspaceCommandRunner,
+  createWorkspaceCodeTools,
+  type WorkspaceCommandRunner,
+} from "@/lib/tools/workspace-code-tools";
 import { createDbWorkspaceCodeStore } from "@/lib/tools/workspace-code-store";
 import { toAdditiveActivityEvent } from "@/lib/harness";
 import { agentApprovalMode } from "@/lib/agents/domain";
@@ -198,6 +202,7 @@ export async function buildNativeTools({
   localFolder = null,
   workspaceCodeToolsOn = false,
   workspaceTitle = null,
+  workspaceCommandRunner,
   onWorkspaceEntered,
   onOrbitMissionStarted,
   plan,
@@ -234,6 +239,8 @@ export async function buildNativeTools({
   workspaceCodeToolsOn?: boolean;
   /** Initial title hint for a newly created multi-file Code workspace. */
   workspaceTitle?: string | null;
+  /** Optional isolated command runner powering `workspace_run_command`. */
+  workspaceCommandRunner?: WorkspaceCommandRunner;
   /** Called when the model explicitly invokes `enter_code_workspace`. */
   onWorkspaceEntered?: (info: {
     title: string;
@@ -456,7 +463,8 @@ export async function buildNativeTools({
     : [];
   // Real multi-file Code project workspace tools for unified Chat->Code turns
   // when no Mac folder is mounted. Every write/edit/delete persists an owned
-  // reversible PatchSession revision and emits structured `patch` SSE events.
+  // reversible PatchSession revision, and `workspace_run_command` executes
+  // bounded verification commands against a materialized copy of the workspace.
   const workspaceCodeTools =
     workspaceCodeToolsOn && !localFolder && userMessageId
       ? createWorkspaceCodeTools({
@@ -468,6 +476,7 @@ export async function buildNativeTools({
             projectId: conversation.projectId,
             sourceMessageId: userMessageId,
           }),
+          commandRunner: workspaceCommandRunner ?? createDefaultWorkspaceCommandRunner(),
           onPatchActivity: (event) => sendActivity(toAdditiveActivityEvent(event)),
           onWorkspaceEntered,
         })

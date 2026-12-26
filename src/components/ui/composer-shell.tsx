@@ -373,30 +373,29 @@ export function ComposerArmedMark({
   disabled?: boolean;
 }) {
   /*
-   * JEWEL-LIKE ARMED MODE PILL (Deep Research, Create image, Skills):
-   * Compact 30px capsule centered vertically inside the 36px controls row,
-   * with a permanent leading mode icon, crisp medium-weight label, and a
-   * dedicated trailing dismiss button (×) so hovering the pill never hides
-   * the mode's own glyph and dismissal is always discoverable at rest.
+   * HIGH-CONTRAST ARMED MODE PILL (Deep research, Create image, Skills):
+   * Compact 28px monochrome-elevated capsule centered vertically inside the
+   * 36px controls row, with an accent-tinted leading icon, crisp foreground
+   * medium-weight label, and an understated trailing dismiss button (×).
    */
   const trigger = (
     <button
       type="button"
       onClick={onOpen}
       aria-label={openLabel}
-      className="armed-pill__trigger inline-flex h-full min-w-0 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="armed-pill__trigger inline-flex h-full min-w-0 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <span
         aria-hidden
-        className="flex size-3.5 shrink-0 items-center justify-center [&_svg]:size-3.5"
+        className="armed-pill__icon flex size-3.5 shrink-0 items-center justify-center text-primary [&_svg]:size-3.5"
       >
         {icon}
       </span>
       <span className={cn("truncate", labelClassName)}>{label}</span>
       {detail && (
         <>
-          <span aria-hidden className={cn("shrink-0 opacity-60", ARMED_DETAIL_CLASS)}>·</span>
-          <span aria-hidden className={cn("shrink-0 truncate opacity-80", ARMED_DETAIL_CLASS)}>
+          <span aria-hidden className={cn("shrink-0 text-muted-foreground", ARMED_DETAIL_CLASS)}>·</span>
+          <span aria-hidden className={cn("shrink-0 truncate text-muted-foreground", ARMED_DETAIL_CLASS)}>
             {detail}
           </span>
         </>
@@ -406,7 +405,7 @@ export function ComposerArmedMark({
   return (
     <span
       className={cn(
-        "armed-pill group/armed inline-flex h-[30px] min-w-0 shrink items-center gap-0.5 rounded-full pr-1 text-ui font-medium leading-none tracking-[-0.006em] coarse:h-10 coarse:pr-1.5",
+        "armed-pill group/armed inline-flex h-7 min-w-0 shrink items-center gap-0.5 rounded-full pr-1 text-ui font-medium leading-none tracking-[-0.005em] coarse:h-10 coarse:pr-1.5",
         "motion-safe:animate-pop-in",
       )}
     >
@@ -425,7 +424,7 @@ export function ComposerArmedMark({
         onClick={onRemove}
         disabled={disabled}
         aria-label={removeLabel}
-        className="armed-pill__dismiss relative grid size-5 shrink-0 place-items-center rounded-full opacity-65 transition-[opacity,background-color,transform] duration-fast ease-out-soft hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] disabled:pointer-events-none motion-reduce:active:scale-100 coarse:size-7 coarse:opacity-90"
+        className="armed-pill__dismiss relative grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-fast ease-out-soft hover:bg-foreground/[0.08] hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.94] disabled:pointer-events-none motion-reduce:active:scale-100 coarse:size-7"
       >
         <ActionIcons.dismiss aria-hidden className="size-3" />
       </button>

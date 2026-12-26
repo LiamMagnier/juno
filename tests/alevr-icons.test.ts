@@ -64,14 +64,17 @@ test("optical stroke ladder keeps screen stroke crisp and consistent across size
   for (const px of [10, 12, 13]) {
     assert.equal(screenStroke(px), 1.25, `${px}px -> 1.25px`);
   }
-  for (const px of [14, 16, 18, 20]) {
-    assert.equal(screenStroke(px), 1.5, `${px}px -> 1.50px`);
+  for (const px of [14, 16, 17]) {
+    assert.equal(screenStroke(px), 1.38, `${px}px -> 1.38px`);
+  }
+  for (const px of [18, 20]) {
+    assert.equal(screenStroke(px), 1.45, `${px}px -> 1.45px`);
   }
   for (const px of [21, 24, 28]) {
-    assert.equal(screenStroke(px), 1.75, `${px}px -> 1.75px`);
+    assert.equal(screenStroke(px), 1.65, `${px}px -> 1.65px`);
   }
-  assert.ok(screenStroke(32) > 2 && screenStroke(32) <= 2.25, "32px scales proportionally");
-  assert.equal(screenStroke(48), 2.25, "48px caps at 2.25px");
+  assert.ok(screenStroke(32) > 2 && screenStroke(32) <= 2.15, "32px scales proportionally");
+  assert.equal(screenStroke(48), 2.15, "48px caps at 2.15px");
 
   // Class size parsing supports Tailwind scale, arbitrary px, and rem.
   assert.match(renderToStaticMarkup(h(Icons.Search, { className: "size-3" })), /width="12" height="12"/);
@@ -164,6 +167,8 @@ test("every declared hover gesture is wired in signature.css §6 and every hero 
     [Icons.Star, "pop", /class="gm"/],
     [Icons.Sparkles, "pop", /class="gm"/],
     [Icons.Brain, "pop", /class="gm"/],
+    [Icons.Telescope, "tilt", /class="gm"/],
+    [Icons.Plug, "ne", /class="gm"/],
     [Icons.Settings, "turn", /class="gm"/],
   ];
 

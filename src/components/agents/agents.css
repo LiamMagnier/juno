@@ -2,7 +2,7 @@
 .agent-thread-bar { position: relative; background: hsl(var(--background)); box-shadow: inset 0 -1px 0 hsl(var(--border-hairline)); }
 .orbit-workspace { color: hsl(var(--foreground)); }
 .orbit-workspace .app-page-content { padding-top: clamp(28px, 4vw, 48px); padding-bottom: 64px; }
-.orbit-heading.app-section-header { margin-bottom: 1.25rem; padding-bottom: 0; border-bottom: 0; }
+.orbit-heading.app-section-header { margin-bottom: 1.5rem; padding-bottom: 0; border-bottom: 0; }
 .orbit-heading p { margin-top: 8px; }
 .orbit-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .orbit-section-heading h2, .orbit-label { font-size: 14px; line-height: 1.4; font-weight: 500; letter-spacing: -0.01em; color: hsl(var(--muted-foreground)); }
@@ -11,7 +11,7 @@
 .orbit-attention-card:active { background: hsl(var(--accent)); }
 .orbit-label { display: flex; min-height: 1.25rem; align-items: center; gap: .5rem; margin: 0 0 .5rem; }
 
-/* Minimal monochrome filter tabs */
+/* Minimal monochrome filter tabs (shown only when > 3 agents) */
 .orbit-filters { display: flex; flex-wrap: wrap; gap: 2px; margin: 0; }
 .orbit-filters > button {
   display: inline-flex;
@@ -29,27 +29,6 @@
 .orbit-filters > button[aria-pressed=true] { background: hsl(var(--accent)); color: hsl(var(--foreground)); }
 .orbit-filters > button > span { font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
 
-/* Quiet right-side text links in Orbit header */
-.orbit-workspace-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
-.orbit-workspace-nav a {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  gap: .375rem;
-  padding-inline: .625rem;
-  border-radius: theme("borderRadius.control");
-  color: hsl(var(--muted-foreground));
-  font-size: 13px;
-  transition: background-color var(--dur-fast) var(--ease-out-soft), color var(--dur-fast) var(--ease-out-soft);
-}
-.orbit-workspace-nav a:hover { background: hsl(var(--accent)); color: hsl(var(--foreground)); transition-duration: 0ms; }
-
-.orbit-agent-actions { padding: 6px 8px; border-top: 1px solid hsl(var(--border-hairline)); }
-.orbit-agent-actions__row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.orbit-agent-computer, .orbit-agent-task { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding-inline: 7px; border-radius: theme("borderRadius.control"); color: hsl(var(--foreground)); font-size: 12px; font-weight: 500; }
-.orbit-agent-computer:hover { background: hsl(var(--accent)); }
-.orbit-agent-computer:disabled { color: hsl(var(--muted-foreground)); }
-.orbit-agent-actions__error { padding: 4px 7px 7px; color: hsl(var(--destructive-ink)); font-size: 12px; line-height: 1.5; }
 .orbit-no-results { display: flex; min-height: 168px; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px solid hsl(var(--border-hairline)); border-radius: 16px; background: hsl(var(--surface-1)); font-size: 14px; }
 .orbit-first .orbit-section-heading { justify-content: space-between; text-align: left; }
 
@@ -62,16 +41,10 @@
   .orbit-heading p { margin-block-start: .5rem; }
   .orbit-filters > button { padding-inline: 8px; min-height: 40px; }
 }
-@container page (max-width: 22rem) {
-  .orbit-workspace-nav { flex-wrap: nowrap; gap: 0; overflow-x: auto; scrollbar-width: none; }
-  .orbit-workspace-nav a { flex: 0 0 auto; gap: .25rem; padding-inline: .375rem; outline-offset: -2px; }
-  .orbit-attention { margin-block-end: 1rem; }
-}
 @media (width < 768px) {
   .orbit-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .orbit-filters > button { flex-shrink: 0; white-space: nowrap; }
 }
-@media (pointer: coarse) { .orbit-agent-computer, .orbit-agent-task, .orbit-workspace-nav a { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .orbit-workspace * { animation: none !important; } }
 
 /* Live desktop overlay chrome */
@@ -82,7 +55,7 @@
 @keyframes orbit-starting { from { transform: translateX(-30%); } to { transform: translateX(160%); } }
 @media (prefers-reduced-motion: reduce) { .orbit-startup-track > span { animation: none; margin-inline: auto; } }
 
-/* Active mission quiet linear progress bar */
+/* Active run quiet linear progress bar */
 .orbit-card__work {
   position: absolute;
   inset: auto 0 0 0;
@@ -108,7 +81,7 @@
   to { transform: translateX(310%); }
 }
 
-/* Linear-style scannable hairline rows */
+/* Scannable hairline rows */
 .orbit-row {
   transition: background-color var(--dur-fast, 120ms) var(--ease-out-soft);
 }

@@ -366,14 +366,20 @@ function VoiceStageToggle() {
   const open = useVoiceStageExpanded();
   return (
     <span className="voice-call-part max-[22.5rem]:hidden" style={{ "--voice-i": 0 } as React.CSSProperties}>
-      <CallButton onClick={() => setVoiceStageExpanded(!open)} pressed={open} label="Call view" tooltip={open ? "Back to the chat" : "Call view"}>
+      <CallButton
+        onClick={() => setVoiceStageExpanded(!open)}
+        pressed={open}
+        quiet
+        label="Voice stage"
+        tooltip={open ? "Collapse voice view" : "Expand voice view"}
+      >
         <IconSwap swapped={open} from={<Maximize2 className="size-4" />} to={<Minimize2 className="size-4" />} />
       </CallButton>
     </span>
   );
 }
 
-/** End or dismiss the call in the composer's primary slot. */
+/** End or dismiss the call in the composer's primary slot as a crisp tactile pill. */
 export function VoiceCallEnd({ onClose, ended = false }: { onClose: () => void; ended?: boolean }) {
   const ref = React.useRef<HTMLButtonElement>(null);
   const close = () => {
@@ -395,12 +401,13 @@ export function VoiceCallEnd({ onClose, ended = false }: { onClose: () => void; 
             onClick={close}
             aria-label={ended ? "Close voice" : "End the call"}
             className={cn(
-              "pressable voice-target inline-flex size-9 shrink-0 items-center justify-center rounded-full",
+              "pressable voice-target inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-ui font-medium",
               "bg-destructive text-destructive-foreground hover:brightness-[1.06] active:brightness-95",
-              "motion-reduce:active:scale-100 coarse:size-11"
+              "motion-reduce:active:scale-100 coarse:h-11 coarse:px-4"
             )}
           >
-            <CallEnd className="size-4.5" />
+            <CallEnd className="size-4" aria-hidden="true" />
+            <span className="max-[24rem]:sr-only">{ended ? "Close" : "End"}</span>
           </button>
         </TooltipTrigger>
         <TooltipContent>{ended ? "Close voice" : "End call"}</TooltipContent>
@@ -667,9 +674,9 @@ function VoiceSettings({ voice }: { voice: VoiceController }) {
               // `.pressable` times the colour cross-fade and the dip itself;
               // a transition-* utility beside it would replace that list and
               // leave the press untimed.
-              "pressable voice-target inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground",
-              "hover:bg-accent hover:text-foreground",
-              "data-[state=open]:bg-accent data-[state=open]:text-foreground coarse:size-11",
+              "pressable voice-target inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background text-muted-foreground",
+              "hover:border-border hover:bg-accent hover:text-foreground",
+              "data-[state=open]:border-border data-[state=open]:bg-accent data-[state=open]:text-foreground coarse:size-11",
               "motion-reduce:active:scale-100"
             )}
           >
@@ -744,7 +751,12 @@ function VoiceSettings({ voice }: { voice: VoiceController }) {
                           </Badge>
                         )}
                       </span>
-                      <span className="truncate text-micro text-muted-foreground">
+                      <span
+                        className={cn(
+                          "truncate text-micro",
+                          active ? "text-muted-foreground-on-fill" : "text-muted-foreground"
+                        )}
+                      >
                         {unavailable ? "Not configured on this relay" : choice.blurb}
                       </span>
                     </span>
@@ -809,10 +821,12 @@ const CallButton = React.forwardRef<
     tooltip?: string;
     disabled?: boolean;
     pressed?: boolean;
+    /** Subtle pressed state for layout toggles that are on by default. */
+    quiet?: boolean;
     className?: string;
     children: React.ReactNode;
   }
->(function CallButton({ onClick, label, tooltip, disabled, pressed, className, children }, ref) {
+>(function CallButton({ onClick, label, tooltip, disabled, pressed, quiet, className, children }, ref) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -824,10 +838,14 @@ const CallButton = React.forwardRef<
           aria-label={label}
           aria-pressed={pressed}
           className={cn(
-            "pressable voice-target inline-flex size-9 shrink-0 items-center justify-center rounded-full",
+            "pressable voice-target inline-flex size-9 shrink-0 items-center justify-center rounded-full border",
             "disabled:pointer-events-none disabled:opacity-40",
             "motion-reduce:active:scale-100 coarse:size-11",
-            pressed ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            pressed
+              ? quiet
+                ? "border-border bg-accent text-foreground"
+                : "border-transparent bg-foreground text-background"
+              : "border-border/70 bg-background text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground",
             className
           )}
         >

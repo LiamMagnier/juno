@@ -19,12 +19,28 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ChevronLeft, FileText, Folder, Hand, Maximize2, Monitor, MoreHorizontal, Sparkles, Upload, X } from "@/components/ui/icons";
+import {
+  ChevronLeft,
+  FileText,
+  Folder,
+  Hand,
+  Maximize2,
+  Monitor,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Settings,
+  Sparkles,
+  Terminal,
+  Upload,
+  X,
+} from "@/components/ui/icons";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ComputerTerminal } from "@/components/agents/computer-terminal";
-import { SandboxTelemetryBar } from "@/components/agents/sandbox-telemetry-bar";
 import { SandboxControlsBar } from "@/components/agents/sandbox-controls-bar";
 import { SandboxActivityStream } from "@/components/agents/sandbox-activity-stream";
 import { SandboxAuditDrawer } from "@/components/agents/sandbox-audit-drawer";
@@ -39,6 +55,7 @@ import {
   COMPUTER_INBOX_FOLDER,
   COMPUTER_WORK_FOLDER,
   announceAgentsChanged,
+  computerAction,
   computerFileDownloadUrl,
   computerHeartbeat,
   fetchComputerFiles,
@@ -128,9 +145,7 @@ export function AgentComputerOverlay({
   const computerAccessOk = session.access?.ok;
   const computerSessionAction = session.action;
   const work = useConversationWork(open ? agent.conversationId : null);
-  // Teach by demonstration: shown only when the server says it is on.
   const teach = useComputerTeach(agent.id, open);
-  // "Show it how" asked for control; recording starts once control is live.
   const recordOnControl = React.useRef(false);
   const workRef = React.useRef(work);
   workRef.current = work;
@@ -138,17 +153,14 @@ export function AgentComputerOverlay({
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [confirmClose, setConfirmClose] = React.useState(false);
-  // Control is real once the control stream is up, not when it was asked for.
   const [controlConnected, setControlConnected] = React.useState(false);
-  // "Open in a new window" moved control to a browser window this overlay opened.
   const [controlInWindow, setControlInWindow] = React.useState(false);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
-  // Whether the agent's processes were paused for this take over (the view
-  // route says so for a new one). Only "ok" earns the line that says so.
   const [freeze, setFreeze] = React.useState<"ok" | "failed" | "unavailable" | null>(null);
 
   const [filesOpen, setFilesOpen] = React.useState(false);
+  const [controlsOpen, setControlsOpen] = React.useState(false);
   const [auditOpen, setAuditOpen] = React.useState(false);
   const [telemetry, setTelemetry] = React.useState<SandboxTelemetry | null>(null);
   const [egressPolicy, setEgressPolicy] = React.useState<SandboxEgressPolicy | null>(null);
@@ -157,10 +169,8 @@ export function AgentComputerOverlay({
   const [filesLoading, setFilesLoading] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [promotingPath, setPromotingPath] = React.useState<string | null>(null);
-  // Side inspector tab on desktop & narrow screens: Terminal or Steps & Modified Files.
+  const [terminalOpen, setTerminalOpen] = React.useState(false);
   const [sideTab, setSideTab] = React.useState<"terminal" | "activity">("terminal");
-  // Narrow screens show the screen, terminal, or activity one at a time.
-  const [pane, setPane] = React.useState<"screen" | "terminal" | "activity">("screen");
 
   const refreshTelemetry = React.useCallback(async () => {
     const res = await fetchSandboxTelemetry(agent.id);
@@ -170,7 +180,6 @@ export function AgentComputerOverlay({
     }
   }, [agent.id]);
 
-  // Enter Phase 1 Focus/Canvas mode when Orbit's sandbox overlay opens and restore on close.
   React.useEffect(() => {
     if (!open) return;
     dispatchOrbitFocusMode(true);
@@ -188,7 +197,7 @@ export function AgentComputerOverlay({
       if (typeof document === "undefined" || document.visibilityState === "visible") {
         await refreshTelemetry();
       }
-      if (!cancelled) timer = setTimeout(() => void poll(), 4_000);
+      if (!cancelled) timer = setTimeout(() => void poll(), 6_000);
     };
     void poll();
     return () => {
@@ -202,7 +211,7 @@ export function AgentComputerOverlay({
     const outcome = await promoteComputerFile(agent.id, filePath);
     setPromotingPath(null);
     if (outcome.kind === "ok") {
-      toast.success(`Promoted "${outcome.value.title}" to Artifacts.`);
+      toast.success(`Saved "${outcome.value.title}" to Library.`);
     } else if (outcome.kind === "failed") {
       toast.error(outcome.message);
     }
@@ -239,8 +248,6 @@ export function AgentComputerOverlay({
   const computer = session.computer;
   const status = session.loading ? "checking" : computer?.status ?? "disabled";
   const takeoverState = readComputerTakeover(computer);
-  // The question this takeover is for, pinned when control is taken, so Hand
-  // back answers that one and never whichever question happens to be first.
   const takeover = React.useRef<TakeoverPin | null>(null);
   const autoWokeRef = React.useRef<string | null>(null);
 
@@ -249,7 +256,6 @@ export function AgentComputerOverlay({
       autoWokeRef.current = null;
       return;
     }
-    // The PiP's "Your turn · Take control" opens straight into control.
     const requested = consumeComputerControlRequest(agent.id);
     takeover.current = requested ? pinTakeover(workRef.current.questions) : null;
     setMode(requested ? "control" : initialMode);
@@ -257,31 +263,26 @@ export function AgentComputerOverlay({
     setControlInWindow(false);
     setNotice(null);
     if (initialSurface === "terminal") {
-      setPane("terminal");
+      setTerminalOpen(true);
       setSideTab("terminal");
       setFilesOpen(false);
     } else if (initialSurface === "files") {
-      setPane("screen");
+      setTerminalOpen(false);
       setFilesOpen(true);
       setFolder(null);
       void loadFolder();
     } else {
-      setPane("screen");
+      setTerminalOpen(false);
       setFilesOpen(false);
     }
   }, [open, initialMode, initialSurface, agent.id, loadFolder]);
 
   const inControl = mode === "control" || controlInWindow;
   const requestClose = React.useCallback(() => {
-    // One rule everywhere: closing while in control asks first, so the agent
-    // is never left blocked behind a view nobody is looking at.
     if (inControl) setConfirmClose(true);
     else onClose();
   }, [inControl, onClose]);
 
-  // A resting computer opens instantly; when `autoStart` is requested (e.g.
-  // one-click Live Desktop launch), also boot an asleep or uninitialized
-  // container once automatically so the live X11 desktop starts immediately.
   React.useEffect(() => {
     if (!open || session.loading || computerAccessOk === false) return;
     const shouldWake =
@@ -295,7 +296,6 @@ export function AgentComputerOverlay({
   }, [open, session.loading, status, autoStart, agent.id, computerAccessOk, computerSessionAction]);
 
   const announce = (text: string) => {
-    // Cleared first so the same words twice in a row are announced twice.
     setAnnouncement("");
     window.setTimeout(() => setAnnouncement(text), 30);
   };
@@ -308,6 +308,21 @@ export function AgentComputerOverlay({
     if (res?.kind === "failed") toast.error(res.message);
   };
 
+  const runPauseResume = async (kind: "pause" | "resume") => {
+    if (busy) return;
+    setBusy(kind);
+    const res = await computerAction(agent.id, kind);
+    setBusy(null);
+    if (res.kind === "ok") {
+      toast.success(kind === "pause" ? "Computer paused." : "Computer resumed.");
+      announceAgentsChanged();
+      void session.refresh();
+      void refreshTelemetry();
+    } else if (res.kind === "failed") {
+      toast.error(res.message);
+    }
+  };
+
   const takeControl = (opts?: { record?: boolean }) => {
     recordOnControl.current = opts?.record === true;
     takeover.current = pinTakeover(work.questions);
@@ -317,17 +332,12 @@ export function AgentComputerOverlay({
     setMode("control");
   };
 
-  /** Answers the pinned takeover question, and nothing when unsure. */
   const answerPinned = async () => {
     const question = handBackQuestion(work.questions, takeover.current);
     takeover.current = null;
     if (question) await work.answer(question.id, HAND_BACK_ANSWER).catch(() => false);
   };
 
-  // Hand back rotates the computer's VNC passwords, which drops the control
-  // stream. The viewer's reconnect then finds the takeover closed and reports
-  // control as lost; while this overlay is handing back that is its own doing,
-  // not "{agent} took the computer back", and must not drop the pinned question.
   const handingBack = React.useRef(false);
 
   const handBack = async (): Promise<boolean> => {
@@ -342,22 +352,16 @@ export function AgentComputerOverlay({
     }
     broadcastHandBack(agent.id);
     recordOnControl.current = false;
-    // The server stopped any recording before handing back; show what it kept.
     void teach.refresh();
-    // Watching from here on, before the answer goes out: the viewer swaps to
-    // a watch stream instead of retrying control.
     setControlConnected(false);
     setControlInWindow(false);
     setMode("watch");
     if (outcome.kind === "ok") {
       if (outcome.value) session.setComputer(outcome.value);
       setNotice(null);
-      // Only the question that asked for the computer, and nothing when it has
-      // gone: anything else is still the person's to answer in the composer.
       await answerPinned();
       announce(COMPUTER_STATE_COPY.handedBack);
     } else {
-      // Someone else holds control: this overlay had nothing to hand back.
       takeover.current = null;
       setNotice(outcome.message);
       announce(outcome.message);
@@ -386,10 +390,6 @@ export function AgentComputerOverlay({
   }, [open, controlInWindow, agent.id]);
 
   const openInWindow = () => {
-    // The window opens now, inside the click: opened after the link comes
-    // back it is a popup Safari and Firefox block, and this view would drop
-    // to watching while control sat in a window that never appeared. A
-    // window opened with `noopener` cannot even say whether it opened.
     const opened = window.open("about:blank", "_blank");
     if (!opened) {
       toast.error("Your browser blocked the new window. Allow pop-ups for this site, then try again.");
@@ -409,12 +409,9 @@ export function AgentComputerOverlay({
         const data = (await r.json().catch(() => ({}))) as { url?: string; message?: string };
         if (!r.ok || !data.url) throw new Error(data.message || "Couldn’t open a new window.");
         const url = new URL(data.url, window.location.origin);
-        // The window has this browser's session: it shows Hand back itself.
         url.searchParams.set("w", "1");
         opened.location.replace(url.toString());
         if (mode === "control") {
-          // Control moves to the window; this view watches. Nothing is handed
-          // back, and the pinned question waits for the window's Hand back.
           setControlInWindow(true);
           setControlConnected(false);
           setMode("watch");
@@ -439,22 +436,19 @@ export function AgentComputerOverlay({
       : inControl
         ? null
         : status === "disabled"
-          ? "Create a private computer to get started."
+          ? "Start a Linux desktop to get started."
           : status === "awake" && heldElsewhere
             ? heldElsewhere
             : computerStateSentence({ status, agentName: agent.name, restMinutes: computer?.restMinutes, usingNow, opened: true });
   const waking = status === "starting" || status === "resting";
+  const isPaused = telemetry?.status === "paused" || status === "resting";
   const posterUrl = computer?.hasPoster ? `/api/agents/${encodeURIComponent(agent.id)}/computer/poster` : null;
-  // The newest task's shell output, read-only, beside the screen (S5.1).
   const terminalRunId = work.run?.id ?? null;
+  const telemetryLine = telemetry
+    ? `${telemetry.driver} · ${telemetry.memoryMb}/${telemetry.memoryLimitMb} MB · ${telemetry.pids} PIDs`
+    : null;
 
   return (
-    // The house dialog, full screen: focus is trapped in the view and handed
-    // back to whatever opened it, the page behind is scroll-locked, and it
-    // fades out the way it faded in. Escape and the ✕ both go through
-    // onOpenChange, so closing while in control always asks first; Radix gives
-    // Escape to the top layer, so an open menu or confirm closes before the
-    // view does (a window listener used to skip the confirms but not the menu).
     <Dialog open={open} onOpenChange={(next) => !next && requestClose()}>
       <DialogContent
         bare
@@ -466,14 +460,16 @@ export function AgentComputerOverlay({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <div className="orbit-computer-header flex shrink-0 flex-wrap items-center gap-3 bg-surface-1 px-5 py-3">
+
+      {/* Streamlined monochrome header: Agent name + Watch/Take control + Files/Terminal + ... + Close */}
+      <div className="orbit-computer-header flex shrink-0 items-center gap-3 bg-surface-1 px-5 py-3">
         <AgentPresence avatar={agent.avatar} state={agent.state} size={26} haloScale={1.6} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <DialogTitle className="truncate text-ui font-medium text-foreground">{agent.name}</DialogTitle>
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 font-mono text-micro",
+                "inline-flex items-center gap-1.5 text-caption",
                 status === "awake" ? "text-success-ink" : "text-muted-foreground",
               )}
             >
@@ -481,17 +477,13 @@ export function AgentComputerOverlay({
                 aria-hidden="true"
                 className={cn(
                   "size-1.5 rounded-full",
-                  status === "awake"
-                    ? "bg-success"
-                    : waking
-                      ? "bg-foreground/60"
-                      : "bg-muted-foreground/40",
+                  status === "awake" ? "bg-success" : waking ? "bg-foreground/60" : "bg-muted-foreground/40",
                 )}
               />
               {status === "awake"
                 ? inControl
                   ? controlConnected
-                    ? "Interactive"
+                    ? "In control"
                     : "Connecting"
                   : "Live"
                 : waking
@@ -501,102 +493,143 @@ export function AgentComputerOverlay({
                     : "Standby"}
             </span>
           </div>
-          <p className="truncate text-caption text-muted-foreground">Isolated Linux sandbox desktop</p>
         </div>
 
-        {status === "awake" ? (
-          <SegmentedControl
-            value={inControl ? "control" : "watch"}
-            onChange={(next) => {
-              if (next === "control" && !inControl) takeControl();
-              else if (next === "watch" && inControl) void handBack();
-            }}
-            options={[
-              { value: "watch", label: "Watch" },
-              { value: "control", label: "Control" },
-            ]}
-            ariaLabel="Desktop interaction mode"
-            size="sm"
-          />
-        ) : null}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {status === "awake" ? (
+            <SegmentedControl
+              value={inControl ? "control" : "watch"}
+              onChange={(next) => {
+                if (next === "control" && !inControl) takeControl();
+                else if (next === "watch" && inControl) void handBack();
+              }}
+              options={[
+                { value: "watch", label: "Watch" },
+                { value: "control", label: "Take control" },
+              ]}
+              ariaLabel="Desktop interaction mode"
+              size="sm"
+            />
+          ) : null}
 
-        <SandboxControlsBar
-          agentId={agent.id}
-          agentName={agent.name}
-          telemetry={telemetry}
-          egressPolicy={egressPolicy}
-          onChanged={() => {
-            void session.refresh();
-            void refreshTelemetry();
-          }}
-          onOpenAudit={() => setAuditOpen(true)}
-        />
-        <Button type="button" variant="outline" size="sm" aria-label="Files on computer" disabled={status !== "awake" && status !== "resting"} onClick={openFiles}><Folder className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Files</span></Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label="Computer options" className="text-muted-foreground coarse:size-11">
-              <MoreHorizontal className="size-4" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {status === "awake" ? <DropdownMenuItem onSelect={openInWindow}>Open in a new window</DropdownMenuItem> : null}
-            <DropdownMenuItem onSelect={openFiles}>Files</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setAuditOpen(true)}>Audit log &amp; export</DropdownMenuItem>
-            {status === "awake" && !inControl ? <DropdownMenuItem disabled={busy !== null} onSelect={() => void run("sleep")}>Put computer to sleep</DropdownMenuItem> : null}
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmReset(true)}>
-              Reset computer
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DialogCloseButton size="md" className="static" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Files on computer"
+            disabled={status !== "awake" && status !== "resting"}
+            onClick={openFiles}
+            className="h-8 gap-1.5 rounded-full px-3 text-caption text-muted-foreground hover:text-foreground"
+          >
+            <Folder className="size-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Files</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={terminalOpen}
+            aria-label="Toggle terminal"
+            onClick={() => setTerminalOpen((v) => !v)}
+            className={cn(
+              "h-8 gap-1.5 rounded-full px-3 text-caption text-muted-foreground hover:text-foreground",
+              terminalOpen && "bg-accent text-foreground",
+            )}
+          >
+            <Terminal className="size-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Terminal</span>
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Computer options"
+                className="text-muted-foreground hover:text-foreground coarse:size-11"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-52">
+              {telemetryLine ? (
+                <>
+                  <DropdownMenuLabel className="font-mono text-micro font-normal text-muted-foreground">
+                    {telemetryLine}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                </>
+              ) : null}
+              {status === "awake" ? (
+                <DropdownMenuItem disabled={busy !== null} onSelect={() => void runPauseResume("pause")}>
+                  <Pause className="size-4" aria-hidden="true" />
+                  Pause
+                </DropdownMenuItem>
+              ) : isPaused ? (
+                <DropdownMenuItem disabled={busy !== null} onSelect={() => void runPauseResume("resume")}>
+                  <Play className="size-4" aria-hidden="true" />
+                  Resume
+                </DropdownMenuItem>
+              ) : null}
+              {status === "awake" ? (
+                <DropdownMenuItem onSelect={openInWindow}>Open in a new window</DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onSelect={() => setControlsOpen(true)}>
+                <Settings className="size-4" aria-hidden="true" />
+                Snapshots &amp; network…
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAuditOpen(true)}>Audit log</DropdownMenuItem>
+              {status === "awake" && !inControl ? (
+                <DropdownMenuItem disabled={busy !== null} onSelect={() => void run("sleep")}>
+                  Put computer to sleep
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive focus:text-destructive"
+                onSelect={() => setConfirmReset(true)}
+              >
+                Reset computer
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <DialogCloseButton size="md" className="static" />
+        </div>
       </div>
-      <div className="shrink-0 px-5 pb-2.5">
-        <SandboxTelemetryBar telemetry={telemetry} />
-      </div>
-      {session.error ? <div role="alert" className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-field border border-destructive/20 bg-destructive/5 px-4 py-3 text-ui"><span>{session.error}</span><Button type="button" size="sm" variant="outline" onClick={() => void session.refresh()}>Check again</Button></div> : null}
+
+      {session.error ? (
+        <div
+          role="alert"
+          className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-field border border-destructive/20 bg-destructive/5 px-4 py-3 text-ui"
+        >
+          <span>{session.error}</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => void session.refresh()}>
+            Check again
+          </Button>
+        </div>
+      ) : null}
 
       <div className="@container/overlay flex min-h-0 flex-1 items-center justify-center px-5 pb-5">
         <div
           className={cn(
             "w-full",
-            // Beside the screen on a wide container, the side inspector takes 23rem;
-            // uses container queries instead of viewport `lg:`.
-            terminalRunId
-              ? "max-w-[min(100%,calc((100dvh-14rem)*1.6))] @[60rem]/overlay:max-w-[min(100%,calc((100dvh-11rem)*1.6+23rem))]"
-              : "max-w-[min(100%,calc((100dvh-11rem)*1.6))]"
+            terminalOpen
+              ? "max-w-[min(100%,calc((100dvh-11rem)*1.6+23rem))]"
+              : "max-w-[min(100%,calc((100dvh-11rem)*1.6))]",
           )}
         >
-          <SegmentedControl
-            value={pane}
-            onChange={setPane}
-            options={[
-              { value: "screen", label: "Screen" },
-              { value: "terminal", label: "Terminal" },
-              { value: "activity", label: "Steps & Files" },
-            ]}
-            ariaLabel={`Show ${agent.name}’s screen, terminal, or steps`}
-            size="sm"
-            className="mb-3 w-full max-w-[22rem] @[60rem]/overlay:hidden"
-          />
           <div className="flex gap-4">
             <div
               className={cn(
-                // Cut from --shadow-ink, never --foreground: a foreground-tinted
-                // shadow is a light glow on the dark theme.
                 "min-w-0 flex-1 overflow-hidden rounded-panel bg-muted shadow-[0_30px_80px_-20px_hsl(var(--shadow-ink)/0.35)]",
-                // On a narrow container the terminal/activity tab hides the screen without
-                // unmounting it, so the live view stays connected.
-                pane !== "screen" && "hidden @[60rem]/overlay:block",
-                // The ring is the one sign of who drives: it eases between
-                // watching and control on the motion tokens, and snaps when
-                // motion is reduced.
                 "transition-shadow duration-base ease-out-soft",
-                mode === "control" ? "ring-2 ring-primary" : "ring-1 ring-border/60"
+                mode === "control" ? "ring-2 ring-primary" : "ring-1 ring-border/60",
               )}
             >
               {status === "awake" ? (
-                // One viewer for watching and control: switching swaps the
-                // stream under the last frame instead of remounting it.
                 <ComputerViewer
                   agentId={agent.id}
                   agentName={agent.name}
@@ -636,31 +669,39 @@ export function AgentComputerOverlay({
                 <ComputerPoster agent={agent} computer={computer} status={status} />
               )}
             </div>
-            <div
-              className={cn(
-                "relative flex min-w-0 flex-col gap-2 @[60rem]/overlay:w-[23rem] @[60rem]/overlay:shrink-0",
-                pane !== "screen" ? "h-[min(60dvh,34rem)] flex-1 @[60rem]/overlay:h-auto @[60rem]/overlay:flex-none" : "hidden @[60rem]/overlay:flex"
-              )}
-            >
-              <SegmentedControl
-                value={sideTab}
-                onChange={setSideTab}
-                options={[
-                  { value: "terminal", label: "Terminal" },
-                  { value: "activity", label: "Steps & Files" },
-                ]}
-                ariaLabel={`Inspect ${agent.name}’s terminal or steps`}
-                size="sm"
-                className="hidden shrink-0 @[60rem]/overlay:grid"
-              />
-              <div className="relative min-h-0 flex-1">
-                {(pane === "terminal" || (pane === "screen" && sideTab === "terminal")) ? (
-                  <ComputerTerminal agentId={agent.id} agentName={agent.name} runId={terminalRunId} className="absolute inset-0" />
-                ) : (
-                  <SandboxActivityStream agentId={agent.id} agentName={agent.name} runId={terminalRunId} className="absolute inset-0" />
-                )}
+
+            {terminalOpen ? (
+              <div className="relative flex min-w-0 flex-col gap-2 w-[23rem] shrink-0">
+                <SegmentedControl
+                  value={sideTab}
+                  onChange={setSideTab}
+                  options={[
+                    { value: "terminal", label: "Terminal" },
+                    { value: "activity", label: "Steps" },
+                  ]}
+                  ariaLabel={`Inspect ${agent.name}’s terminal or steps`}
+                  size="sm"
+                  className="shrink-0"
+                />
+                <div className="relative min-h-0 flex-1">
+                  {sideTab === "terminal" ? (
+                    <ComputerTerminal
+                      agentId={agent.id}
+                      agentName={agent.name}
+                      runId={terminalRunId}
+                      className="absolute inset-0"
+                    />
+                  ) : (
+                    <SandboxActivityStream
+                      agentId={agent.id}
+                      agentName={agent.name}
+                      runId={terminalRunId}
+                      className="absolute inset-0"
+                    />
+                  )}
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
 
           <div className="mt-4 flex min-h-10 flex-wrap items-center justify-between gap-3">
@@ -670,7 +711,6 @@ export function AgentComputerOverlay({
                   <Hand className="size-4 shrink-0" aria-hidden="true" />
                   {controlConnected ? controlSentence(agent.name) : "Taking control…"}
                 </p>
-                {/* Said only when it is true: the pause worked, or it did not. */}
                 {controlConnected && freeze === "ok" ? (
                   <p className="mt-1 text-ui text-muted-foreground">{takeoverInfoLine(agent.name)}</p>
                 ) : null}
@@ -705,7 +745,12 @@ export function AgentComputerOverlay({
                         {TEACH_UI_COPY.record}
                       </Button>
                     ) : null}
-                    <Button type="button" className="rounded-full px-5 coarse:min-h-11" loading={busy === "handback"} onClick={() => void handBack()}>
+                    <Button
+                      type="button"
+                      className="rounded-full px-5 coarse:min-h-11"
+                      loading={busy === "handback"}
+                      onClick={() => void handBack()}
+                    >
                       Hand back
                     </Button>
                   </>
@@ -733,12 +778,24 @@ export function AgentComputerOverlay({
                     </Button>
                   </>
                 )
-              ) : !session.loading && session.access?.ok !== false && (status === "error" || status === "asleep" || status === "disabled") ? (
-                <Button type="button" className="rounded-full px-5 coarse:min-h-11" loading={busy === "wake"} onClick={() => void run("wake")}>
-                  <Monitor className="size-4" aria-hidden="true" />{status === "error" ? "Try again" : "Start computer"}
+              ) : !session.loading &&
+                session.access?.ok !== false &&
+                (status === "error" || status === "asleep" || status === "disabled") ? (
+                <Button
+                  type="button"
+                  className="rounded-full px-5 coarse:min-h-11"
+                  loading={busy === "wake"}
+                  onClick={() => void run("wake")}
+                >
+                  <Monitor className="size-4" aria-hidden="true" />
+                  {status === "error" ? "Try again" : "Start computer"}
                 </Button>
               ) : null}
-              {session.access?.reason === "plan" && session.access.upgradePlan ? <Button asChild variant="outline"><a href="/upgrade">See plans</a></Button> : null}
+              {session.access?.reason === "plan" && session.access.upgradePlan ? (
+                <Button asChild variant="outline">
+                  <a href="/upgrade">See plans</a>
+                </Button>
+              ) : null}
             </div>
           </div>
           {!inControl ? <TeachReviewCard teach={teach} className="mt-3 max-w-xl" /> : null}
@@ -749,7 +806,9 @@ export function AgentComputerOverlay({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Files on {agent.name}’s computer</DialogTitle>
-            <DialogDescription>What it saved in its work folder. Open a folder, download anything you need, or add a file for it to use.</DialogDescription>
+            <DialogDescription>
+              What it saved in its work folder. Open a folder, download anything you need, or add a file for it to use.
+            </DialogDescription>
           </DialogHeader>
           <FilesBrowser
             agentId={agent.id}
@@ -762,10 +821,40 @@ export function AgentComputerOverlay({
           />
           <DialogFooter className="items-center sm:justify-between">
             <p className="text-caption text-muted-foreground">Files you add go to its inbox folder.</p>
-            <AddFileButton busy={uploading} disabled={status !== "awake" && status !== "resting"} onFile={(file) => void addFile(file)} />
+            <AddFileButton
+              busy={uploading}
+              disabled={status !== "awake" && status !== "resting"}
+              onFile={(file) => void addFile(file)}
+            />
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={controlsOpen} onOpenChange={setControlsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Snapshots &amp; network</DialogTitle>
+            <DialogDescription>
+              Capture workspace checkpoints, configure network access, or stop the sandbox.
+            </DialogDescription>
+          </DialogHeader>
+          <SandboxControlsBar
+            agentId={agent.id}
+            agentName={agent.name}
+            telemetry={telemetry}
+            egressPolicy={egressPolicy}
+            onChanged={() => {
+              void session.refresh();
+              void refreshTelemetry();
+            }}
+            onOpenAudit={() => {
+              setControlsOpen(false);
+              setAuditOpen(true);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+
       <SandboxAuditDrawer agentId={agent.id} agentName={agent.name} open={auditOpen} onOpenChange={setAuditOpen} />
       <ConfirmDialog
         open={confirmClose}
@@ -925,7 +1014,7 @@ export function FilesBrowser({
                     onClick={() => onPromote(entry.path)}
                   >
                     <Sparkles className="size-3" aria-hidden="true" />
-                    Promote
+                    Save
                   </Button>
                 </div>
               )}
@@ -956,13 +1045,34 @@ export function ComputerPoster({
           className={cn("absolute inset-0 h-full w-full object-cover", status === "error" ? "opacity-20" : "opacity-45")}
         />
       ) : null}
-      {/* A still: the header above already carries the live face, and only
-          one copy moves. Resting, never "sleeping": a computer that is
-          asleep is not a paused agent, and the dormant grey would say so. */}
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-5">
-        <div className="orbit-computer-mark"><AgentFace avatar={agent.avatar} state={status === "error" ? "blocked" : agent.status === "paused" ? "sleeping" : "idle"} size={64} still /></div>
-        <div className="px-5 text-center"><p className="text-body font-medium">{status === "starting" || status === "resting" ? "Preparing your workspace" : status === "error" ? "Let’s reconnect" : "Room to do real work"}</p><p className="mt-1 text-ui text-muted-foreground">{status === "starting" || status === "resting" ? "The desktop will appear as soon as it’s ready." : "A browser, terminal, and files. All in one place."}</p></div>
-        {status === "starting" || status === "resting" ? <div className="orbit-startup-track" role="status" aria-label="Starting Linux computer"><span /></div> : null}
+        <div className="orbit-computer-mark">
+          <AgentFace
+            avatar={agent.avatar}
+            state={status === "error" ? "blocked" : agent.status === "paused" ? "sleeping" : "idle"}
+            size={64}
+            still
+          />
+        </div>
+        <div className="px-5 text-center">
+          <p className="text-body font-medium">
+            {status === "starting" || status === "resting"
+              ? "Preparing desktop"
+              : status === "error"
+                ? "Let’s reconnect"
+                : "Linux desktop"}
+          </p>
+          <p className="mt-1 text-ui text-muted-foreground">
+            {status === "starting" || status === "resting"
+              ? "Your desktop will appear in a moment."
+              : "A private browser, terminal, and workspace."}
+          </p>
+        </div>
+        {status === "starting" || status === "resting" ? (
+          <div className="orbit-startup-track" role="status" aria-label="Starting Linux computer">
+            <span />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -971,9 +1081,6 @@ export function ComputerPoster({
 /**
  * The live picture-in-picture: while the agent works on its computer, or waits
  * for the person, a small view of the screen docks above the composer.
- * Clicking it opens the full view. It stays mounted through approvals, so a
- * run that asks to type five times opens one view session, not five; when the
- * agent waits, it rises with the signal edge and offers Take control.
  */
 export function AgentComputerPip({ agent, onOpen }: { agent: ClientAgent; onOpen: () => void }) {
   const [dismissedFor, setDismissedFor] = React.useState<string | null>(null);
