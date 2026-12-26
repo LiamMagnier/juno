@@ -94,7 +94,7 @@ async function withFakeLive(
   }
 }
 
-test("the handshake is session.start on gpt-live-1, delegating to GPT-6.1 Sol at high with web search", async () => {
+test("the handshake is session.start on gpt-live-1.2, delegating to GPT-6.2 Sol at high with web search", async () => {
   await withFakeLive(async ({ sent }) => {
     const session = new GptLiveSession();
     await session.connect(seed, recorder().events);
@@ -102,24 +102,24 @@ test("the handshake is session.start on gpt-live-1, delegating to GPT-6.1 Sol at
     const start = sent.find((m) => m.type === "session.start");
     assert.ok(start, "must open with session.start, not session.update");
     const config = start.session as Record<string, unknown>;
-    assert.equal(config.model, "gpt-live-1");
+    assert.equal(config.model, "gpt-live-1.2");
     assert.deepEqual(config.audio, {
       format: { type: "audio/pcm", rate: 24000 },
       output: { voice: "marin" },
     });
     const delegation = config.delegation as { type: string; responses: Record<string, unknown> };
     assert.equal(delegation.type, "responses");
-    assert.equal(delegation.responses.model, "gpt-6.1-sol");
-    // GPT-6.1 Sol rejects `none`; the default rung is `high`.
+    assert.equal(delegation.responses.model, "gpt-6.2-sol");
+    // GPT-6.2 Sol rejects `none`; the default rung is `high`.
     assert.deepEqual(delegation.responses.reasoning, { effort: "high" });
     assert.deepEqual(delegation.responses.tools, [{ type: "web_search" }]);
     // The voice must know its delegate can search, or it refuses to ask.
     assert.match(String(config.instructions), /can search the web/);
     assert.deepEqual(session.established(), {
       thinking: true,
-      model: "gpt-live-1",
+      model: "gpt-live-1.2",
       effort: "high",
-      delegate: { model: "gpt-6.1-sol", effort: "high", webSearch: true },
+      delegate: { model: "gpt-6.2-sol", effort: "high", webSearch: true },
     });
     await session.close();
   });
@@ -255,7 +255,7 @@ test("a refused session reports the server's reason, not a timeout", async () =>
         (reason: unknown) => reason as Error
       );
       assert.ok(err, "a closed handshake must reject");
-      assert.match(err.message, /gpt-live-1/);
+      assert.match(err.message, /gpt-live-1\.2/);
       assert.match(err.message, /1007|refused/);
       assert.doesNotMatch(err.message, /timed out/);
       assert.ok(Date.now() - started < 5_000);
@@ -385,8 +385,8 @@ test("a GPT-Live session that comes up needs no notice and keeps the effort it w
     await session.connect(seed, recorder().events);
     const established = session.established();
     assert.equal(established.thinking, true);
-    assert.equal(established.model, "gpt-live-1");
-    assert.deepEqual(established.delegate, { model: "gpt-6.1-sol", effort: "low", webSearch: true });
+    assert.equal(established.model, "gpt-live-1.2");
+    assert.deepEqual(established.delegate, { model: "gpt-6.2-sol", effort: "low", webSearch: true });
     assert.equal(established.notice, undefined, "a working session must not be annotated");
     await session.close();
   });

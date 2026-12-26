@@ -3,22 +3,11 @@ import type { VoiceDelegate, VoiceReasoningEffort } from "../protocol.js";
 /**
  * The backend model a Gemini Live call hands harder turns to.
  *
- * Gemini Live has no managed delegation the way GPT-Live has
- * (`delegation.responses`), so the relay builds the same shape out of the Live
- * API's function calling: the voice model is given one function,
- * `ask_backend_model`, and when it calls it the relay asks Gemini 3.8 Flash
- * over REST `generateContent` and answers with a `toolResponse`
+ * Gemini Live delegates harder turns via function calling (`ask_backend_model`)
+ * to Gemini Helium over REST `generateContent` with Google Search grounding
  * (https://ai.google.dev/gemini-api/docs/live-tools).
- *
- * How hard Flash thinks follows the voice model, as the owner set it: Gemini
- * 3.8 Live delegates at `thinkingLevel: "low"` (a quick lookup that keeps the
- * call conversational), Gemini 3.8 Live Extended Thinking at `"high"` — the
- * caller who chose a thinking voice gets a thinking delegate. Gemini 3.8 Flash
- * accepts low / medium / high (https://ai.google.dev/gemini-api/docs/thinking).
- * Google Search grounding rides on the delegate, as web search does on
- * GPT-Live's.
  */
-export const GEMINI_DELEGATE_MODEL = "gemini-3.8-flash";
+export const GEMINI_DELEGATE_MODEL = "gemini-helium";
 export const GEMINI_DELEGATE_FUNCTION = "ask_backend_model";
 
 /** The Live API function declaration (camelCase on the raw socket). */

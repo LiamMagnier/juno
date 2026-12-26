@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CALL_VOICE_MODELS,
+  DEFAULT_VOICE_MODEL,
   DEFAULT_VOICE_REASONING_EFFORT,
   parseVoiceReasoningEffort,
+  VOICE_CATALOG,
   VOICE_GEMINI_DELEGATE_MODEL,
   VOICE_OPENAI_DELEGATE_MODEL,
   VOICE_PROVIDER_MODELS,
@@ -10,22 +13,63 @@ import {
   VOICE_REASONING_EFFORTS,
   voiceEffortPlan,
   voiceModelLabel,
+  voiceProviderForModel,
 } from "../src/lib/voice-relay-protocol";
 import { UI_PREF_DEFAULTS } from "../src/lib/ui-prefs";
 
-test("each voice provider names its model, as the relay runs it", () => {
-  assert.equal(VOICE_PROVIDER_MODELS.openai, "gpt-live-1");
+test("each voice provider names its Dec 2026 live model and keeps legacy labels readable", () => {
+  assert.equal(VOICE_PROVIDER_MODELS.openai, "gpt-live-1.2");
+  assert.equal(VOICE_PROVIDER_MODELS.gemini, "gemini-live-1");
+  assert.equal(VOICE_PROVIDER_MODELS.qwen, "qwen3.8-omni-flash");
+  assert.equal(VOICE_PROVIDER_MODELS.minimax, "MiniMax-M4");
+  assert.equal(VOICE_PROVIDER_MODELS.xai, "grok-voice-3.0");
+  assert.equal(DEFAULT_VOICE_MODEL, "gemini-live-1");
+  assert.equal(UI_PREF_DEFAULTS.voiceModel, "gemini-live-1");
+
+  assert.equal(voiceModelLabel("gpt-live-1.2"), "GPT-Live 1.2");
   assert.equal(voiceModelLabel("gpt-live-1"), "GPT-Live 1");
-  assert.equal(voiceModelLabel(VOICE_PROVIDER_MODELS.gemini), "Gemini 3.8 Live");
+  assert.equal(voiceModelLabel("gpt-realtime-2.1"), "GPT-Realtime 2.1");
+  assert.equal(voiceModelLabel(VOICE_PROVIDER_MODELS.gemini), "Gemini Live 1");
+  assert.equal(voiceModelLabel("gemini-live-duplex-1"), "Gemini Live 1 Duplex");
+  assert.equal(voiceModelLabel("gemini-4-live"), "Gemini 4 Live");
+  assert.equal(voiceModelLabel("gemini-4-live-translate"), "Gemini 4 Live Translate");
+  assert.equal(voiceModelLabel("gemini-transcribe-live-1"), "Gemini Transcribe Live 1");
+  assert.equal(voiceModelLabel(VOICE_OPENAI_DELEGATE_MODEL), "GPT-6.2 Sol");
+  assert.equal(voiceModelLabel(VOICE_GEMINI_DELEGATE_MODEL), "Gemini Helium");
+  assert.equal(voiceModelLabel("qwen3.8-omni-flash"), "Qwen3.8 Omni Flash");
+  assert.equal(voiceModelLabel("MiniMax-M4"), "MiniMax M4");
+  // Legacy labels stay readable for historical receipts.
+  assert.equal(voiceModelLabel("gemini-3.8-live"), "Gemini 3.8 Live");
   assert.equal(voiceModelLabel("gemini-3.8-live-extended-thinking"), "Gemini 3.8 Live Thinking");
-  assert.equal(voiceModelLabel(VOICE_OPENAI_DELEGATE_MODEL), "GPT-6.1 Sol");
-  assert.equal(voiceModelLabel(VOICE_GEMINI_DELEGATE_MODEL), "Gemini 3.8 Flash");
+  assert.equal(voiceModelLabel("MiniMax-M2.7-highspeed"), "MiniMax M2.7");
   // An id nobody has named (an env pin) is shown as itself, never guessed at.
   assert.equal(voiceModelLabel("gpt-live-2-preview"), "gpt-live-2-preview");
   assert.equal(voiceModelLabel(null), null);
 });
 
-test("the voice effort ladder is GPT-6.1 Sol's, defaulting to high, in the composer's words", () => {
+test("VOICE_CATALOG and CALL_VOICE_MODELS expose Gemini Live 1 Duplex and every Dec 2026 live model", () => {
+  const ids = new Set(VOICE_CATALOG.map((m) => m.id));
+  for (const id of [
+    "gemini-live-1",
+    "gemini-live-duplex-1",
+    "gemini-4-live",
+    "gemini-4-live-translate",
+    "gemini-transcribe-live-1",
+    "gpt-live-1.2",
+    "gpt-realtime-2.1",
+    "grok-voice-3.0",
+    "qwen3.8-omni-flash",
+    "MiniMax-M4",
+  ]) {
+    assert.ok(ids.has(id), `${id} must be in VOICE_CATALOG`);
+  }
+  assert.ok(CALL_VOICE_MODELS.some((m) => m.id === "gemini-live-duplex-1"), "Gemini Live 1 Duplex is selectable in calls");
+  assert.equal(voiceProviderForModel("gemini-live-duplex-1"), "gemini");
+  assert.equal(voiceProviderForModel("gpt-live-1.2"), "openai");
+  assert.equal(voiceProviderForModel("MiniMax-M4"), "minimax");
+});
+
+test("the voice effort ladder is GPT-6.2 Sol's, defaulting to high, in the composer's words", () => {
   assert.deepEqual(VOICE_REASONING_EFFORTS, ["low", "medium", "high", "xhigh"]);
   assert.equal(DEFAULT_VOICE_REASONING_EFFORT, "high");
   assert.equal(UI_PREF_DEFAULTS.voiceEffort, "high");
@@ -35,20 +79,26 @@ test("the voice effort ladder is GPT-6.1 Sol's, defaulting to high, in the compo
   assert.equal(parseVoiceReasoningEffort("max"), null);
 });
 
-test("one dial per provider: Gemini's rung picks the Live model and Flash's level", () => {
+test("one dial per provider: Gemini's rung picks the Live model and Helium delegate level", () => {
   assert.deepEqual(voiceEffortPlan("gemini", "low"), {
-    voiceModel: "gemini-3.8-live",
-    delegateModel: "gemini-3.8-flash",
+    voiceModel: "gemini-live-1",
+    delegateModel: "gemini-helium",
     delegateEffort: "low",
+  });
+  assert.deepEqual(voiceEffortPlan("gemini", "high", "gemini-live-duplex-1"), {
+    voiceModel: "gemini-live-duplex-1",
+    delegateModel: "gemini-helium",
+    delegateEffort: "high",
   });
   for (const rung of ["medium", "high"] as const) {
     assert.deepEqual(voiceEffortPlan("gemini", rung), {
-      voiceModel: "gemini-3.8-live-extended-thinking",
-      delegateModel: "gemini-3.8-flash",
+      voiceModel: "gemini-live-1",
+      delegateModel: "gemini-helium",
       delegateEffort: rung,
     });
   }
   assert.equal(voiceEffortPlan("openai", "xhigh")?.delegateEffort, "xhigh");
+  assert.equal(voiceEffortPlan("openai", "high")?.voiceModel, "gpt-live-1.2");
   assert.equal(voiceEffortPlan("qwen", "low"), null);
   assert.equal(UI_PREF_DEFAULTS.voiceGeminiEffort, "low");
 });

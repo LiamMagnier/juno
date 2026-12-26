@@ -468,7 +468,7 @@ function FirstAgent() {
         <HeroComposer
           team={[]}
           heading={
-            <h1 className="chat-home__title text-balance text-center font-serif font-normal text-foreground max-sm:text-[2.25rem] max-sm:leading-[2.625rem]">
+            <h1 className="chat-home__title text-balance text-center font-sans font-medium text-foreground max-sm:text-[1.875rem] max-sm:leading-[2.15rem]">
               {`What should Orbit take on${firstName ? `, ${firstName}` : ""}?`}
             </h1>
           }

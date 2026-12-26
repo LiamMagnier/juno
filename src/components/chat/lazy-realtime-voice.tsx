@@ -3,7 +3,7 @@
 import * as React from "react";
 import type * as VoiceEngineModule from "@/components/chat/voice-engine";
 import type { VoiceController } from "@/components/chat/voice-engine";
-import { DEFAULT_VOICE_PROVIDER } from "@/lib/voice-relay-protocol";
+import { DEFAULT_VOICE_MODEL, DEFAULT_VOICE_PROVIDER } from "@/lib/voice-relay-protocol";
 
 export type { VoiceController };
 
@@ -41,6 +41,7 @@ const idle: VoiceController = {
   error: null,
   notice: null,
   model: null,
+  selectedModel: DEFAULT_VOICE_MODEL,
   delegate: null,
   effort: null,
   memory: false,
@@ -58,6 +59,7 @@ const idle: VoiceController = {
   retry: async () => undefined,
   end: () => undefined,
   switchProvider: () => undefined,
+  switchModel: () => undefined,
   setThinking: () => undefined,
   setEffort: () => undefined,
   interrupt: () => undefined,

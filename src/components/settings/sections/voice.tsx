@@ -20,12 +20,14 @@ import { Switch } from "@/components/ui/switch";
 import { useUiPref } from "@/lib/ui-prefs";
 import { playVoiceCue } from "@/components/voice/voice-cue-player";
 import {
+  CALL_VOICE_MODELS,
   VOICE_GEMINI_DELEGATE_MODEL,
   VOICE_OPENAI_DELEGATE_MODEL,
   VOICE_PROVIDER_MODELS,
   VOICE_REASONING_EFFORTS,
   VOICE_REASONING_EFFORT_LABELS,
   parseVoiceReasoningEffort,
+  voiceCatalogEntry,
   voiceModelLabel,
   type VoiceReasoningEffort,
 } from "@/lib/voice-relay-protocol";
@@ -108,8 +110,19 @@ export function VoiceSection() {
   const saves = useSaveStates();
   const plan = PLANS[quota.plan];
   const [voiceSounds, setVoiceSounds] = useUiPref("voiceSounds");
+  const [voiceModel, setVoiceModel] = useUiPref("voiceModel");
   const [voiceEffort, setVoiceEffort] = useUiPref("voiceEffort");
   const [geminiEffort, setGeminiEffort] = useUiPref("voiceGeminiEffort");
+  const liveVoiceOptions = React.useMemo(
+    () =>
+      CALL_VOICE_MODELS.map((m) => ({
+        value: m.id,
+        label: m.name,
+        description: m.description,
+      })),
+    []
+  );
+  const activeVoiceModel = voiceCatalogEntry(voiceModel);
   // The live provider's voices: Gemini's under Google, OpenAI's under OpenAI.
   // A saved id from the other provider is not sent to this one (the route
   // vets it), so the picker shows what will actually be heard: the default.
@@ -246,6 +259,20 @@ export function VoiceSection() {
       </SettingsGroup>
 
       <SettingsGroup title="Voice conversations">
+        <SettingRow
+          label="Live voice model"
+          description={activeVoiceModel?.description ?? "The model used when you start a live voice call. On this device."}
+          wide
+          control={
+            <ChoiceMenu
+              label="Live voice model"
+              value={voiceModel}
+              options={liveVoiceOptions}
+              onChange={setVoiceModel}
+              className="w-full @[34rem]/pane:w-64"
+            />
+          }
+        />
         <SettingRow
           label="Voice sounds"
           htmlFor="voice-sounds"

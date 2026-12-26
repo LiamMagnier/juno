@@ -93,7 +93,7 @@ export function ThoughtInline({
       aria-label={THOUGHT_INLINE_LABEL.region}
       // Model text and run receipts: AutoTranslate leaves them as written.
       data-no-auto-translate
-      className="mb-3 ml-2.5 mt-1 border-l border-[hsl(var(--border-subtle))] pl-3.5 py-1"
+      className="mb-3 ml-1 mt-1 border-l border-border/60 pl-3.5 py-0.5"
     >
       {displayRows.length > 0 ? (
         <ol className="space-y-2.5">
@@ -110,7 +110,7 @@ export function ThoughtInline({
       <div
         className={cn(
           "flex items-center justify-between gap-2",
-          displayRows.length > 0 || streaming ? "mt-2.5 border-t border-[hsl(var(--border-hairline))] pt-2" : "pt-0.5",
+          displayRows.length > 0 || streaming ? "mt-2.5" : "pt-0.5",
         )}
       >
         <button
@@ -120,9 +120,9 @@ export function ThoughtInline({
           aria-expanded={fullOpen}
           aria-controls={fullOpen ? fullControls : undefined}
           className={cn(
-            "-ml-1.5 inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-caption font-medium text-muted-foreground",
-            "transition-colors duration-fast ease-out-soft hover:bg-[hsl(var(--surface-2))] hover:text-foreground coarse:h-11",
-            fullOpen && "bg-[hsl(var(--surface-2))] text-foreground",
+            "-ml-1.5 inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 text-caption font-medium text-muted-foreground",
+            "transition-colors duration-fast ease-out-soft hover:bg-foreground/[0.04] hover:text-foreground coarse:min-h-11",
+            fullOpen && "bg-foreground/[0.04] text-foreground",
           )}
         >
           <PanelRight className="size-3.5 shrink-0" aria-hidden="true" />
@@ -174,23 +174,23 @@ function InlineRow({ row, live }: { row: CompactRow; live: boolean }) {
           // The panel's ink for a step that ended badly (thought-process-panel
           // StepRow): amber, a caution, not the red of a destructive act.
           row.failed && "text-warning",
-          row.running && "text-presence",
+          row.running && "text-foreground",
         )}
       >
-        {row.running ? (
-          <span className="thinking-dot" data-live="true">
-            <span className="thinking-dot__halo" />
-            <span className="thinking-dot__core" />
-          </span>
-        ) : (
-          <StepGlyph row={row} />
-        )}
+        <StepGlyph row={row} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
           {/* Wraps, never cut: on a phone a CSS ellipsis ended a long search
               or notice mid-word. */}
-          <span className={cn("min-w-0 break-words text-pretty text-foreground", row.failed && "text-warning")}>
+          <span
+            data-live={row.running ? "true" : undefined}
+            className={cn(
+              "min-w-0 break-words text-pretty text-foreground",
+              row.running && "thinking-live-label",
+              row.failed && "text-warning",
+            )}
+          >
             {row.label}
           </span>
           {row.ms !== null && !row.running && (

@@ -156,6 +156,7 @@ export function mediaRequestCost(modelId: string, kind: "image" | "video" | "aud
     // Grok Imagine Video bills by the second (docs.x.ai model pages): at the
     // 8s / 480p default, classic $0.05/s = $0.40, 1.5 $0.08/s = $0.64, 1.5
     // Lite $0.02/s = $0.16. mediaCostFactor scales from there.
+    if (id.includes("grok-imagine-video-2.0")) return 640_000;
     if (id.includes("grok-imagine-video-1.5-lite")) return 160_000;
     if (id.includes("grok-imagine-video-1.5")) return 640_000;
     if (id.includes("grok-imagine-video")) return 400_000;
@@ -163,10 +164,12 @@ export function mediaRequestCost(modelId: string, kind: "image" | "video" | "aud
     // the 5s / 768P default both are $0.08/s = $0.40 (2K is $0.13/s, H3 Max
     // 480P $0.05/s).
     if (id.includes("minimax-h3")) return 400_000;
+    if (id.includes("seedance-2-6-flash")) return 250_000;
     if (/fast|mini|lite/.test(id)) return 250_000;
     return (model?.cost ?? 3) >= 3 ? 750_000 : 500_000;
   }
   if (id.includes("gpt-image")) return 40_000;
+  if (id.includes("nano-banana-3")) return 60_000;
   if (id.includes("pro-image")) return 60_000;
   // Nano Banana 2.1: $30 per 1M image tokens, "equivalent to $0.0336 per 1K
   // image" (ai.google.dev/gemini-api/docs/pricing, 2026-10-10); mediaCostFactor

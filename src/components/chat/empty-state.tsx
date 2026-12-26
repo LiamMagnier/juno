@@ -17,7 +17,7 @@ export function EmptyGreeting() {
   const firstName = user.name?.trim().split(/\s+/)[0];
   return (
     <div className="flex w-full max-w-2xl flex-col items-center">
-      <h1 className="chat-home__title text-balance text-center font-serif font-normal text-foreground">
+      <h1 className="chat-home__title text-balance text-center font-sans font-medium text-foreground">
         What’s next{firstName ? <>, <span>{firstName}</span></> : null}?
       </h1>
     </div>
@@ -111,7 +111,7 @@ export function HomeField({ visible = true, calm = false }: { visible?: boolean;
       data-calm={calm ? "" : undefined}
       className={cn(
         "alv chat-home__field [&.alv]:bg-transparent [@media(max-width:760px)]:hidden",
-        visible ? "opacity-[0.38] dark:opacity-[0.45]" : "opacity-0",
+        visible ? "opacity-[0.55]" : "opacity-0",
       )}
     >
       <div className="absolute inset-0" style={FIELD_HORIZON_STYLE}>

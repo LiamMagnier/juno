@@ -25,7 +25,7 @@ import type { LlmEvent } from "@/types/llm";
  */
 
 const FLASH = MODELS["google:gemini-3.8-flash"];
-const PRO_25 = MODELS["google:gemini-2.5-pro"];
+const PRO_25 = { ...FLASH, id: "google:gemini-2.5-pro", providerModel: "gemini-2.5-pro", name: "Gemini 2.5 Pro", webSearch: true };
 
 const CONTEXT: GeminiRequestContext = { modelId: FLASH.id, providerModel: FLASH.providerModel, endpoint: "test" };
 

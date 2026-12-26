@@ -4468,8 +4468,18 @@
   }
   .focus-mode-reveal {
     background-color: hsl(var(--surface-2));
-    border: 1px solid hsl(var(--border-subtle));
-    box-shadow: var(--elev-2);
+    border: 1px solid hsl(var(--border-hairline));
+    box-shadow: var(--elev-1);
+    color: hsl(var(--muted-foreground));
+    transition:
+      background-color var(--dur-fast) var(--ease-out-soft),
+      border-color var(--dur-fast) var(--ease-out-soft),
+      color var(--dur-fast) var(--ease-out-soft);
+  }
+  .focus-mode-reveal:hover,
+  .focus-mode-reveal:focus-visible {
+    background-color: hsl(var(--surface-3));
+    border-color: hsl(var(--border-subtle));
     color: hsl(var(--foreground));
   }
   /* The sidebar is a flat panel (FLAT_UI.md §2.1): its fill sits a step below

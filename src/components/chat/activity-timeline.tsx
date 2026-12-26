@@ -3,7 +3,7 @@
 import * as React from "react";
 import nextDynamic from "next/dynamic";
 import { createPortal } from "react-dom";
-import { ChevronRight, PanelRight } from "@/components/ui/icons";
+import { ChevronRight } from "@/components/ui/icons";
 import { WebSearchBlock } from "@/components/aicss/web-search";
 import {
   buildRun,
@@ -34,7 +34,6 @@ import { ThoughtPanelProvider, useThoughtPanel, type ThoughtPanelContextValue } 
 import { ThoughtInline } from "@/components/chat/thought-inline";
 import { Collapse } from "@/components/ui/collapse";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatLiveSeconds, useHeldPhase } from "@/components/chat/live-line";
 import { TIMING } from "@/lib/interaction";
 import { cn, truncate } from "@/lib/utils";
@@ -418,55 +417,38 @@ export function ActivityTimeline({
       {streaming && <PhaseAnnouncer text={live.message} />}
       {streaming ? (
         /*
-         * LIVE: whisper-light editorial capsule with a luminous breathing dot,
-         * calm directional text sheen, tabular elapsed duration, inline chevron
-         * and a compact one-click side panel trigger directly on the header row.
+         * LIVE: quiet flush-left editorial typography — no capsule border, no
+         * shadow, no pulsing orb. Whisper monochrome luminance sweep on the
+         * active phase verb, quiet tabular elapsed time, and a rotating caret.
          */
-        <div className={cn("inline-flex max-w-full items-center gap-1", hasLiveBlocks || inlineOpen ? "mb-1" : "mb-2")}>
-          <button
-            ref={triggerRef}
-            type="button"
-            onClick={() => setInlineOpen((v) => !v)}
-            aria-expanded={inlineOpen}
-            aria-controls={inlineOpen ? inlineDomId : undefined}
-            aria-label={label}
-            data-open={fullOpen ? "true" : undefined}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setInlineOpen((v) => !v)}
+          aria-expanded={inlineOpen}
+          aria-controls={inlineOpen ? inlineDomId : undefined}
+          aria-label={label}
+          data-open={fullOpen ? "true" : undefined}
+          className={cn(
+            "thinking-pill-live group/thought -ml-1.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-start text-nav",
+            "coarse:min-h-11",
+            hasLiveBlocks || inlineOpen ? "mb-1" : "mb-2",
+          )}
+        >
+          <LivePillContent
+            text={live.message}
+            warning={live.warning}
+            detail={!live.warning ? liveSources : null}
+            seconds={elapsedSeconds}
+          />
+          <ChevronRight
+            aria-hidden="true"
             className={cn(
-              "thinking-pill-live group/thought inline-flex min-h-8 max-w-full items-center gap-2 rounded-full pl-3 pr-2.5 text-start",
-              "coarse:min-h-11",
+              "size-3.5 shrink-0 text-ink-tertiary transition-transform duration-base ease-in-out motion-reduce:transition-none",
+              inlineOpen && "rotate-90",
             )}
-          >
-            <LivePillContent
-              text={live.message}
-              warning={live.warning}
-              detail={!live.warning ? liveSources : null}
-              seconds={elapsedSeconds}
-            />
-            <ChevronRight
-              aria-hidden="true"
-              className={cn(
-                "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-in-out motion-reduce:transition-none",
-                inlineOpen && "rotate-90",
-              )}
-            />
-          </button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={openFull}
-                aria-label="Open thought process"
-                aria-expanded={fullOpen}
-                aria-controls={fullOpen ? fullControls : undefined}
-                data-open={fullOpen ? "true" : undefined}
-                className="thinking-panel-btn inline-flex size-8 shrink-0 items-center justify-center rounded-full coarse:size-11"
-              >
-                <PanelRight className="size-3.5" aria-hidden="true" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Thought process</TooltipContent>
-          </Tooltip>
-        </div>
+          />
+        </button>
       ) : showMemory ? (
         <TurnReceipt
           calls={settledTools}
@@ -477,59 +459,39 @@ export function ActivityTimeline({
           controls={inlineDomId}
           onToggle={() => setInlineOpen((value) => !value)}
           triggerRef={triggerRef}
-          onOpenFull={hasTrace ? openFull : undefined}
-          fullOpen={fullOpen}
-          fullControls={fullControls}
         />
       ) : (
-        <div className={cn("inline-flex max-w-full items-center gap-0.5", inlineOpen ? "mb-1" : "mb-2")}>
-          <button
-            ref={triggerRef}
-            type="button"
-            onClick={() => setInlineOpen((v) => !v)}
-            aria-expanded={inlineOpen}
-            aria-controls={inlineOpen ? inlineDomId : undefined}
-            aria-label={label}
-            data-open={fullOpen ? "true" : undefined}
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setInlineOpen((v) => !v)}
+          aria-expanded={inlineOpen}
+          aria-controls={inlineOpen ? inlineDomId : undefined}
+          aria-label={label}
+          data-open={fullOpen ? "true" : undefined}
+          className={cn(
+            "thinking-pill-rest group/thought -ml-1.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-start text-nav tabular-nums",
+            "coarse:min-h-11",
+            inlineOpen ? "mb-1" : "mb-2",
+          )}
+        >
+          <RestingLine
+            did={did}
+            sourcesClause={sourcesClause}
+            sourceCount={run.sourceCount}
+            sources={run.sources}
+            span={span}
+            note={run.note}
+            fallback={restingLine}
+          />
+          <ChevronRight
+            aria-hidden="true"
             className={cn(
-              "thinking-pill-rest group/thought -ml-2.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-start text-nav tabular-nums",
-              "coarse:min-h-11",
+              "size-3.5 shrink-0 text-ink-tertiary transition-transform duration-base ease-in-out motion-reduce:transition-none",
+              inlineOpen && "rotate-90",
             )}
-          >
-            <RestingLine
-              did={did}
-              sourcesClause={sourcesClause}
-              sourceCount={run.sourceCount}
-              sources={run.sources}
-              span={span}
-              note={run.note}
-              fallback={restingLine}
-            />
-            <ChevronRight
-              aria-hidden="true"
-              className={cn(
-                "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-in-out motion-reduce:transition-none",
-                inlineOpen && "rotate-90",
-              )}
-            />
-          </button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={openFull}
-                aria-label="Open thought process"
-                aria-expanded={fullOpen}
-                aria-controls={fullOpen ? fullControls : undefined}
-                data-open={fullOpen ? "true" : undefined}
-                className="thinking-panel-btn inline-flex size-7 shrink-0 items-center justify-center rounded-full coarse:size-11"
-              >
-                <PanelRight className="size-3.5" aria-hidden="true" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Thought process</TooltipContent>
-          </Tooltip>
-        </div>
+          />
+        </button>
       )}
 
       {/* The run, unfolded in place: grid rows 0fr → 1fr with a fade (Collapse),
@@ -540,8 +502,8 @@ export function ActivityTimeline({
           run={run}
           streaming={streaming}
           onOpenFull={openFull}
-          fullOpen={open || sheetOpen}
-          fullControls={open ? panelDomId : sheetOpen ? sheetDomId : undefined}
+          fullOpen={fullOpen}
+          fullControls={fullControls}
           fullButtonRef={fullButtonRef}
         />
       </Collapse>
@@ -747,11 +709,7 @@ function LivePillContent({
   const held = useHeldPhase(text);
   const showClock = seconds != null && seconds * 1000 >= TIMING.elapsedAfter;
   return (
-    <span aria-hidden="true" className="flex min-w-0 items-center gap-2 text-nav">
-      <span className="thinking-dot" data-live={warning ? undefined : "true"} data-tone={warning ? "warning" : "live"}>
-        <span className="thinking-dot__halo" />
-        <span className="thinking-dot__core" />
-      </span>
+    <span aria-hidden="true" className="flex min-w-0 items-center gap-1.5 text-nav">
       <span className="min-w-0 truncate">
         <span
           key={held}
@@ -767,7 +725,6 @@ function LivePillContent({
       </span>
       {showClock ? (
         <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-caption tabular-nums text-muted-foreground">
-          <span className="text-ink-tertiary">·</span>
           <span>{formatLiveSeconds(seconds)}</span>
         </span>
       ) : null}

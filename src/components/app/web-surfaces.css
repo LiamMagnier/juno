@@ -30,6 +30,24 @@
   .juno-content-panel[data-focus-mode] {
     margin-inline-start: var(--frame-inset);
   }
+  /* Reserve safe top-left clearance for the compact size-8 Focus Mode reveal
+     button (absolute left-3 top-3 -> 44px right edge + 12px breathing room). */
+  .juno-content-panel[data-focus-mode] .conversation-header {
+    padding-inline-start: 3.5rem;
+  }
+  .juno-content-panel[data-focus-mode] .agent-thread-bar,
+  .juno-content-panel[data-focus-mode] .agent-thread-header {
+    padding-inline: 3.5rem;
+  }
+  .juno-content-panel[data-focus-mode] .app-page-content.max-w-none {
+    padding-inline-start: 3.5rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1152px) {
+  .juno-content-panel[data-focus-mode] .app-page-content {
+    padding-inline-start: 3.5rem;
+  }
 }
 
 .app-page-content {

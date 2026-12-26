@@ -77,17 +77,34 @@ test("per-model maxOutput, multimodality (vision/audio/pdf/image-gen), and struc
   assert.equal(resolveMaxOutputTokens("anthropic", "claude-sonnet-5-5", 1_000_000, 64_000), 64_000);
 });
 
-test("deprecated curated models preserve retirement date, replacement, and deprecated badge", () => {
-  const deprecated = MODEL_LIST.find((m) => m.status === "deprecated");
-  assert.ok(deprecated, "expected at least one deprecated model in MODEL_LIST");
+test("no deprecated models appear in MODEL_LIST or GEN_MODELS, and normalizer preserves deprecated lifecycle on synthetic fixtures", () => {
+  assert.equal(MODEL_LIST.some((m) => m.status === "deprecated"), false, "MODEL_LIST must contain zero deprecated models");
+  assert.equal(GEN_MODELS.some((m) => m.status === "deprecated"), false, "GEN_MODELS must contain zero deprecated models");
+
+  const deprecated = {
+    id: "openai:gpt-deprecated-fixture",
+    provider: "openai" as const,
+    providerModel: "gpt-deprecated-fixture",
+    name: "GPT Deprecated Fixture",
+    minPlan: "FREE" as const,
+    vision: true,
+    reasoning: false,
+    agenticTools: true,
+    cost: 1 as const,
+    modality: "chat" as const,
+    webSearch: false,
+    status: "deprecated" as const,
+    legacy: true,
+    retiresOn: "2027-04-01",
+    replacedBy: "openai:gpt-6-luna",
+    deprecationNote: "Retires Apr 1, 2027. Use GPT-6 Luna",
+  };
   const entry = normalizeCuratedModel(deprecated, { nowIso: NOW });
   assert.equal(entry.capabilities.lifecycle.deprecated, true);
   assert.equal(entry.capabilities.lifecycle.status, "deprecated");
   assert.ok(entry.badges.includes("deprecated"));
-  if (deprecated.retiresOn) {
-    assert.equal(entry.capabilities.lifecycle.retiresOn, deprecated.retiresOn);
-    assert.ok(entry.capabilities.lifecycle.replacedBy);
-  }
+  assert.equal(entry.capabilities.lifecycle.retiresOn, "2027-04-01");
+  assert.equal(entry.capabilities.lifecycle.replacedBy, "openai:gpt-6-luna");
 });
 
 test("uncurated discovered first-party model normalizes fail-closed until probed", () => {

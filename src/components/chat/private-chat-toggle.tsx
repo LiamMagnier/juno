@@ -71,7 +71,7 @@ export function PrivateChatToggle({
             "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             "disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-colors motion-reduce:active:scale-100",
             active
-              ? "border border-subtle bg-surface-3 ps-3 pe-2.5 text-foreground shadow-elev-1 hover:border-strong hover:bg-accent"
+              ? "border border-subtle bg-foreground/10 ps-3 pe-[9px] text-foreground shadow-elev-1 hover:border-strong hover:bg-foreground/15"
               : "w-9 border border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
           )}
         >

@@ -156,6 +156,8 @@ export interface VoiceProviderOptions {
   /** How hard the delegated model reasons. Already validated against the
    *  provider's `reasoningEfforts`; absent for a provider without them. */
   effort?: VoiceReasoningEffort;
+  /** Allowlisted voice model id requested by the caller (e.g. "gemini-live-duplex-1"). */
+  model?: string;
 }
 
 export interface VoiceProviderFactory {

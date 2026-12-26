@@ -872,13 +872,13 @@ export function ThoughtProcessPanel({
               data-hidden={heroVisible ? "" : undefined}
               className="tpp-compact absolute inset-0 flex min-w-0 items-center gap-2"
             >
-              {streaming ? (
-                <span className="thinking-dot" data-live="true">
-                  <span className="thinking-dot__halo" />
-                  <span className="thinking-dot__core" />
-                </span>
-              ) : null}
-              <span className="min-w-0 truncate font-serif text-body-lg leading-none tracking-[-0.01em] text-foreground">
+              <span
+                data-live={streaming ? "true" : undefined}
+                className={cn(
+                  "min-w-0 truncate font-serif text-body-lg leading-none tracking-[-0.01em] text-foreground",
+                  streaming && "thinking-live-label",
+                )}
+              >
                 {statusWord}
               </span>
               {run.elapsedMs !== null && (
@@ -1090,22 +1090,15 @@ export function ThoughtProcessPanel({
             )}
             <div className="relative">
               <div className="tpp-rise flex items-center justify-between gap-2" style={{ ["--i" as string]: 0 }}>
-                <span className="tpp-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-caption font-medium text-foreground">
-                  {streaming ? (
-                    <span className="thinking-dot" data-live="true">
-                      <span className="thinking-dot__halo" />
-                      <span className="thinking-dot__core" />
-                    </span>
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        run.stopped ? "bg-warning" : "bg-muted-foreground/70",
-                      )}
-                    />
+                <span
+                  data-live={streaming ? "true" : undefined}
+                  className={cn(
+                    "tpp-annot uppercase",
+                    streaming && "thinking-live-label",
+                    run.stopped && "!text-warning",
                   )}
-                  <span>{streaming ? "Live" : run.stopped ? "Stopped" : "Completed"}</span>
+                >
+                  {streaming ? "Live" : run.stopped ? "Stopped" : "Completed"}
                 </span>
                 {allSteps.length > 0 && (
                   <span className="tpp-annot">
@@ -1424,28 +1417,21 @@ function StepRow({
     expanded && "bg-[hsl(var(--surface-2))] hover:bg-[hsl(var(--surface-2))]",
   );
 
-  /* Anchored circular timeline node on the vertical rail. Live steps pulse
-   * gently with the presence dot; settled kinds carry calm monochrome glyphs. */
+  /* Anchored circular timeline node on the vertical rail. Calm monochrome
+   * glyphs across live and settled steps; warning amber only for failures. */
   const marker = (
     <span
       className={cn(
         "col-start-1 row-start-1 flex size-5 items-center justify-center rounded-full bg-[hsl(var(--tpp-ground))] ring-1 ring-[hsl(var(--border-hairline))]",
         step.running
-          ? "text-presence ring-presence/35"
+          ? "text-foreground ring-[hsl(var(--border-subtle))]"
           : step.failed
             ? "text-warning ring-warning/35"
             : "text-muted-foreground",
         expanded && "bg-[hsl(var(--surface-2))]",
       )}
     >
-      {step.running ? (
-        <span aria-hidden="true" className="thinking-dot" data-live="true">
-          <span className="thinking-dot__halo" />
-          <span className="thinking-dot__core" />
-        </span>
-      ) : (
-        <StepMarker step={step} />
-      )}
+      <StepMarker step={step} />
     </span>
   );
 

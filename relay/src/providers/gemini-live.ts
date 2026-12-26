@@ -18,6 +18,12 @@ import {
 const DEFAULT_LIVE_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 
+/** Dec 2026 Google Gemini Live production models. */
+export const GEMINI_LIVE_MODEL = "gemini-live-1";
+export const GEMINI_LIVE_DUPLEX_MODEL = "gemini-live-duplex-1";
+export const GEMINI_4_LIVE_MODEL = "gemini-4-live";
+export const GEMINI_4_LIVE_TRANSLATE_MODEL = "gemini-4-live-translate";
+
 /** The REST host the token exchange talks to; tests point it elsewhere. */
 function restBase(): string {
   return process.env.RELAY_GEMINI_REST_URL || "https://generativelanguage.googleapis.com";
@@ -102,23 +108,23 @@ export class GeminiLiveSession implements VoiceProviderSession {
   private declaredTools: VoiceToolDeclaration[] = [];
 
   /**
-   * Thinking is a MODEL here, not a parameter. Gemini 3.8 Live answers at
-   * conversational latency; Extended Thinking is turn-based and reasons while
-   * it speaks, narrating over the pause instead of leaving one. Both publish
-   * the same per-minute audio rate, but Extended Thinking bills its reasoning
-   * as output tokens, so a minute of it costs several times more than the
-   * duration-based estimate below suggests.
+   * Gemini Live 1 is Google's default production Live model (`minimal|low|medium|high`
+   * thinking levels); Gemini Live 1 Duplex (`gemini-live-duplex-1`) adds full-duplex
+   * overlapping AV, natural backchannels, smooth barge-in, continuous 1 FPS vision,
+   * and async tools. Gemini 4 Live and Gemini 4 Live Translate are also selectable.
    */
-  constructor(options: { effort?: VoiceReasoningEffort; thinking?: boolean } = {}) {
+  constructor(options: { effort?: VoiceReasoningEffort; thinking?: boolean; model?: string } = {}) {
     // `thinking` is the older on/off request: on is what the Medium rung runs.
     this.effort = options.effort ?? (options.thinking === true ? "medium" : "low");
     const plan = geminiVoicePlan(this.effort);
     this.thinking = plan.thinking;
     this.liveThinkingLevel = plan.liveThinkingLevel;
     this.delegate = plan.delegate;
-    this.model = this.thinking
-      ? process.env.RELAY_GEMINI_THINKING_MODEL || "gemini-3.8-live-extended-thinking"
-      : process.env.RELAY_GEMINI_MODEL || "gemini-3.8-live";
+    this.model =
+      options.model ||
+      (this.thinking
+        ? process.env.RELAY_GEMINI_THINKING_MODEL || process.env.RELAY_GEMINI_MODEL || GEMINI_LIVE_MODEL
+        : process.env.RELAY_GEMINI_MODEL || GEMINI_LIVE_MODEL);
   }
 
   established(): SessionEstablished {

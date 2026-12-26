@@ -128,7 +128,7 @@ test("a partial batch receipt retains a completed non-batch request's verified c
 });
 
 test("Gemini total tokens preserve answer plus thought tokens for each request", () => {
-  const gemini = model("gemini-2.5-pro");
+  const gemini = model("gemini-3.1-pro-preview");
   const requests = [
     { promptTokens: 1_000, completionTokens: 100, reasoningTokens: 200, totalTokens: 1_300 },
     { promptTokens: 1_200, completionTokens: 200, reasoningTokens: 300, totalTokens: 1_700 },

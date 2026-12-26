@@ -59,27 +59,21 @@ test("Qwen3.8 Omni Flash: official price and window, and only the published effo
   assert.deepEqual([rate.input, rate.output, rate.cacheRead], [0.15, 0.47, 0.016]);
 });
 
-test("Nano Banana 2.1 leads the Flash image line, priced per image, and the retired ids land on it", () => {
+test("Nano Banana 2.1 leads the Flash image line, priced per image, and the retired/deprecated ids land on it", () => {
   const nb = GEN_MODELS.find((m) => m.id === "google:gemini-nano-banana-2.1");
   assert.ok(nb);
   assert.equal(nb.modality, "image");
   assert.equal(nb.status, "current");
-  // Stepped down to legacy on 2026-10-10; Google deprecated it on Oct 6
-  // (changelog, read 2026-10-18), so it is deprecated now, still callable.
-  assert.equal(getModel("google:gemini-3.1-flash-image")!.status, "deprecated", "Nano Banana 2 steps down, still callable");
-  // Google names 2.1 as the replacement but announces no shutdown date, so the
-  // row names it in its note only: replacedBy needs a retiresOn to mean
-  // anything (validate:models), and a date is never invented.
-  assert.match(getModel("google:gemini-3.1-flash-image")!.deprecationNote ?? "", /Use Nano Banana 2\.1$/);
-  assert.equal(getModel("google:gemini-3.1-flash-image")!.retiresOn, undefined);
-  assert.equal(getModel("google:gemini-3.1-flash-image")!.replacedBy, undefined);
-  assert.equal(nb.family, getModel("google:gemini-3.1-flash-image")!.family);
+  // Nano Banana 2 (deprecated by Google) is removed from user pickers and migrates cleanly to 2.1.
+  assert.equal(GEN_MODELS.some((m) => m.id === "google:gemini-3.1-flash-image"), false);
+  assert.equal(RETIRED_MODELS["google:gemini-3.1-flash-image"], nb.id);
+  assert.equal(getModel("google:gemini-3.1-flash-image")?.id, nb.id);
   assert.equal(mediaRequestCost(nb.id, "image"), 33_600, "$0.0336 a 1K image");
   const caps = capabilitiesFor(nb.id);
   assert.ok(caps);
   const sizes = (caps.options.resolution as { choices: { value: string }[] }).choices.map((c) => c.value);
   assert.deepEqual(sizes, ["1K", "2K", "4K"]);
-  for (const id of ["google:gemini-2.5-flash-image", "google:imagen-4.0-generate-001", "google:imagen-3.0-generate-002"]) {
+  for (const id of ["google:gemini-3.1-flash-image", "google:gemini-2.5-flash-image", "google:imagen-4.0-generate-001", "google:imagen-3.0-generate-002"]) {
     assert.equal(RETIRED_MODELS[id], nb.id, id);
     assert.equal(resolveModel(id)?.id, nb.id, id);
   }

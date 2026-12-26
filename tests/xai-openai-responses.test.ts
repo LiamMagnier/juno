@@ -279,9 +279,9 @@ test("hosted search helpers and fees", () => {
   assert.deepEqual(xaiResponseCitations({ citations: ["https://a.test", 3] }), [{ title: "https://a.test", url: "https://a.test", snippet: "" }]);
   assert.deepEqual(xaiServerToolCounts({ usage: { server_side_tool_usage_details: { web_search_calls: 3, x_search_calls: 1 } } }), { web: 3, x: 1 });
   assert.deepEqual(xaiServerToolCounts({ usage: {} }), { web: null, x: null });
-  // OpenAI: $10 / 1k calls on reasoning models, $25 / 1k on gpt-4o / gpt-4.1.
+  // OpenAI: $10 / 1k calls on reasoning models, $25 / 1k on non-reasoning models.
   assert.equal(toolFeesUsd("openai", { webSearchRequests: 1_000 }, model("openai:gpt-5.5")), 10);
-  assert.equal(toolFeesUsd("openai", { webSearchRequests: 1_000 }, model("openai:gpt-4o")), 25);
+  assert.equal(toolFeesUsd("openai", { webSearchRequests: 1_000 }, { reasoning: false }), 25);
   assert.equal(toolFeesUsd("openai", { webSearchRequests: 1_000 }), 10);
   assert.equal(toolFeesUsd("xai", { webSearchRequests: 1_000 }), 5);
 });

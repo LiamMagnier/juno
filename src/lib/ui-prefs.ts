@@ -14,6 +14,8 @@ import * as React from "react";
 import type { MotionPref as MotionPreference } from "@/lib/motion-preference";
 import type { TouchReturn } from "@/lib/composer-keys";
 import {
+  CALL_VOICE_MODELS,
+  DEFAULT_VOICE_MODEL,
   DEFAULT_VOICE_REASONING_EFFORT,
   VOICE_REASONING_EFFORTS,
   type VoiceReasoningEffort,
@@ -41,14 +43,16 @@ export interface UiPrefs {
   replySound: boolean;
   /** The ready and ended chimes of a voice call (src/lib/voice-cues.ts). */
   voiceSounds: boolean;
+  /** The preferred live voice model (e.g. "gemini-live-1", "gemini-live-duplex-1", "gpt-live-1.2"). */
+  voiceModel: string;
   /**
-   * How hard a voice call's delegated model reasons — GPT-6.1 Sol behind
-   * GPT-Live-1. Sent on every session.start and switch; the relay answers
+   * How hard a voice call's delegated model reasons — GPT-6.2 Sol behind
+   * GPT-Live 1.2. Sent on every session.start and switch; the relay answers
    * with the effort it actually gave (`delegate.effort`).
    */
   voiceEffort: VoiceReasoningEffort;
-  /** The same dial for Gemini Live (Low / Medium / High), which picks the
-   *  Live model and its Gemini 3.8 Flash delegate's level together. */
+  /** The same dial for Gemini Live (Low / Medium / High), which tunes both the
+   *  Live model thinking level and its Gemini Helium delegate together. */
   voiceGeminiEffort: VoiceReasoningEffort;
 }
 
@@ -64,6 +68,7 @@ export const UI_PREF_DEFAULTS: UiPrefs = {
   notifyOnReply: false,
   replySound: false,
   voiceSounds: true,
+  voiceModel: DEFAULT_VOICE_MODEL,
   voiceEffort: DEFAULT_VOICE_REASONING_EFFORT,
   voiceGeminiEffort: "low",
 };
@@ -93,6 +98,7 @@ function sanitize(raw: unknown): UiPrefs {
   pick("motion", ["system", "reduced", "full"]);
   pick("sendKey", ["enter", "mod-enter"]);
   pick("touchReturn", ["newline", "send"]);
+  pick("voiceModel", CALL_VOICE_MODELS.map((m) => m.id));
   pick("voiceEffort", VOICE_REASONING_EFFORTS);
   pick("voiceGeminiEffort", ["low", "medium", "high"]);
   for (const key of ["codeWrap", "followUps", "notifyOnReply", "replySound", "voiceSounds"] as const) {

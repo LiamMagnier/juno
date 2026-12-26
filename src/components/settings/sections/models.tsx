@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useApp, type ReasoningEffort } from "@/components/app/app-provider";
 import { ProviderLogo } from "@/components/brand/provider-logo";
+import { Badge } from "@/components/ui/badge";
+import { ChoiceMenu } from "@/components/settings/choice-menu";
 import { ModelCombobox, ModelTrigger } from "@/components/settings/model-picker";
 import { AUTO_MODEL_ID_SETTING, chatModels, providerName } from "@/components/settings/model-list";
 import { SaveStatus, useSaveStates } from "@/components/settings/save-status";
@@ -20,6 +22,8 @@ import { PRODUCT_NAME } from "@/lib/brand/names";
 import { ModelRowStatusBadges } from "@/components/chat/model-compatibility-badges";
 import { DEFAULT_AUTO_PREFERENCE, type AutoPreference } from "@/lib/router/decide";
 import { DEFAULT_AUTO_DATA_BOUNDARY, type AutoDataBoundary } from "@/lib/router/data-policy";
+import { useUiPref } from "@/lib/ui-prefs";
+import { CALL_VOICE_MODELS, VOICE_CATALOG, voiceCatalogEntry } from "@/lib/voice-relay-protocol";
 
 const EFFORTS: { value: Exclude<ReasoningEffort, null>; label: string }[] = [
   { value: "minimal", label: "Minimal" },
@@ -106,6 +110,60 @@ function PinnedModelRow({ model, onUnpin }: { model: ModelInfo; onUnpin: () => v
         <TooltipContent>Unpin</TooltipContent>
       </Tooltip>
     </div>
+  );
+}
+
+function VoiceLiveModelsGroup() {
+  const [voiceModel, setVoiceModel] = useUiPref("voiceModel");
+  const active = voiceCatalogEntry(voiceModel);
+  const options = React.useMemo(
+    () => CALL_VOICE_MODELS.map((m) => ({ value: m.id, label: m.name, description: m.description })),
+    []
+  );
+
+  return (
+    <SettingsGroup
+      title="Voice & Live"
+      description="Real-time speech-to-speech, full-duplex audio/video, translation, and live transcription models."
+    >
+      <SettingRow
+        label="Default live voice model"
+        description={active?.description ?? "Used when you open a voice call. You can also switch mid-call."}
+        wide
+        control={
+          <ChoiceMenu
+            label="Default live voice model"
+            value={voiceModel}
+            options={options}
+            onChange={setVoiceModel}
+            className="w-full @[34rem]/pane:w-64"
+          />
+        }
+      />
+      <div className="divide-y divide-border/60">
+        {VOICE_CATALOG.map((entry) => (
+          <div key={entry.id} className="flex min-h-12 items-center gap-3 py-2.5">
+            <ProviderLogo provider={entry.logoProvider} className="size-4 shrink-0 text-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-body font-medium text-foreground" translate="no">
+                  {entry.name}
+                </span>
+                {entry.badge && (
+                  <Badge variant="muted" className="shrink-0 px-1.5 py-0 text-micro font-medium">
+                    {entry.badge}
+                  </Badge>
+                )}
+              </div>
+              <p className="truncate text-ui text-muted-foreground">{entry.description}</p>
+            </div>
+            <span className="hidden shrink-0 text-ui text-muted-foreground @[28rem]/pane:inline" translate="no">
+              {providerName(entry.logoProvider)}
+            </span>
+          </div>
+        ))}
+      </div>
+    </SettingsGroup>
   );
 }
 
@@ -330,6 +388,7 @@ export function ModelsSection() {
         )}
       </SettingsGroup>
 
+      <VoiceLiveModelsGroup />
       <GenerationModels />
       <CodeConnectionsGroups />
     </>

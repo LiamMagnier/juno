@@ -1,5 +1,5 @@
 import WebSocket from "ws";
-import type { ProviderEvents, VoiceProviderSession, VoiceSessionSeed } from "./types.js";
+import type { ProviderEvents, SessionEstablished, VoiceProviderSession, VoiceSessionSeed } from "./types.js";
 import { requiredEnv } from "./types.js";
 import { providerText } from "../voice-context.js";
 
@@ -30,9 +30,17 @@ export class MinimaxComposedSession implements VoiceProviderSession {
   private generation = 0; // bumped on interrupt: stale async work checks it
   private closedByUs = false;
 
-  private llmModel = process.env.RELAY_MINIMAX_MODEL || "MiniMax-M2.7-highspeed";
+  private llmModel: string;
   private ttsModel = process.env.RELAY_MINIMAX_TTS_MODEL || "speech-2.6-turbo";
   private baseUrl = (process.env.MINIMAX_BASE_URL || "https://api.minimax.io/v1").replace(/\/$/, "");
+
+  constructor(options: { model?: string } = {}) {
+    this.llmModel = options.model || process.env.RELAY_MINIMAX_MODEL || "MiniMax-M4";
+  }
+
+  established(): SessionEstablished {
+    return { thinking: false, model: this.llmModel };
+  }
 
   async connect(seed: VoiceSessionSeed, events: ProviderEvents): Promise<void> {
     this.closedByUs = false;

@@ -322,6 +322,8 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
       if (pm.includes("k2.")) return { input: 0.95, output: 4 };
       return { input: 0.6, output: 2.5 };
     case "mistral":
+      if (pm.includes("mistral-5-flash")) return { input: 0.5, output: 1.5 };
+      if (pm.includes("mistral-5-nano")) return { input: 0.1, output: 0.3 };
       if (pm.includes("medium")) return { input: 1.5, output: 7.5 };
       if (pm.includes("large")) return { input: 0.5, output: 1.5 };
       if (pm.includes("small")) return { input: 0.15, output: 0.6 };
@@ -371,6 +373,8 @@ function baseRate(model: ModelInfo, at: Date | number = Date.now()): { input: nu
       // V2.6 Flash, and the V2/V2.5 rows that fall through to it.
       return { input: 0.14, output: 0.28 };
     case "qwen":
+      if (pm.includes("qwen4-max")) return { input: 1.5, output: 4.5 };
+      if (pm.includes("qwen4-35b-a3b")) return { input: 0.15, output: 0.6 };
       // Singapore (international) list prices from each model's Model Studio
       // page, read 2026-10-04; tiered models quote their lowest input tier.
       if (pm.includes("qwen3.8-max")) return { input: 2, output: 6 };

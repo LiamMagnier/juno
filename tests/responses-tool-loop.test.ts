@@ -322,11 +322,14 @@ test("phase is read per output item: a commentary item and a final_answer item i
 });
 
 test("include carries encrypted reasoning only for reasoning models, and hosted search asks for its sources", async () => {
-  const plain = await run(request(model("openai:gpt-4o")), [[...message("m", "hi"), completed(1, 1)]]);
+  // gpt-4o retired and stored ids now resolve to a reasoning successor, so
+  // construct a non-reasoning model explicitly to pin the include guard.
+  const gpt4o: ModelInfo = { ...model("openai:gpt-6-sol"), id: "openai:gpt-4o", providerModel: "gpt-4o", name: "GPT-4o", reasoning: false };
+  const plain = await run(request(gpt4o), [[...message("m", "hi"), completed(1, 1)]]);
   assert.equal("include" in plain.bodies[0], false, "non-reasoning models reject reasoning.encrypted_content");
   assert.equal("reasoning" in plain.bodies[0], false);
 
-  const searching = await run(request(model("openai:gpt-4o"), { webSearch: true }), [[...message("m", "hi"), completed(1, 1)]]);
+  const searching = await run(request(gpt4o, { webSearch: true }), [[...message("m", "hi"), completed(1, 1)]]);
   assert.deepEqual(searching.bodies[0].include, ["web_search_call.action.sources"]);
   assert.deepEqual(searching.bodies[0].tools, [{ type: "web_search", search_context_size: "medium" }]);
   assert.equal("tool_choice" in searching.bodies[0], false, "hosted search alone sets no tool_choice");

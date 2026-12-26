@@ -32,18 +32,20 @@ export class OpenAiVoiceSession implements VoiceProviderSession {
   readonly provider = "openai" as const;
   private active: VoiceProviderSession | null = null;
   private readonly effort: VoiceReasoningEffort | undefined;
+  private readonly model: string | undefined;
   private notice: string | undefined;
   private fellBack = false;
 
   constructor(
     private readonly dialect: RealtimeDialect,
-    options: { effort?: VoiceReasoningEffort } = {}
+    options: { effort?: VoiceReasoningEffort; model?: string } = {}
   ) {
     this.effort = options.effort;
+    this.model = options.model;
   }
 
   async connect(seed: VoiceSessionSeed, events: ProviderEvents): Promise<void> {
-    const live = new GptLiveSession({ effort: this.effort });
+    const live = new GptLiveSession({ effort: this.effort, ...(this.model ? { model: this.model } : {}) });
     try {
       await live.connect(seed, events);
       this.active = live;

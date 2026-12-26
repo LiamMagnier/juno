@@ -76,14 +76,17 @@ test("each selected effort is sent as itself; nothing it rejects is ever sent", 
 });
 
 test("efforts outside a model's ladder move to the nearest listed tier", () => {
-  assert.equal(mapResponsesEffort(model("openai:gpt-5.5"), "max"), "xhigh");
-  assert.equal(mapResponsesEffort(model("openai:gpt-5.1"), "xhigh"), "high");
-  assert.equal(mapResponsesEffort(model("openai:gpt-5.3-codex"), "max"), "xhigh");
+  const gpt55 = model("openai:gpt-5.5");
+  const gpt51 = { ...gpt55, id: "openai:gpt-5.1", providerModel: "gpt-5.1", name: "GPT-5.1" };
+  const codex53 = { ...gpt55, id: "openai:gpt-5.3-codex", providerModel: "gpt-5.3-codex", name: "GPT-5.3 Codex", api: "responses" as const };
+  assert.equal(mapResponsesEffort(gpt55, "max"), "xhigh");
+  assert.equal(mapResponsesEffort(gpt51, "xhigh"), "high");
+  assert.equal(mapResponsesEffort(codex53, "max"), "xhigh");
   assert.equal(mapResponsesEffort(model("openai:gpt-5.5-pro"), "low"), "medium");
   assert.equal(mapResponsesEffort(model("openai:gpt-5.5-pro"), undefined), "high", "5.5 Pro's documented default");
   assert.equal(mapResponsesEffort(model("openai:gpt-5.4-pro"), undefined), "medium", "5.4 Pro's documented default");
   assert.equal(mapResponsesEffort(model("openai:gpt-6-sol"), undefined), "none", "GPT-6 Sol's Instant is sent");
-  assert.equal(mapResponsesEffort(model("openai:gpt-5.3-codex"), undefined), undefined, "5.3 Codex lists no none");
+  assert.equal(mapResponsesEffort(codex53, undefined), undefined, "5.3 Codex lists no none");
 });
 
 test("it bills its published rates", () => {

@@ -679,34 +679,44 @@ button[role="switch"][data-state="checked"] > span > span,
 }
 
 /* ── 9. Armed pills (composer-shell.tsx, ComposerArmedMark) ──────────────────
-   Compact 30px jewel-like mode capsule (Deep Research, Create image, Skills):
-   subtle accent tint framed by a 1px accent hairline + top specular sheen,
-   permanent leading icon and a dedicated trailing dismiss micro-button. */
-.armed-pill {
-  background-color: hsl(var(--primary) / 0.075);
-  border: 1px solid hsl(var(--primary) / 0.2);
-  box-shadow: inset 0 1px 0 hsl(var(--border-sheen));
+   Quiet 28px editorial mode pill (Deep Research, Create image, Skills):
+   whisper-soft primary tint framed by a crisp 1px subtle border, refined
+   12.5px medium typography, zero drop shadow or specular sheen, >= 4.5:1 AA
+   contrast in both light and dark modes. */
+.armed-pill.armed-pill {
+  height: 28px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.004em;
+  background-color: hsl(var(--primary) / 0.055);
+  border: 1px solid hsl(var(--primary) / 0.16);
+  box-shadow: none;
   color: hsl(var(--primary-ink));
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
-    border-color var(--dur-fast) var(--ease-out-soft),
-    box-shadow var(--dur-fast) var(--ease-out-soft);
+    border-color var(--dur-fast) var(--ease-out-soft);
 }
-@media (hover: hover) and (pointer: fine) {
-  .armed-pill:hover {
-    background-color: hsl(var(--primary) / 0.115);
-    border-color: hsl(var(--primary) / 0.3);
+@media (pointer: coarse) {
+  .armed-pill.armed-pill {
+    height: 40px;
   }
 }
-.dark .armed-pill {
-  background-color: hsl(var(--primary) / 0.15);
-  border-color: hsl(var(--primary) / 0.3);
-  box-shadow: inset 0 1px 0 hsl(var(--border-sheen));
+@media (hover: hover) and (pointer: fine) {
+  .armed-pill.armed-pill:hover {
+    background-color: hsl(var(--primary) / 0.09);
+    border-color: hsl(var(--primary) / 0.24);
+  }
+}
+.dark .armed-pill.armed-pill {
+  background-color: hsl(var(--primary) / 0.09);
+  border-color: hsl(var(--primary) / 0.22);
+  box-shadow: none;
+  color: hsl(var(--primary-ink));
 }
 @media (hover: hover) and (pointer: fine) {
-  .dark .armed-pill:hover {
-    background-color: hsl(var(--primary) / 0.21);
-    border-color: hsl(var(--primary) / 0.42);
+  .dark .armed-pill.armed-pill:hover {
+    background-color: hsl(var(--primary) / 0.14);
+    border-color: hsl(var(--primary) / 0.32);
   }
 }
 .armed-pill :is(button, svg) {
@@ -714,14 +724,14 @@ button[role="switch"][data-state="checked"] > span > span,
 }
 @media (hover: hover) and (pointer: fine) {
   .armed-pill__dismiss:hover {
-    background-color: hsl(var(--primary) / 0.16);
+    background-color: hsl(var(--primary) / 0.12);
   }
   .dark .armed-pill__dismiss:hover {
-    background-color: hsl(var(--primary) / 0.26);
+    background-color: hsl(var(--primary) / 0.18);
   }
 }
 .armed-pill__dismiss:active {
-  background-color: hsl(var(--primary) / 0.22);
+  background-color: hsl(var(--primary) / 0.18);
 }
 
 @media (prefers-contrast: more) {
@@ -1105,192 +1115,90 @@ section[data-sidebar-section]:not(:first-child) {
   }
 }
 
-/* ── 15. Thinking pill & inline trace (activity-timeline, turn-receipt, thought-inline) ──
-   Editorial, whisper-light controls on the Phase 1 surface elevation ladder:
-   surface-2 capsule with a hairline contour and subtle elev-1 contact lift
-   while active; borderless typography at rest that surfaces softly on hover
-   or open. Strictly GPU-composited motion on --loop-breathe / --ease-breathe,
-   zero backdrop-filter, zero universal sibling selectors. */
+/* ── 15. Thinking controls & inline trace (activity-timeline, turn-receipt, thought-inline) ──
+   Pure quiet editorial typography (Claude / ChatGPT / Linear craft):
+   transparent background, zero border, zero drop shadow at rest; ultra-subtle
+   monochrome ink wash on hover/open; whisper-subtle monochrome luminance sweep
+   on the live phase label. Zero pulsing orbs, zero backdrop-filter, zero
+   universal sibling selectors. */
 
 .thinking-pill-live {
-  background-color: hsl(var(--surface-2));
-  border: 1px solid hsl(var(--border-hairline));
-  box-shadow: var(--elev-1);
-  color: hsl(var(--foreground));
+  background-color: transparent;
+  border: 0;
+  box-shadow: none;
+  color: hsl(var(--muted-foreground));
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
-    border-color var(--dur-fast) var(--ease-out-soft),
-    box-shadow var(--dur-fast) var(--ease-out-soft),
     color var(--dur-fast) var(--ease-out-soft);
 }
 @media (hover: hover) and (pointer: fine) {
-  .thinking-pill-live:hover {
-    background-color: hsl(var(--surface-3));
-    border-color: hsl(var(--border-subtle));
+  button.thinking-pill-live:hover {
+    background-color: hsl(var(--foreground) / 0.04);
+    color: hsl(var(--foreground));
   }
 }
 .thinking-pill-live[aria-expanded="true"],
 .thinking-pill-live[data-open="true"] {
-  background-color: hsl(var(--surface-3));
-  border-color: hsl(var(--border-subtle));
+  background-color: hsl(var(--foreground) / 0.04);
+  color: hsl(var(--foreground));
 }
 
 .thinking-pill-rest {
   background-color: transparent;
-  border: 1px solid transparent;
+  border: 0;
+  box-shadow: none;
   color: hsl(var(--muted-foreground));
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
-    border-color var(--dur-fast) var(--ease-out-soft),
-    box-shadow var(--dur-fast) var(--ease-out-soft),
     color var(--dur-fast) var(--ease-out-soft);
 }
 @media (hover: hover) and (pointer: fine) {
   .thinking-pill-rest:hover {
-    background-color: hsl(var(--surface-2));
-    border-color: hsl(var(--border-hairline));
-    box-shadow: var(--elev-1);
+    background-color: hsl(var(--foreground) / 0.04);
     color: hsl(var(--foreground));
   }
 }
 .thinking-pill-rest[aria-expanded="true"],
 .thinking-pill-rest[data-open="true"] {
-  background-color: hsl(var(--surface-2));
-  border-color: hsl(var(--border-hairline));
-  box-shadow: var(--elev-1);
+  background-color: hsl(var(--foreground) / 0.04);
   color: hsl(var(--foreground));
 }
 
 .thinking-memory-trigger {
   background-color: transparent;
-  border: 1px solid transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 6px;
   color: hsl(var(--muted-foreground));
   transition:
     background-color var(--dur-fast) var(--ease-out-soft),
-    border-color var(--dur-fast) var(--ease-out-soft),
-    box-shadow var(--dur-fast) var(--ease-out-soft),
     color var(--dur-fast) var(--ease-out-soft);
 }
 @media (hover: hover) and (pointer: fine) {
   .thinking-memory-trigger:hover {
-    background-color: hsl(var(--surface-2));
-    border-color: hsl(var(--border-hairline));
-    box-shadow: var(--elev-1);
+    background-color: hsl(var(--foreground) / 0.04);
     color: hsl(var(--foreground));
   }
 }
 .thinking-memory-trigger[data-state="open"] {
-  background-color: hsl(var(--surface-2));
-  border-color: hsl(var(--border-subtle));
-  box-shadow: var(--elev-1);
+  background-color: hsl(var(--foreground) / 0.04);
   color: hsl(var(--foreground));
 }
 
-.thinking-panel-btn {
-  background-color: transparent;
-  border: 1px solid transparent;
+/* Whisper-subtle monochrome luminance sweep across the active phase label.
+   Strictly neutral ink (muted-foreground -> foreground), on --loop-galaxy /
+   --ease-breathe (never ease-in-out). */
+.thinking-live-label:not(.text-warning) {
   color: hsl(var(--muted-foreground));
-  transition:
-    background-color var(--dur-fast) var(--ease-out-soft),
-    border-color var(--dur-fast) var(--ease-out-soft),
-    box-shadow var(--dur-fast) var(--ease-out-soft),
-    color var(--dur-fast) var(--ease-out-soft);
-}
-@media (hover: hover) and (pointer: fine) {
-  .thinking-panel-btn:hover {
-    background-color: hsl(var(--surface-2));
-    border-color: hsl(var(--border-hairline));
-    box-shadow: var(--elev-1);
-    color: hsl(var(--foreground));
-  }
-}
-.thinking-panel-btn[aria-expanded="true"],
-.thinking-panel-btn[data-open="true"] {
-  background-color: hsl(var(--surface-2));
-  border-color: hsl(var(--border-subtle));
-  box-shadow: var(--elev-1);
-  color: hsl(var(--foreground));
-}
-
-/* Luminous breathing status dot — strictly GPU transform + opacity on
-   --loop-breathe / --ease-breathe (never ease-in-out). */
-.thinking-dot {
-  --_dot-color: hsl(var(--presence));
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.thinking-dot[data-tone="warning"] {
-  --_dot-color: hsl(var(--warning));
-}
-.thinking-dot__core {
-  position: relative;
-  width: 6px;
-  height: 6px;
-  border-radius: 9999px;
-  background-color: var(--_dot-color);
-}
-.thinking-dot__halo {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background-color: var(--_dot-color);
-  opacity: 0.22;
-  transform: scale(0.72);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .thinking-dot[data-live="true"] .thinking-dot__halo {
-    animation: thinking-dot-halo var(--loop-breathe) var(--ease-breathe) infinite;
-  }
-  .thinking-dot[data-live="true"] .thinking-dot__core {
-    animation: thinking-dot-core var(--loop-breathe) var(--ease-breathe) infinite;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .thinking-dot__halo {
-    opacity: 0.18;
-    transform: scale(0.92);
-  }
-}
-
-@keyframes thinking-dot-halo {
-  0%, 100% {
-    opacity: 0.14;
-    transform: scale(0.68);
-  }
-  50% {
-    opacity: 0.34;
-    transform: scale(1.06);
-  }
-}
-@keyframes thinking-dot-core {
-  0%, 100% {
-    opacity: 0.84;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* Calm directional editorial light sweep across the active phase label. */
-.thinking-live-label {
-  color: hsl(var(--foreground));
 }
 @media (prefers-reduced-motion: no-preference) {
   .thinking-live-label[data-live="true"] {
     background-image: linear-gradient(
       105deg,
       hsl(var(--muted-foreground)) 0%,
-      hsl(var(--muted-foreground)) 35%,
+      hsl(var(--muted-foreground)) 38%,
       hsl(var(--foreground)) 50%,
-      hsl(var(--muted-foreground)) 65%,
+      hsl(var(--muted-foreground)) 62%,
       hsl(var(--muted-foreground)) 100%
     );
     background-size: 240% 100%;
@@ -1324,9 +1232,8 @@ section[data-sidebar-section]:not(:first-child) {
   }
   .thinking-pill-live,
   .thinking-pill-rest[aria-expanded="true"],
-  .thinking-memory-trigger[data-state="open"],
-  .thinking-panel-btn[aria-expanded="true"] {
-    border-color: hsl(var(--border));
+  .thinking-memory-trigger[data-state="open"] {
+    color: hsl(var(--foreground));
   }
 }
 

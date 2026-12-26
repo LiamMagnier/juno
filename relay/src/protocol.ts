@@ -151,12 +151,14 @@ export type ClientMessage =
   | {
       type: "session.start";
       provider: VoiceProviderId;
+      /** Specific allowlisted voice model id (e.g. "gemini-live-duplex-1", "gpt-live-1.2"). */
+      model?: string;
       history?: VoiceHistoryEntry[];
       thinking?: boolean;
       /** Delegate effort, for a provider with `reasoningEfforts`. */
       effort?: VoiceReasoningEffort;
     }
-  | { type: "session.switch"; provider: VoiceProviderId; thinking?: boolean; effort?: VoiceReasoningEffort }
+  | { type: "session.switch"; provider: VoiceProviderId; model?: string; thinking?: boolean; effort?: VoiceReasoningEffort }
   /** Final user utterance from on-device speech recognition (MiniMax mode). */
   | {
       type: "input.text";

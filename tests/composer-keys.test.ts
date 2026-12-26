@@ -107,9 +107,12 @@ test("every composer asks the touch rule before Return sends", () => {
   assert.match(source("src/components/code/v2/composer.tsx"), /touchReturnBreaksLine\(e\)\) return;/);
   // The Code landing hosts the v2 composer (G58), which asks the rule above.
   assert.match(source("src/components/code/code-composer.tsx"), /<Composer[\s\S]*?variant="landing"/);
-  // Orbit's two "describe an agent" composers and Compare's prompt box each
-  // have a send button, so Return on a phone can break the line there too.
-  const orbit = source("src/components/agents/agents-home.tsx");
-  assert.equal(orbit.match(/!touchReturnBreaksLine\(event\)/g)?.length, 2);
+  // Orbit's two composers (agents-home.tsx and orbit-mission-composer.tsx)
+  // and Compare's prompt box each have a send button, so Return on a phone
+  // can break the line there too.
+  const orbitHome = source("src/components/agents/agents-home.tsx");
+  const orbitMission = source("src/components/agents/orbit-mission-composer.tsx");
+  assert.equal(orbitHome.match(/!touchReturnBreaksLine\(event\)/g)?.length, 1);
+  assert.equal(orbitMission.match(/!touchReturnBreaksLine\(event\)/g)?.length, 1);
   assert.match(source("src/components/compare/compare-view.tsx"), /!touchReturnBreaksLine\(e\)/);
 });

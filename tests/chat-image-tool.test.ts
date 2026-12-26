@@ -53,7 +53,14 @@ test("Auto picks a current image model the plan, keys and data boundary allow", 
   assert.equal(decision.model.modality, "image");
   assert.equal(decision.model.status, "current");
   assert.ok(decision.ranked.every((m) => m.status === "current"));
-  assert.ok((decision.excluded.unavailable_in_catalogue ?? 0) > 0, "deprecated image models are never picked");
+  const withDeprecated = routeImage({
+    plan: "PRO",
+    catalogue: [...IMAGES, { ...IMAGES[0], id: "openai:test-deprecated-image", status: "deprecated" }],
+    isConfigured: everyone,
+    paidTier: PAID,
+  });
+  assert.ok((withDeprecated.excluded.unavailable_in_catalogue ?? 0) > 0, "deprecated image models are never picked");
+  assert.ok(withDeprecated.ranked.every((m) => m.id !== "openai:test-deprecated-image"));
 });
 
 test("the plan filter holds: a free account only gets free image models", () => {

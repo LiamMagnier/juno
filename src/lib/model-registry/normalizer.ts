@@ -63,11 +63,11 @@ const VERIFIED_MAX_OUTPUT_RULES: ReadonlyArray<{
   { provider: "zhipu", match: /glm-5\.[234]/i, maxOutput: 131_072 },
   { provider: "minimax", match: /minimax-m(?:3|4)/i, maxOutput: 131_072 },
   { provider: "qwen", match: /(?:qwen4-max|qwen3\.[78]-max|qwen3\.8-2\.4t)/i, maxOutput: 131_072 },
-  { provider: "qwen", match: /(?:qwen3\.[78]-(?:plus|flash|omni)|qwen3\.8-27b)/i, maxOutput: 65_536 },
+  { provider: "qwen", match: /(?:qwen4-35b-a3b|qwen3\.[78]-(?:plus|flash|omni)|qwen3\.8-27b)/i, maxOutput: 65_536 },
   { provider: "qwen", match: /qwen3\.[56]-flash/i, maxOutput: 32_768 },
   { provider: "deepseek", match: /v4-pro/i, maxOutput: 65_536 },
   { provider: "moonshot", match: /kimi-k3/i, maxOutput: 131_072 },
-  { provider: "mistral", match: /mistral-large-4/i, maxOutput: 131_072 },
+  { provider: "mistral", match: /mistral-(?:large-4|5-flash|5-nano)/i, maxOutput: 131_072 },
   { provider: "xai", match: /grok-4\.[567]/i, maxOutput: 131_072 },
 ];
 
@@ -105,7 +105,7 @@ export function supportsNativePdfInput(provider: RegistryProviderId, providerMod
   if (modality !== "chat") return false;
   if (provider === "anthropic" || provider === "google") return true;
   if (provider === "openai") return !/^(?:gpt-3\.5|o1-mini)/i.test(providerModel);
-  if (provider === "mistral") return /large-4|medium|small/i.test(providerModel);
+  if (provider === "mistral") return /mistral-5|large-4|medium|small/i.test(providerModel);
   return false;
 }
 

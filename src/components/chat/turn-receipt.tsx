@@ -7,7 +7,7 @@ import type { ToolCallRecord } from "@/types/run";
 import { cn } from "@/lib/utils";
 
 export const receiptChip =
-  "inline-flex min-h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-label font-medium text-muted-foreground";
+  "inline-flex min-h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-label font-medium text-muted-foreground";
 
 type Receipt = { label: string; Icon: ComponentType<{ className?: string }> };
 
@@ -25,12 +25,10 @@ function receiptFor(call: ToolCallRecord): Receipt {
 }
 
 /**
- * Completed turn disclosure — ONE harmonious hairline editorial row.
+ * Completed turn disclosure — ONE quiet flush-left editorial row.
  *
- * Replaces the former pair of sharp-cornered grey boxes (`Thought for …` with
- * an Activity squiggle next to a boxed `Memory` chip) with borderless editorial
- * typography that surfaces softly into a whisper `--surface-2` pill on hover or
- * when expanded, with inline muted metadata and an optional one-click panel icon.
+ * Pure borderless typography in muted ink at rest that deepens to foreground
+ * ink with an ultra-subtle wash on hover or open, zero pill borders or shadows.
  */
 export function TurnReceipt({
   calls,
@@ -81,7 +79,7 @@ export function TurnReceipt({
           aria-controls={controls}
           onClick={onToggle}
           className={cn(
-            "thinking-pill-rest group/receipt -ml-2.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full px-2.5 text-start text-nav tabular-nums",
+            "thinking-pill-rest group/receipt -ml-1.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-start text-nav tabular-nums",
             "focus-visible:outline-offset-2 coarse:min-h-11",
           )}
         >
@@ -119,7 +117,7 @@ export function TurnReceipt({
           <ChevronRight
             aria-hidden="true"
             className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-base ease-in-out motion-reduce:transition-none",
+              "size-3.5 shrink-0 text-ink-tertiary transition-transform duration-base ease-in-out motion-reduce:transition-none",
               expanded && "rotate-90",
             )}
           />
@@ -150,7 +148,7 @@ export function TurnReceipt({
               aria-expanded={fullOpen}
               aria-controls={fullOpen ? fullControls : undefined}
               data-open={fullOpen ? "true" : undefined}
-              className="thinking-panel-btn ml-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full coarse:size-11"
+              className="ml-1 inline-flex min-h-7 shrink-0 items-center justify-center rounded-md px-1.5 text-muted-foreground transition-colors duration-fast ease-out-soft hover:bg-foreground/[0.04] hover:text-foreground coarse:min-h-11"
             >
               <PanelRight className="size-3.5" aria-hidden="true" />
             </button>

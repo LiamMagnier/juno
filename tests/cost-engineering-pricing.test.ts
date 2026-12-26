@@ -15,7 +15,7 @@ const ratio = (id: string) => {
 };
 
 test("every Gemini model bills a cache hit at Google's 10%, not the 0.25x fallback", () => {
-  for (const id of ["gemini-3.1-pro-preview", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-3.8-flash"]) {
+  for (const id of ["gemini-3.1-pro-preview", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.8-flash"]) {
     assert.ok(Math.abs(ratio(id) - 0.1) < 1e-9, `${id} cache ratio ${ratio(id)}`);
   }
 });

@@ -40,31 +40,35 @@ const openaiDialect: RealtimeDialect = {
   }),
 };
 
-const qwenDialect: RealtimeDialect = {
-  provider: "qwen",
-  url: () => {
-    const model = process.env.RELAY_QWEN_MODEL || "qwen3.5-omni-flash-realtime";
-    const base = process.env.RELAY_QWEN_REALTIME_URL || "wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime";
-    return `${base}?model=${encodeURIComponent(model)}`;
-  },
-  headers: () => ({
-    Authorization: `Bearer ${requiredEnv("DASHSCOPE_API_KEY")}`,
-    "OpenAI-Beta": "realtime=v1",
-  }),
-  inputRate: 16000,
-  assistantHistoryContentType: "text",
-  supportsVideo: true,
-  sessionUpdate: (seed: VoiceSessionSeed) => ({
-    // Beta dialect: flat session fields.
-    modalities: ["text", "audio"],
-    instructions: seed.instructions,
-    voice: seed.voice || "Ethan",
-    input_audio_format: "pcm16",
-    output_audio_format: "pcm16",
-    input_audio_transcription: { model: "gummy-realtime-v1" },
-    turn_detection: { type: "semantic_vad" },
-  }),
-};
+function qwenDialectFor(modelOverride?: string): RealtimeDialect {
+  return {
+    provider: "qwen",
+    url: () => {
+      const model = modelOverride || process.env.RELAY_QWEN_MODEL || "qwen3.8-omni-flash";
+      const base = process.env.RELAY_QWEN_REALTIME_URL || "wss://dashscope-intl.aliyuncs.com/api-ws/v1/realtime";
+      return `${base}?model=${encodeURIComponent(model)}`;
+    },
+    headers: () => ({
+      Authorization: `Bearer ${requiredEnv("DASHSCOPE_API_KEY")}`,
+      "OpenAI-Beta": "realtime=v1",
+    }),
+    inputRate: 16000,
+    assistantHistoryContentType: "text",
+    supportsVideo: true,
+    sessionUpdate: (seed: VoiceSessionSeed) => ({
+      // Beta dialect: flat session fields.
+      modalities: ["text", "audio"],
+      instructions: seed.instructions,
+      voice: seed.voice || "Ethan",
+      input_audio_format: "pcm16",
+      output_audio_format: "pcm16",
+      input_audio_transcription: { model: "gummy-realtime-v1" },
+      turn_detection: { type: "semantic_vad" },
+    }),
+  };
+}
+
+const qwenDialect: RealtimeDialect = qwenDialectFor();
 
 /**
  * Grok Voice 3.0 (docs.x.ai/developers/model-capabilities/audio/voice-agent,
@@ -129,9 +133,33 @@ export function agentVoice(provider: VoiceProviderId, slot: number | null): stri
   return voices[slot % voices.length];
 }
 
+/** Per-provider allowlist of voice model ids clients may explicitly request. */
+export const ALLOWED_VOICE_MODELS: Partial<Record<VoiceProviderId, readonly string[]>> = {
+  gemini: ["gemini-live-1", "gemini-live-duplex-1", "gemini-4-live", "gemini-4-live-translate"],
+  openai: ["gpt-live-1.2", "gpt-live-1", "gpt-realtime-2.1"],
+  xai: ["grok-voice-3.0"],
+  qwen: ["qwen3.8-omni-flash", "qwen3.5-omni-flash-realtime"],
+  minimax: ["MiniMax-M4"],
+};
+
+/** Validate a client-requested voice model against the provider allowlist. */
+export function resolveVoiceModel(provider: VoiceProviderId, requested: unknown): string | undefined {
+  if (typeof requested !== "string" || !requested) return undefined;
+  const allowed = ALLOWED_VOICE_MODELS[provider];
+  return allowed && allowed.includes(requested) ? requested : undefined;
+}
+
 /** True while RELAY_OPENAI_MODEL pins the provider back to the Realtime API. */
 function openaiUsesLegacyRealtime(): boolean {
   return (process.env.RELAY_OPENAI_MODEL || "").startsWith("gpt-realtime");
+}
+
+function openaiDialectFor(modelOverride?: string): RealtimeDialect {
+  if (!modelOverride) return openaiDialect;
+  return {
+    ...openaiDialect,
+    url: () => `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(modelOverride)}`,
+  };
 }
 
 export const PROVIDERS: Record<VoiceProviderId, VoiceProviderFactory> = {
@@ -162,10 +190,10 @@ export const PROVIDERS: Record<VoiceProviderId, VoiceProviderFactory> = {
       audioOutPerSec: 0,
     },
     available: () => !!process.env.OPENAI_API_KEY,
-    create: ({ effort }) =>
-      openaiUsesLegacyRealtime()
-        ? new OpenAiShapedRealtimeSession(openaiDialect)
-        : new OpenAiVoiceSession(openaiDialect, { effort }),
+    create: ({ effort, model }) =>
+      model?.startsWith("gpt-realtime") || openaiUsesLegacyRealtime()
+        ? new OpenAiShapedRealtimeSession(openaiDialectFor(model))
+        : new OpenAiVoiceSession(openaiDialect, { effort, ...(model ? { model } : {}) }),
   },
   gemini: {
     id: "gemini",
@@ -176,21 +204,19 @@ export const PROVIDERS: Record<VoiceProviderId, VoiceProviderFactory> = {
       screenInput: true,
       trueS2S: true,
       needsClientTranscript: false,
-      // The same dial as OpenAI's, since a rung picks both the Live model and
-      // its Gemini 3.8 Flash delegate's level (gemini-delegate.ts). An older
+      // The same dial as OpenAI's, since a rung picks both the Live thinking level and
+      // its Gemini Helium delegate's level (gemini-delegate.ts). An older
       // client's `thinking: true` still lands on Medium.
       thinkingChoice: false,
       reasoningEfforts: GEMINI_REASONING_EFFORTS,
       defaultReasoningEffort: GEMINI_DEFAULT_REASONING_EFFORT,
       maxSessionSec: 15 * 60,
     },
-    // Both 3.8 Live and 3.8 Live Extended Thinking publish these per-minute
-    // audio rates. Extended Thinking bills its reasoning inside output tokens,
-    // so its real cost per minute of conversation runs several times above what
-    // a duration estimate can show.
+    // Gemini Live 1 / Live 1 Duplex / Gemini 4 Live per-minute audio rates.
     pricing: { audioInPerSec: 0.005 / 60, audioOutPerSec: 0.018 / 60 },
     available: () => !!(process.env.GEMINI_LIVE_API_KEY || process.env.GOOGLE_API_KEY),
-    create: ({ effort, thinking }) => new GeminiLiveSession(effort ? { effort } : { thinking }),
+    create: ({ effort, thinking, model }) =>
+      new GeminiLiveSession({ ...(effort ? { effort } : { thinking }), ...(model ? { model } : {}) }),
   },
   qwen: {
     id: "qwen",
@@ -204,7 +230,7 @@ export const PROVIDERS: Record<VoiceProviderId, VoiceProviderFactory> = {
     },
     pricing: { audioInPerSec: 0.00189 / 60, audioOutPerSec: 0.0133 / 60 },
     available: () => !!process.env.DASHSCOPE_API_KEY,
-    create: () => new OpenAiShapedRealtimeSession(qwenDialect),
+    create: ({ model }) => new OpenAiShapedRealtimeSession(model ? qwenDialectFor(model) : qwenDialect),
   },
   xai: {
     id: "xai",
@@ -237,7 +263,7 @@ export const PROVIDERS: Record<VoiceProviderId, VoiceProviderFactory> = {
     // Cost is dominated by TTS characters; reported via extraCostUsd instead.
     pricing: { audioInPerSec: 0, audioOutPerSec: 0 },
     available: () => !!process.env.MINIMAX_API_KEY,
-    create: () => new MinimaxComposedSession(),
+    create: ({ model }) => new MinimaxComposedSession(model ? { model } : {}),
   },
   mock: {
     id: "mock",

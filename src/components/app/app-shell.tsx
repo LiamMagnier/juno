@@ -686,28 +686,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               contain: paint, zero layout shift. */}
           <div aria-hidden="true" className="canvas-ambient-glow" data-glow-state={effectiveGlowState} />
 
-          {/* Focus / Canvas Mode reveal pill: minimal, keyboard-accessible
-              escape hatch when the desktop sidebar is smoothly collapsed to 0px. */}
+          {/* Focus / Canvas Mode reveal button: compact icon-only escape hatch
+              anchored inside <main> so it aligns cleanly with headers without overlapping titles. */}
           {inFocus && (
-            <div className="pointer-events-none fixed left-3 top-3 z-toolbar hidden md:block">
+            <div className="pointer-events-none absolute left-3 top-3 z-toolbar hidden md:block">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => exitFocus()}
                     aria-label="Exit focus mode"
                     aria-keyshortcuts={mod === "⌘" ? "Meta+Shift+F" : "Control+Shift+F"}
                     data-focus-exit=""
-                    className="focus-mode-reveal pointer-events-auto h-8 gap-1.5 rounded-full px-2.5 text-ui font-medium hover:bg-surface-3"
+                    className="focus-mode-reveal pointer-events-auto size-8 rounded-full p-0 hover:bg-surface-3"
                   >
                     <PanelLeftOpen className="size-4" aria-hidden="true" />
-                    <span>Exit focus</span>
+                    <span className="sr-only">Exit focus</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right" className="flex items-center gap-1.5">
-                  Restore sidebar
+                  Exit focus
                   <Kbd>{chordLabel(`${mod}⇧F`, mod)}</Kbd>
                 </TooltipContent>
               </Tooltip>

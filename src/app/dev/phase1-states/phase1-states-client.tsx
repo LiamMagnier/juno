@@ -27,7 +27,6 @@ import {
   composerFieldClass,
   composerIconButtonClass,
 } from "@/components/ui/composer-shell";
-import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import "@/components/chat/composer.css";
 
@@ -173,16 +172,16 @@ export function Phase1StatesClient({
         )}
 
         {inFocus && (
-          <div className="pointer-events-none fixed left-3 top-3 z-toolbar hidden md:block">
+          <div className="pointer-events-none absolute left-3 top-3 z-toolbar hidden md:block">
             <Link
               href={`/dev/phase1-states?state=${state}&mode=normal`}
               aria-label="Exit focus mode"
+              title="Exit focus ⌘⇧F"
               data-focus-exit=""
-              className="focus-mode-reveal pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-ui font-medium"
+              className="focus-mode-reveal pointer-events-auto inline-flex size-8 items-center justify-center rounded-full"
             >
               <PanelLeftOpen className="size-4" aria-hidden="true" />
-              <span>Exit focus</span>
-              <Kbd>⌘⇧F</Kbd>
+              <span className="sr-only">Exit focus</span>
             </Link>
           </div>
         )}
@@ -192,7 +191,7 @@ export function Phase1StatesClient({
             <div className="chat-home page-gutter relative isolate">
               <div className="chat-home__greet grid w-full grid-cols-1 grid-rows-1 justify-items-center">
                 <div className="flex w-full max-w-2xl flex-col items-center">
-                  <h1 className="chat-home__title text-balance text-center font-serif font-normal text-foreground">
+                  <h1 className="chat-home__title text-balance text-center font-sans font-medium text-foreground">
                     What’s next, <span>Liam</span>?
                   </h1>
                 </div>

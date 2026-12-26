@@ -20,8 +20,10 @@ import {
   VOICE_HISTORY_MAX_TOTAL_CHARS,
   VOICE_HISTORY_MAX_TURN_CHARS,
   VOICE_HISTORY_MAX_TURNS,
+  VOICE_PROVIDER_MODELS,
   VOICE_PROVIDERS,
   voiceModelLabel,
+  voiceProviderForModel,
 } from "@/lib/voice-relay-protocol";
 import type { ClientAttachment } from "@/types/chat";
 import {
@@ -298,6 +300,9 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
    */
   const [openaiEffort, writeOpenaiEffort] = useUiPref("voiceEffort");
   const [geminiEffort, writeGeminiEffort] = useUiPref("voiceGeminiEffort");
+  const [voiceModelPref, writeVoiceModelPref] = useUiPref("voiceModel");
+  const selectedModelRef = React.useRef<string>(voiceModelPref);
+  selectedModelRef.current = voiceModelPref;
   /** Each dial provider's own remembered rung: OpenAI's opens at High, Gemini's at Low. */
   const effortsRef = React.useRef<Partial<Record<VoiceProviderId, VoiceReasoningEffort>>>({});
   effortsRef.current = { openai: openaiEffort, gemini: geminiEffort };
@@ -1273,11 +1278,16 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
         // Do not present it as available when that channel does not exist.
         if (avail && !speechRef.current.supported) avail.minimax = false;
         if (avail) setAvailability(avail);
-        let target = initialProvider ?? provider;
+        const prefModel = selectedModelRef.current;
+        const prefProvider = voiceProviderForModel(prefModel);
+        let target = initialProvider ?? prefProvider ?? provider;
+        let requestedModel =
+          prefProvider === target && prefModel ? prefModel : VOICE_PROVIDER_MODELS[target];
         if (avail && avail[target] === false) {
           const fallback = VOICE_PROVIDERS.find((candidate) => avail[candidate]);
           if (!fallback) throw new Error("No compatible realtime voice provider is available in this browser.");
           target = fallback;
+          requestedModel = VOICE_PROVIDER_MODELS[fallback];
         }
 
         playCtxRef.current = playContext;
@@ -1342,6 +1352,7 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
             JSON.stringify({
               type: "session.start",
               provider: target,
+              ...(requestedModel && requestedModel !== "mock" ? { model: requestedModel } : {}),
               thinking: thinkingRef.current,
               effort: (sentEffortRef.current = effortsRef.current[target]),
               history: boundVoiceHistory([...historyRef.current, ...voiceHistory]),
@@ -1406,8 +1417,21 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
    * and goes through the same one here rather than a second copy of it.
    */
   const switchTo = React.useCallback(
-    (next: VoiceProviderId, nextThinking: boolean, nextEffort: VoiceReasoningEffort | undefined = effortsRef.current[next]) => {
-      if (next === provider && nextThinking === thinkingRef.current && nextEffort === sentEffortRef.current) return;
+    (
+      next: VoiceProviderId,
+      nextThinking: boolean,
+      nextEffort: VoiceReasoningEffort | undefined = effortsRef.current[next],
+      nextModel?: string
+    ) => {
+      const targetModel = nextModel ?? (next === provider ? (modelRef.current ?? VOICE_PROVIDER_MODELS[next]) : VOICE_PROVIDER_MODELS[next]);
+      if (
+        next === provider &&
+        nextThinking === thinkingRef.current &&
+        nextEffort === sentEffortRef.current &&
+        targetModel === (modelRef.current ?? selectedModelRef.current)
+      ) {
+        return;
+      }
       providerEpochRef.current += 1;
       // A stream belongs to the provider that accepted it. Stop it before a
       // switch so a provider without screen support never leaves an invisible
@@ -1421,6 +1445,10 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
       providerTurnActiveRef.current = false;
       setAssistantSpeaking(false);
       setProvider(next);
+      if (nextModel && next !== "mock") {
+        selectedModelRef.current = nextModel;
+        writeVoiceModelPref(nextModel);
+      }
       // Capabilities are NOT cleared here. Every row in the call menu is gated
       // on them, so blanking them mid-switch removes the control that undoes a
       // switch — which is exactly the control you need when the new session is
@@ -1440,16 +1468,28 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
       if (statusRef.current === "live") {
         statusRef.current = "connecting";
         setStatus("connecting");
-        send({ type: "session.switch", provider: next, thinking: nextThinking, effort: nextEffort });
+        send({
+          type: "session.switch",
+          provider: next,
+          ...(targetModel && targetModel !== "mock" ? { model: targetModel } : {}),
+          thinking: nextThinking,
+          effort: nextEffort,
+        });
       } else {
         void start(next);
       }
     },
-    [flushPlayback, provider, sealTranscript, stopScreenShare, start]
+    [flushPlayback, provider, sealTranscript, stopScreenShare, start, writeVoiceModelPref]
   );
 
   const switchProvider = React.useCallback(
-    (next: VoiceProviderId) => switchTo(next, thinkingRef.current),
+    (next: VoiceProviderId) => switchTo(next, thinkingRef.current, effortsRef.current[next], VOICE_PROVIDER_MODELS[next]),
+    [switchTo]
+  );
+
+  const switchModel = React.useCallback(
+    (nextProvider: VoiceProviderId, nextModelId: string) =>
+      switchTo(nextProvider, thinkingRef.current, effortsRef.current[nextProvider], nextModelId),
     [switchTo]
   );
 
@@ -1810,6 +1850,8 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
     error,
     notice,
     model,
+    /** The caller's selected voice model (confirmed live model or persisted device preference). */
+    selectedModel: model ?? voiceModelPref,
     /** The delegate the relay confirmed for this call (model, effort, web search). */
     delegate,
     /**
@@ -1843,6 +1885,7 @@ export function useRealtimeVoice(opts: { defaultProvider?: VoiceProviderId } = {
     retry,
     end,
     switchProvider,
+    switchModel,
     setThinking,
     setEffort,
     interrupt,

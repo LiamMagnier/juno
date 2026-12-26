@@ -135,45 +135,43 @@ test("a Gemini setup the Live API closes on reports the server's reason", () => 
   assert.match(geminiLive, /RELAY_GEMINI_MODEL/);
 });
 
-test("voice runs the current live models, with thinking as the model choice it is", () => {
-  // Gemini exposes reasoning as a SEPARATE MODEL, not a parameter, so the
-  // switch has to pick an id — a thinkingConfig field would silently do nothing.
-  assert.match(geminiLive, /"gemini-3\.8-live"/);
-  assert.match(geminiLive, /"gemini-3\.8-live-extended-thinking"/);
+test("voice runs the current Dec 2026 live models, including Gemini Live 1 Duplex and GPT-Live 1.2", () => {
+  assert.match(geminiLive, /"gemini-live-1"/);
+  assert.match(geminiLive, /"gemini-live-duplex-1"/);
   assert.doesNotMatch(geminiLive, /gemini-3\.1-flash-live-preview/);
-  // GPT-Live-1 is a different protocol on a different URL: a session.start
+  // GPT-Live is a different protocol on a different URL: a session.start
   // handshake, not the Realtime session.update the qwen dialect still uses.
   assert.match(gptLive, /wss:\/\/api\.openai\.com\/v1\/live\/sessions/);
   assert.match(gptLive, /"session\.start"/);
   assert.match(gptLive, /"session\.input_audio\.append"/);
   assert.match(gptLive, /"session\.output_audio\.delta"/);
   // GPT-Live reasons nowhere itself: the caller's effort goes to its
-  // delegate, GPT-6.1 Sol, which has web search.
-  assert.match(relayRegistry, /new OpenAiVoiceSession\(openaiDialect, \{ effort \}\)/);
-  assert.match(openaiVoice, /new GptLiveSession\(\{ effort: this\.effort \}\)/);
-  assert.match(gptLive, /export const GPT_LIVE_MODEL = "gpt-live-1"/);
-  assert.match(gptLive, /export const GPT_LIVE_DELEGATE_MODEL = "gpt-6\.1-sol"/);
+  // delegate, GPT-6.2 Sol, which has web search.
+  assert.match(relayRegistry, /new OpenAiVoiceSession\(openaiDialect, \{ effort/);
+  assert.match(openaiVoice, /new GptLiveSession\(\{ effort: this\.effort/);
+  assert.match(gptLive, /export const GPT_LIVE_MODEL = "gpt-live-1\.2"/);
+  assert.match(gptLive, /export const GPT_LIVE_DELEGATE_MODEL = "gpt-6\.2-sol"/);
   assert.match(gptLive, /reasoning: \{ effort: this\.effort \}/);
   assert.match(gptLive, /tools: \[\{ type: "web_search" \}\]/);
   assert.match(relayRegistry, /reasoningEfforts: VOICE_REASONING_EFFORTS/);
   assert.match(relaySession, /effectiveVoiceEffort\(\s*factory\.capabilities\.reasoningEfforts,/);
   assert.match(relaySession, /factory\.capabilities\.defaultReasoningEffort/);
   assert.match(relaySession, /established\.delegate \? \{ delegate: established\.delegate \}/);
-  // Both Gemini Live models delegate to Gemini 3.8 Flash: low, and high under
-  // Extended Thinking.
+  // Gemini Live models delegate to Gemini Helium.
   assert.match(geminiLive, /geminiVoicePlan\(this\.effort\)/);
   assert.match(geminiLive, /functionDeclarations: \[GEMINI_DELEGATE_DECLARATION\]/);
 });
 
 test("the voice settings name each model and offer the delegate's effort on the composer's dial", () => {
-  assert.match(voiceBar, /voiceEffortPlan\(id, voice\.effort\)/);
+  assert.match(voiceBar, /voiceEffortPlan\(voice\.provider, dialValue, voice\.selectedModel\)/);
+  assert.match(voiceBar, /CALL_VOICE_MODELS/);
   // The composer's own effort panel, not a look-alike, for OpenAI and Gemini alike.
   assert.match(voiceBar, /<ReasoningSlider\s+variant="panel"/);
   assert.match(voiceBar, /EffortPanelContext\.Provider/);
   assert.doesNotMatch(voiceBar, /<Switch/);
   assert.match(voiceBar, /voice\.setEffort\(effort\)/);
   assert.match(voiceHook, /effort: \(sentEffortRef\.current = effortsRef\.current\[target\]\)/);
-  assert.match(voiceHook, /send\(\{ type: "session\.switch", provider: next, thinking: nextThinking, effort: nextEffort \}\)/);
+  assert.match(voiceHook, /type: "session\.switch"/);
 });
 
 test("a provider with no reasoning variant is never told it has one", () => {

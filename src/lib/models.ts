@@ -424,26 +424,12 @@ const CURATED: ModelInfo[] = [
   def({ provider: "openai", id: "gpt-5.5-pro", name: "GPT-5.5 Pro", family: "gpt-pro", status: "current", released: "2026-04", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_050_000, api: "responses", description: "OpenAI's most thorough reasoner: slow, expensive, extremely capable (Responses API)." }),
   def({ provider: "openai", id: "gpt-5.4", name: "GPT-5.4", family: "gpt-value", status: "legacy", released: "2026-03", minPlan: "PRO", vision: true, cost: 2, contextWindow: 1_050_000, description: "Previous affordable frontier tier." }),
   def({ provider: "openai", id: "gpt-5.4-mini", name: "GPT-5.4 Mini", family: "gpt-mini", status: "current", released: "2026-03", minPlan: "FREE", vision: true, cost: 1, contextWindow: 400_000, description: "OpenAI's strongest mini: fast, cheap coding and subagents." }),
-  // Deprecated 2026-10-01; shutdown 2027-04-01, replacement gpt-6-luna.
-  def({ provider: "openai", id: "gpt-5.4-nano", name: "GPT-5.4 Nano", family: "gpt-nano", status: "deprecated", released: "2026-03", minPlan: "FREE", vision: true, cost: 1, contextWindow: 400_000, description: "Cheapest, lowest-latency tier for high-volume simple tasks.", deprecationNote: "Retires Apr 1, 2027. Use GPT-6 Luna", retiresOn: "2027-04-01", replacedBy: "openai:gpt-6-luna" }),
-  // Responses only (chat/completions 404s). Effort low|medium|high|xhigh — the
-  // page lists no `none`. Deprecated 2026-10-01; shutdown 2027-04-01, the
-  // page names gpt-6-sol, whose current successor is GPT-6.1 Sol.
-  def({ provider: "openai", id: "gpt-5.3-codex", name: "GPT-5.3 Codex", family: "gpt-codex", status: "deprecated", released: "2026-04", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 400_000, api: "responses", description: "Codex-tuned model for long-running coding, refactors, and agent loops.", deprecationNote: "Retires Apr 1, 2027. Use GPT-6.2 Sol", retiresOn: "2027-04-01", replacedBy: "openai:gpt-6.2-sol" }),
   // Responses only. Effort medium(default)|high|xhigh.
   def({ provider: "openai", id: "gpt-5.4-pro", name: "GPT-5.4 Pro", family: "gpt-pro", status: "legacy", released: "2026-03", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_050_000, api: "responses", description: "Previous Pro reasoning model (Responses API)." }),
   def({ provider: "openai", id: "gpt-5.2", name: "GPT-5.2", family: "gpt", status: "legacy", released: "2025-12", minPlan: "PRO", vision: true, cost: 2, contextWindow: 400_000, description: "Previous frontier GPT model with configurable reasoning." }),
   def({ provider: "openai", id: "gpt-5.2-pro", name: "GPT-5.2 Pro", family: "gpt-pro", status: "legacy", released: "2025-12", minPlan: "PRO", vision: true, cost: 3, contextWindow: 400_000, api: "responses", description: "Older Pro reasoning model (Responses API)." }),
-  // gpt-5.2-codex, gpt-5.1-codex and gpt-5.1-codex-mini removed: shut down
-  // 2026-07-23 (deprecations page, 2026-04-22 notice). See RETIRED_MODELS.
-  // Deprecated 2026-10-01; shutdown 2027-04-01, the page names gpt-6-sol.
-  def({ provider: "openai", id: "gpt-5.1", name: "GPT-5.1", family: "gpt", status: "deprecated", released: "2025-11", minPlan: "PRO", vision: true, cost: 2, contextWindow: 400_000, description: "Previous coding and agentic GPT model with configurable reasoning.", deprecationNote: "Retires Apr 1, 2027. Use GPT-6.2 Sol", retiresOn: "2027-04-01", replacedBy: "openai:gpt-6.2-sol" }),
-  // gpt-5, gpt-5-mini and o3 retired 2026-12-11; moved to RETIRED_MODELS below.
-  // OpenAI's deprecations page (notice dated 2026-10-14, read 2026-10-18):
-  // gpt-4o-2024-08-06 (the snapshot behind the `gpt-4o` alias), 2024-11-20 and
-  // gpt-4o-mini-2024-07-18 shut down Jan 14, 2027, replacement gpt-6-luna.
-  def({ provider: "openai", id: "gpt-4o", name: "GPT-4o", family: "gpt-4o", status: "deprecated", released: "2024-05", minPlan: "FREE", vision: true, cost: 2, contextWindow: 128_000, description: "Classic multimodal GPT-4o.", deprecationNote: "Retires Jan 14, 2027. Use GPT-6 Luna", retiresOn: "2027-01-14", replacedBy: "openai:gpt-6-luna" }),
-  def({ provider: "openai", id: "gpt-4o-mini", name: "GPT-4o Mini", family: "gpt-4o-mini", status: "deprecated", released: "2024-07", minPlan: "FREE", vision: true, cost: 1, contextWindow: 128_000, description: "Small GPT-4o tier.", deprecationNote: "Retires Jan 14, 2027. Use GPT-6 Luna", retiresOn: "2027-01-14", replacedBy: "openai:gpt-6-luna" }),
+  // gpt-5.4-nano, gpt-5.3-codex, gpt-5.1, gpt-5, gpt-5-mini, o3, gpt-4o, gpt-4o-mini
+  // and retired codex snapshots are in RETIRED_MODELS below so no deprecated models appear in pickers.
 
   // —— Google ——
   // Gemini Helium (GA 2026-12, ai.google.dev/gemini-api/docs/models/gemini-helium):
@@ -460,20 +446,9 @@ const CURATED: ModelInfo[] = [
   def({ provider: "google", id: "gemini-3.6-flash", name: "Gemini 3.6 Flash", family: "flash", status: "legacy", released: "2026-07", minPlan: "FREE", vision: true, cost: 2, contextWindow: 1_048_576, description: "Earlier Flash generation." }),
   def({ provider: "google", id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro", family: "pro", status: "current", released: "2026-02", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_048_576, description: "Deep-reasoning Pro tier (preview): 3.5 Flash now edges it on most benchmarks." }),
   def({ provider: "google", id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", family: "flash-lite", status: "current", released: "2026-07", minPlan: "FREE", vision: true, reasoning: true, cost: 1, contextWindow: 1_048_576, description: "Fastest of the 3.5 line: high-volume subagents, document parsing, 1M context." }),
-  // Google's deprecations page: shutdown 2027-05-07, replacement 3.5 Flash-Lite.
-  def({ provider: "google", id: "gemini-3.1-flash-lite", name: "Gemini 3.1 Flash-Lite", family: "flash-lite", status: "deprecated", released: "2026-05", minPlan: "FREE", vision: true, cost: 1, contextWindow: 1_048_576, description: "High-volume, low-latency, cost-sensitive tier.", deprecationNote: "Retires May 7, 2027. Use Gemini 3.5 Flash-Lite", retiresOn: "2027-05-07", replacedBy: "google:gemini-3.5-flash-lite" }),
   def({ provider: "google", id: "gemini-3-flash-preview", name: "Gemini 3 Flash", family: "flash", status: "legacy", released: "2025-12", minPlan: "FREE", vision: true, cost: 1, contextWindow: 1_048_576, description: "Previous Flash generation (preview), superseded by Gemini 3.6 Flash." }),
-  // Google's deprecations page (2026-10-04) gives gemini-2.5-pro NO shutdown
-  // date; the "Oct 16, 2026" this row carried is not on it. The models page
-  // does restrict the whole 2.5 line to prior users ("For new projects, use
-  // 3.5 Flash-Lite or 3.8 Flash") — the same gate that 404s gemini-2.5-flash
-  // for new keys — so it stays deprecated, without an invented retirement.
-  def({ provider: "google", id: "gemini-2.5-pro", name: "Gemini 2.5 Pro", family: "pro", status: "deprecated", released: "2025-06", minPlan: "PRO", vision: true, cost: 3, contextWindow: 1_048_576, description: "2.5-generation Pro.", deprecationNote: "Limited to existing Gemini 2.5 users; no shutdown date announced. Use Gemini 3.1 Pro" }),
-  // gemini-2.5-flash removed — ListModels still lists it, but EVERY call returns
-  // 404 "This model models/gemini-2.5-flash is no longer available to new
-  // users." (reproduced natively and through the compat shim). It was also the
-  // only Gemini model the old caps marked canDisable:true, i.e. Juno's sole
-  // advertised Gemini "Instant" was on an unreachable model. See RETIRED_MODELS.
+  // Deprecated Gemini models (gemini-3.1-flash-lite, gemini-2.5-pro, gemini-2.5-flash)
+  // live in RETIRED_MODELS below so no deprecated models appear in pickers.
 
   // —— Meta · Muse —— (provider recommissioned 2026-08-06)
   // The Llama API (llama.developer.meta.com) is still gone as of 2026-07-06 and
@@ -608,14 +583,20 @@ const CURATED: ModelInfo[] = [
   // DeepSeek points the unversioned alias at the current Flash generation the
   // way `deepseek-chat` used to work, and the version appears only in the
   // product name. Getting this wrong is a 404 on every message.
-  // `deepseek-flash` now serves the DeepSeek-V4.1-Flash-1017 snapshot
-  // (api-docs.deepseek.com/updates, 2026-10-17: pricing and API calling
+  // `deepseek-flash` serves the DeepSeek-V4.1-Flash (1214) build
+  // (api-docs.deepseek.com/updates, Dec 14, 2026: pricing and API calling
   // unchanged). DeepSeek publishes no pinned snapshot id, so the alias stays
   // the row; V4 Pro is the 0813 GA build under `deepseek-v4-pro`.
-  def({ provider: "deepseek", id: "deepseek-flash", name: "DeepSeek V4.1 Flash", family: "v4-flash", status: "current", released: "2026-09", minPlan: "FREE", vision: true, cost: 1, contextWindow: 1_048_576, reasoning: true, description: "Sparse MoE on a 552B backbone: a 1M window, 384K of output, image input, and the cheapest frontier tier there is." }),
+  def({ provider: "deepseek", id: "deepseek-flash", name: "DeepSeek V4.1 Flash", family: "v4-flash", status: "current", released: "2026-12", minPlan: "FREE", vision: true, cost: 1, contextWindow: 1_048_576, reasoning: true, description: "DeepSeek V4.1 Flash (1214): sparse MoE on a 552B backbone with a 1M window, 384K of output, image input, and the cheapest frontier tier." }),
   def({ provider: "deepseek", id: "deepseek-v4-pro", name: "DeepSeek V4 Pro", family: "v4-pro", status: "current", released: "2026-04", minPlan: "PRO", cost: 2, contextWindow: 1_000_000, description: "DeepSeek flagship: hardest reasoning and complex agent tasks." }),
 
   // —— Mistral ——
+  // Mistral 5 Flash & Nano (released Dec 2026, docs.mistral.ai):
+  // Flash (422B total / 24B active MoE) is Mistral's flagship for coding and
+  // agentic work; Nano (95B total / 7B active MoE) is the fast low-cost tier.
+  // Both carry 1M context, native vision, and adjustable reasoning_effort.
+  def({ provider: "mistral", id: "mistral-5-flash", name: "Mistral 5 Flash", family: "mistral-5-flash", status: "current", released: "2026-12", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Mistral's 422B/24B MoE flagship for coding, multimodal reasoning, and long-horizon agentic work." }),
+  def({ provider: "mistral", id: "mistral-5-nano", name: "Mistral 5 Nano", family: "mistral-5-nano", status: "current", released: "2026-12", minPlan: "FREE", vision: true, reasoning: true, cost: 1, contextWindow: 1_000_000, description: "Mistral's fast 95B/7B MoE low-cost tier: multimodal reasoning and tool use with 1M context." }),
   def({ provider: "mistral", id: "mistral-medium-latest", name: "Mistral Medium 3.5", family: "medium", status: "current", released: "2026-04", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 262_144, description: "Mistral's frontier multimodal model: agentic work with reasoning effort." }),
   // Mistral Large 4 (owner-approved 2026-10-10), read 2026-10-10 from
   // docs.mistral.ai/models/mistral-large-4-0: API names `mistral-large-4` and
@@ -716,6 +697,9 @@ const CURATED: ModelInfo[] = [
   // Qwen rows marked agenticTools:false have Function Calling "Unsupported" in
   // the Singapore (international) region their model pages list.
   def({ provider: "qwen", id: "qwen4-max", name: "Qwen4 Max", family: "qwen-max", status: "current", released: "2026-11", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_000_000, description: "Alibaba’s multimodal flagship for coding, office work, and tool use." }),
+  // Qwen4 35B A3B (released Dec 2026): Apache 2.0 open-weight MoE (35B total / 3B active),
+  // 1M context, native vision, hybrid reasoning with reasoning_effort, function calling.
+  def({ provider: "qwen", id: "qwen4-35b-a3b", name: "Qwen4 35B A3B", family: "qwen4-open", status: "current", released: "2026-12", minPlan: "FREE", vision: true, reasoning: true, cost: 1, contextWindow: 1_000_000, description: "Alibaba's Apache 2.0 open-weight MoE (35B/3B active): fast multimodal hybrid reasoning and tool use with 1M context." }),
   def({ provider: "qwen", id: "qwen3.8-max", name: "Qwen3.8 Max", family: "qwen-max", status: "legacy", released: "2026-08", minPlan: "PRO", vision: true, reasoning: true, cost: 3, contextWindow: 1_000_000, description: "Previous Qwen Max model, superseded by Qwen4 Max." }),
   def({ provider: "qwen", id: "qwen3.7-max", name: "Qwen3.7 Max", family: "qwen-max", status: "legacy", released: "2026-05", minPlan: "PRO", reasoning: true, cost: 3, contextWindow: 1_000_000, description: "Previous Max flagship: strong reasoning served extremely fast (~190 tok/s). Standard Model Studio pay-as-you-go API." }),
   def({ provider: "qwen", id: "qwen3.7-plus", name: "Qwen3.7 Plus", family: "qwen-plus", status: "current", released: "2026-05", minPlan: "PRO", vision: true, reasoning: true, cost: 2, contextWindow: 1_000_000, description: "Balanced multimodal hybrid-thinking model with 1M context." }),
@@ -780,25 +764,18 @@ const GENERATIVE: ModelInfo[] = [
   def({ provider: "openai", id: "gpt-image-2.6-flare", name: "GPT Image 2.6 Flare", family: "gpt-image-fast", status: "current", released: "2026-11", modality: "image", minPlan: "PRO", cost: 2, description: "OpenAI's newest fast image model, built for quick iteration." }),
   def({ provider: "openai", id: "gpt-image-2.5-sunburst", name: "GPT Image 2.5 Sunburst", family: "gpt-image", status: "legacy", released: "2026-09", modality: "image", minPlan: "PRO", cost: 3, description: "Precision-first: the highest quality and the most control over an edit." }),
   def({ provider: "openai", id: "gpt-image-2.5-flare", name: "GPT Image 2.5 Flare", family: "gpt-image-fast", status: "legacy", released: "2026-09", modality: "image", minPlan: "PRO", cost: 2, description: "The everyday default: GPT Image 2 quality at half the latency." }),
-  def({ provider: "openai", id: "gpt-image-2", name: "GPT Image 2", family: "gpt-image", status: "deprecated", released: "2026-05", modality: "image", minPlan: "PRO", cost: 3, deprecationNote: "Retires Feb 10, 2027. Use GPT Image 2.6 Sunburst", retiresOn: "2027-02-10", replacedBy: "openai:gpt-image-2.6-sunburst", description: "OpenAI's state-of-the-art image generation and editing." }),
-  // gpt-image-1-mini and gpt-image-1.5 retired 2026-12-01; moved to RETIRED_MODELS below.
+  // gpt-image-2, gpt-image-1-mini and gpt-image-1.5 moved to RETIRED_MODELS below.
+  // Nano Banana 3 (Dec 2026): Google's flagship creative image model with native
+  // alpha transparency, layer decomposition, 4K output and multi-turn editing.
+  def({ provider: "google", id: "gemini-nano-banana-3", name: "Nano Banana 3", family: "gemini-image-3", status: "current", released: "2026-12", modality: "image", minPlan: "PRO", cost: 3, description: "Google's most precise creative image model: native alpha transparency, layer decomposition, 4K and multi-turn editing." }),
   def({ provider: "google", id: "gemini-3-pro-image", name: "Nano Banana Pro", family: "gemini-image-pro", status: "current", released: "2025-11", modality: "image", minPlan: "PRO", cost: 3, description: "Premium image generation: complex composition, text rendering, 4K." }),
   // Nano Banana 2.1 (owner-approved 2026-10-10), read 2026-10-10 from
   // ai.google.dev/gemini-api/docs/models/gemini-nano-banana-2.1 and the
   // pricing page: "an update to Nano Banana 2", 1K / 2K / 4K (default 1K),
   // up to 14 reference images, Search grounding, text/image/video/PDF in.
-  // $0.0336 a 1K image, $0.0504 2K, $0.113 4K (spend.ts). It takes Nano
-  // Banana 2's place in the family, which steps down to legacy and stays
-  // callable; Google's deprecations page names 2.1 as Imagen 4's replacement.
+  // $0.0336 a 1K image, $0.0504 2K, $0.113 4K (spend.ts).
   def({ provider: "google", id: "gemini-nano-banana-2.1", name: "Nano Banana 2.1", family: "gemini-image-flash", status: "current", released: "2026-10", modality: "image", minPlan: "PRO", cost: 2, description: "Google's Flash image model: sharper text and layouts, 1K to 4K, up to 14 references, Search grounding." }),
-  // Deprecated Oct 6, 2026 (Gemini API changelog, read 2026-10-18). Google's
-  // deprecations page names gemini-nano-banana-2.1 as the replacement and says
-  // "No shutdown date announced" (saved 2026-10-10; the nightly models:sync of
-  // 2026-10-25 read the live page and found no date either). So: deprecated
-  // with a note, and no retiresOn or replacedBy, which only mean something
-  // together (validate:models). models:sync writes both the day Google
-  // publishes a date; until then the model stays callable as itself.
-  def({ provider: "google", id: "gemini-3.1-flash-image", name: "Nano Banana 2", family: "gemini-image-flash", status: "deprecated", released: "2026-04", modality: "image", minPlan: "PRO", cost: 2, description: "Workhorse image generation: 4K, references, Search grounding.", deprecationNote: "Deprecated by Google. Use Nano Banana 2.1" }),
+  // gemini-3.1-flash-image (Nano Banana 2) deprecated by Google and moved to RETIRED_MODELS below.
   def({ provider: "google", id: "gemini-3.1-flash-lite-image", name: "Nano Banana 2 Lite", family: "gemini-image-lite", status: "current", released: "2026-04", modality: "image", minPlan: "FREE", cost: 1, description: "Fastest, cheapest image generation for rapid ideation." }),
   def({ provider: "xai", id: "grok-imagine-image-2.0", name: "Grok Imagine 2.0", family: "imagine-image-2", status: "current", released: "2026-08", modality: "image", minPlan: "PRO", cost: 2, description: "xAI's latest image generation and editing model." }),
   // xAI's May 15 retirement guide: "On November 2, 2026, grok-imagine-image-
@@ -851,10 +828,13 @@ const GENERATIVE: ModelInfo[] = [
   // endpoint and xaiAdapter (prefix-matched in video-gen.ts) as 1.5. No
   // release date is published (model page, release notes), so none is set.
   def({ provider: "xai", id: "grok-imagine-video-1.5-lite", name: "Grok Imagine Video 1.5 Lite", family: "imagine-video-15-lite", status: "current", modality: "video", minPlan: "MAX", cost: 1, description: "Cheapest Grok video tier: text or image to video, up to 1080p, from $0.02 a second." }),
+  def({ provider: "xai", id: "grok-imagine-video-2.0", name: "Grok Imagine Video 2.0", family: "imagine-video-2", status: "current", released: "2026-12", modality: "video", minPlan: "MAX", cost: 3, description: "xAI's flagship video generation and animation model built on the Imagine 2.0 architecture with native audio." }),
   def({ provider: "xai", id: "grok-imagine-video-1.5", name: "Grok Imagine Video 1.5", family: "imagine-video-15", status: "current", released: "2026-06", modality: "video", minPlan: "MAX", cost: 3, description: "Higher-fidelity 720p video with native audio ($0.08/s), GA June 2026." }),
-  def({ provider: "seedance", id: "dreamina-seedance-2-5-260628", name: "Seedance 2.5", family: "seedance", status: "current", released: "2026-07", modality: "video", minPlan: "MAX", cost: 3, description: "4 to 30s at 24fps with synchronized audio, from up to 50 reference assets." }),
+  def({ provider: "seedance", id: "dreamina-seedance-2-6-261215", name: "Seedance 2.6", family: "seedance", status: "current", released: "2026-12", modality: "video", minPlan: "MAX", cost: 3, description: "ByteDance's flagship video model: 4 to 30s multi-shot generation and editing up to 4K with synchronized audio." }),
+  def({ provider: "seedance", id: "dreamina-seedance-2-6-flash-261215", name: "Seedance 2.6 Flash", family: "seedance-fast", status: "current", released: "2026-12", modality: "video", minPlan: "MAX", cost: 2, description: "Faster, lower-cost Seedance 2.6 tier with synchronized audio." }),
+  def({ provider: "seedance", id: "dreamina-seedance-2-5-260628", name: "Seedance 2.5", family: "seedance", status: "legacy", released: "2026-07", modality: "video", minPlan: "MAX", cost: 3, description: "4 to 30s at 24fps with synchronized audio, from up to 50 reference assets." }),
   def({ provider: "seedance", id: "dreamina-seedance-2-0-260128", name: "Seedance 2.0", family: "seedance", status: "legacy", released: "2026-01", modality: "video", minPlan: "MAX", cost: 3, description: "ByteDance flagship: multimodal references, native audio, up to 4K." }),
-  def({ provider: "seedance", id: "dreamina-seedance-2-0-fast-260128", name: "Seedance 2.0 Fast", family: "seedance-fast", status: "current", released: "2026-01", modality: "video", minPlan: "MAX", cost: 2, description: "Faster, cheaper Seedance 2.0 tier." }),
+  def({ provider: "seedance", id: "dreamina-seedance-2-0-fast-260128", name: "Seedance 2.0 Fast", family: "seedance-fast", status: "legacy", released: "2026-01", modality: "video", minPlan: "MAX", cost: 2, description: "Faster, cheaper Seedance 2.0 tier." }),
   def({ provider: "seedance", id: "dreamina-seedance-2-0-mini-260615", name: "Seedance 2.0 Mini", family: "seedance-mini", status: "current", released: "2026-06", modality: "video", minPlan: "MAX", cost: 1, description: "Cheapest Seedance 2.0 tier: 480p or 720p, 4 to 15s, with sound." }),
   def({ provider: "seedance", id: "seedance-1-5-pro-251215", name: "Seedance 1.5 Pro", family: "seedance", status: "legacy", released: "2025-12", modality: "video", minPlan: "MAX", cost: 3, description: "First Seedance with synchronized audio." }),
   def({ provider: "seedance", id: "seedance-1-0-pro-250528", name: "Seedance 1.0 Pro", family: "seedance", status: "legacy", released: "2025-05", modality: "video", minPlan: "MAX", cost: 3, description: "Silent-video generation, two generations back." }),
@@ -913,10 +893,9 @@ const UNAVAILABLE_IDS = new Set(UNAVAILABLE);
 export const CURATED_CHAT_MODELS: readonly ModelInfo[] = CURATED;
 export const CURATED_GEN_MODELS: readonly ModelInfo[] = GENERATIVE;
 
-// Same retirement rule as MODEL_LIST: an image or video model the provider has
-// switched off is not an option either, and /api/generate has no reroute to
-// save it — the request just fails.
-export const GEN_MODELS: ModelInfo[] = GENERATIVE.filter((m) => !UNAVAILABLE_IDS.has(m.id) && !hasRetired(m));
+// Same retirement & deprecation rule as MODEL_LIST: an image, video or audio
+// model the provider has deprecated or switched off is removed from user pickers.
+export const GEN_MODELS: ModelInfo[] = GENERATIVE.filter((m) => !UNAVAILABLE_IDS.has(m.id) && !hasRetired(m) && m.status !== "deprecated");
 
 /**
  * How a provider's image models can edit an existing image (client-safe —
@@ -1106,6 +1085,16 @@ export const RETIRED_MODELS: Record<string, ModelId> = {
   "openai:gpt-5-mini": "openai:gpt-6.1-terra", // retired 2026-12-11
   "openai:o3": "openai:gpt-6.2-sol", // retired 2026-12-11
   "google:gemini-4-argon": "google:gemini-4-carbon", // deprecated & auto-routed 2026-12-15
+  // Deprecated models removed from user-facing pickers — stored threads migrate cleanly.
+  "openai:gpt-5.4-nano": "openai:gpt-6-luna",
+  "openai:gpt-5.3-codex": "openai:gpt-6.2-sol",
+  "openai:gpt-5.1": "openai:gpt-6.2-sol",
+  "openai:gpt-4o": "openai:gpt-6-luna",
+  "openai:gpt-4o-mini": "openai:gpt-6-luna",
+  "openai:gpt-image-2": "openai:gpt-image-2.6-sunburst",
+  "google:gemini-3.1-flash-lite": "google:gemini-3.5-flash-lite",
+  "google:gemini-2.5-pro": "google:gemini-3.1-pro-preview",
+  "google:gemini-3.1-flash-image": "google:gemini-nano-banana-2.1",
 };
 
 /** Ids whose retirement date has passed, mapped to what replaces them. */
@@ -1162,7 +1151,7 @@ export const MODELS: Record<string, ModelInfo> = Object.fromEntries(
 // a choice. They stay in `MODELS` above so a stored id still resolves — and
 // `migrateModelId` sends it to the replacement.
 export const MODEL_LIST: ModelInfo[] = [
-  ...CURATED.filter((m) => !UNAVAILABLE_IDS.has(m.id) && !hasRetired(m)),
+  ...CURATED.filter((m) => !UNAVAILABLE_IDS.has(m.id) && !hasRetired(m) && m.status !== "deprecated"),
 ];
 
 /** Every registered model grouped by provider, newest release first (undated

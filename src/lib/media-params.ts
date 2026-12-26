@@ -626,10 +626,10 @@ function geminiOmni(modelId: string, maxSeconds: 10 | 15): MediaCapabilities {
 // Per-model resolutions come from each model page's "pricing per second based
 // on resolution" table (docs.x.ai/developers/models/<id>, 2026-10-04): classic
 // 480p/720p, 1.5 and 1.5 Lite 480p/720p/1080p.
-type GrokVideoVariant = "classic" | "1.5" | "1.5-lite";
+type GrokVideoVariant = "classic" | "1.5" | "1.5-lite" | "2.0";
 
 function grokVideo(modelId: string, variant: GrokVideoVariant): MediaCapabilities {
-  const is15 = variant === "1.5";
+  const hasAudioToggle = variant === "1.5" || variant === "2.0";
   const options: Partial<Record<MediaParamKey, MediaOption>> = {
     aspect: {
       kind: "select",
@@ -643,13 +643,13 @@ function grokVideo(modelId: string, variant: GrokVideoVariant): MediaCapabilitie
       label: "Resolution",
       field: "resolution",
       default: "480p",
-      // "1080p is supported on grok-imagine-video-1.5 for text-to-video and
+      // "1080p is supported on grok-imagine-video-1.5 / 2.0 for text-to-video and
       // image-to-video"; 1.5 Lite prices 1080p too, so it takes the same three.
       choices: resolutions(variant === "classic" ? ["480p", "720p"] : ["480p", "720p", "1080p"], {}),
     },
     durationSec: { kind: "range", label: "Length", field: "duration", min: 1, max: 15, step: 1, unit: "s", default: 8 },
   };
-  if (is15) {
+  if (hasAudioToggle) {
     options.audio = { kind: "toggle", label: "Sound", field: "generate_audio", default: true };
   }
   return {
@@ -662,10 +662,10 @@ function grokVideo(modelId: string, variant: GrokVideoVariant): MediaCapabilitie
       "https://docs.x.ai/developers/rest-api-reference/inference/videos",
       `https://docs.x.ai/developers/models/${modelId.slice("xai:".length)}`,
     ],
-    unverified: is15
+    unverified: hasAudioToggle
       ? undefined
       : [
-          `audio: generate_audio is only documented with grok-imagine-video-1.5, so ${modelId.slice("xai:".length)} gets no sound toggle.`,
+          `audio: generate_audio is only documented with grok-imagine-video-1.5 and 2.0, so ${modelId.slice("xai:".length)} gets no sound toggle.`,
           ...(variant === "1.5-lite"
             ? ["inputs: the 1.5 Lite page lists text and image in only (no video editing/extension, no reference voices)."]
             : []),
@@ -951,6 +951,8 @@ const ENTRIES: MediaCapabilities[] = [
   gptImage("openai:gpt-image-1.5", "1"),
   gptImage("openai:gpt-image-1-mini", "1"),
   gptImage("openai:gpt-image-1", "1"),
+  // Nano Banana 3 (Dec 2026): 1K / 2K / 4K with full aspect ratios, native alpha & layer decomposition.
+  geminiImage("google:gemini-nano-banana-3", GEMINI_ASPECTS_14, ["1K", "2K", "4K"]),
   geminiImage("google:gemini-3-pro-image", GEMINI_ASPECTS_10, ["1K", "2K", "4K"]),
   // Nano Banana 2.1: "1K, 2K, and 4K output resolutions (default 1K)" and the
   // wide 1:4 / 4:1 / 1:8 / 8:1 ratios (its model page, 2026-10-10).
@@ -973,8 +975,30 @@ const ENTRIES: MediaCapabilities[] = [
   geminiOmni("google:gemini-omni-1.2-flash", 15),
   geminiOmni("google:gemini-omni-1.1-flash", 10),
   grokVideo("xai:grok-imagine-video", "classic"),
+  grokVideo("xai:grok-imagine-video-2.0", "2.0"),
   grokVideo("xai:grok-imagine-video-1.5", "1.5"),
   grokVideo("xai:grok-imagine-video-1.5-lite", "1.5-lite"),
+  seedance("seedance:dreamina-seedance-2-6-261215", {
+    resolutions: ["480p", "720p", "1080p", "4K"],
+    defaultResolution: "720p",
+    min: 4,
+    max: 30,
+    defaultDuration: "auto",
+    autoDuration: true,
+    adaptive: true,
+    audio: true,
+    mov: true,
+  }),
+  seedance("seedance:dreamina-seedance-2-6-flash-261215", {
+    resolutions: ["480p", "720p", "1080p"],
+    defaultResolution: "720p",
+    min: 4,
+    max: 15,
+    defaultDuration: "auto",
+    autoDuration: true,
+    adaptive: true,
+    audio: true,
+  }),
   seedance("seedance:dreamina-seedance-2-5-260628", {
     resolutions: ["480p", "720p", "1080p"],
     defaultResolution: "720p",

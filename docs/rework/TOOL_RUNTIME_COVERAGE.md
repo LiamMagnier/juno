@@ -45,7 +45,7 @@ JSON as `catalogAgenticTools` for context, and never counts as evidence. The cap
 ## Models
 
 <!-- coverage:models:start -->
-61 current chat models; 0 compatible. Every other cell is untested until a live probe or acceptance run records evidence.
+64 current chat models; 0 compatible. Every other cell is untested until a live probe or acceptance run records evidence.
 
 | Model | Adapter | roundTrip | parallel | toolImages | runCodeE2E | skillE2E | Compatible |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -84,6 +84,8 @@ JSON as `catalogAgenticTools` for context, and never counts as evidence. The cap
 | `moonshot:kimi-k2.7-code-highspeed` | openai-compatible | untested | untested | n/a | untested | untested | no |
 | `deepseek:deepseek-flash` | openai-compatible | untested | untested | n/a | untested | untested | no |
 | `deepseek:deepseek-v4-pro` | openai-compatible | untested | untested | n/a | untested | untested | no |
+| `mistral:mistral-5-flash` | openai-compatible | untested | untested | untested | untested | untested | no |
+| `mistral:mistral-5-nano` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `mistral:mistral-medium-latest` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `mistral:mistral-large-4` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `mistral:mistral-large-latest` | openai-compatible | untested | untested | untested | untested | untested | no |
@@ -102,6 +104,7 @@ JSON as `catalogAgenticTools` for context, and never counts as evidence. The cap
 | `mimo:mimo-v2.6-pro-ultraspeed` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `mimo:mimo-v2.6-flash` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `qwen:qwen4-max` | openai-compatible | untested | untested | untested | untested | untested | no |
+| `qwen:qwen4-35b-a3b` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `qwen:qwen3.7-plus` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `qwen:qwen3.8-omni-flash` | openai-compatible | untested | untested | untested | untested | untested | no |
 | `qwen:qwen3.8-27b` | openai-compatible | untested | untested | untested | untested | untested | no |

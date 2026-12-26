@@ -2,7 +2,7 @@ import type { VoiceReasoningEffort } from "../protocol.js";
 
 /**
  * GPT-Live bills its voice layer per minute and the backend it delegates to
- * (GPT-6.1 Sol, with hosted web search) separately — and the relay's estimate
+ * (GPT-6.2 Sol, with hosted web search) separately — and the relay's estimate
  * covered the voice layer alone, so every delegated turn was the operator's.
  *
  * Sol: $2/M input, $10/M output incl. reasoning; web search $10 per 1,000

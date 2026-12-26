@@ -67,7 +67,7 @@ test("the Code landing is a greeting and the composer, not a page frame", () => 
   const landing = read(LANDING) + read(LANDING_COLUMN);
   assert.match(read(LANDING), /<CodeLanding prefill=\{prefill\} \/>/, "the route mounts the landing column");
   assert.match(landing, /<CodeComposer/, "the landing must mount the composer");
-  assert.match(landing, /font-serif/, "the landing opens with the serif greeting");
+  assert.match(landing, /chat-home__title[\s\S]*font-sans font-medium/, "the landing opens with the display greeting");
   // The one route in the app that is deliberately outside AppPage: a composer
   // pinned to the bottom needs the shell's full height, and a page header above
   // a greeting says the page's name twice (PREMIUM_AUDIT.md §3 rule 15).

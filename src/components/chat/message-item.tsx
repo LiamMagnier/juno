@@ -189,9 +189,9 @@ function StreamStatus({
   const showElapsed = showClock && elapsedSec * 1000 >= TIMING.elapsedAfter;
 
   return (
-    <div className="mb-2 flex min-h-8 items-center">
+    <div className="mb-2 flex min-h-7 items-center">
       <div
-        className="thinking-pill-live inline-flex min-h-8 max-w-full items-center gap-2 rounded-full px-3 text-nav"
+        className="thinking-pill-live -ml-1.5 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-start text-nav"
         data-phase={reasoning ? "thinking" : "working"}
       >
         {agentThread ? (
@@ -202,17 +202,7 @@ function StreamStatus({
               size={18}
             />
           </span>
-        ) : (
-          <span
-            aria-hidden="true"
-            className="thinking-dot"
-            data-live={recovering ? undefined : "true"}
-            data-tone={recovering ? "warning" : "live"}
-          >
-            <span className="thinking-dot__halo" />
-            <span className="thinking-dot__core" />
-          </span>
-        )}
+        ) : null}
         <span className="min-w-0 truncate" role="status" aria-live="polite">
           <span
             key={heldCopy}
@@ -228,9 +218,8 @@ function StreamStatus({
         {showElapsed ? (
           <span
             aria-hidden="true"
-            className="inline-flex shrink-0 items-center gap-1.5 font-mono text-label tabular-nums text-muted-foreground"
+            className="inline-flex shrink-0 items-center font-mono text-label tabular-nums text-muted-foreground"
           >
-            <span className="text-ink-tertiary">·</span>
             <span>{formatLiveSeconds(elapsedSec)}</span>
           </span>
         ) : null}

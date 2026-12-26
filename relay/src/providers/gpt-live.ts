@@ -13,15 +13,14 @@ import { DEFAULT_VOICE_REASONING_EFFORT, type VoiceDelegate, type VoiceReasoning
 
 const DEFAULT_LIVE_URL = "wss://api.openai.com/v1/live/sessions";
 
-/** The voice model: https://developers.openai.com/api/docs/models/gpt-live-1 */
-export const GPT_LIVE_MODEL = "gpt-live-1";
+/** The voice model: https://developers.openai.com/api/docs/models/gpt-live-1.2 */
+export const GPT_LIVE_MODEL = "gpt-live-1.2";
 /**
- * The backend Responses model GPT-Live delegates to. GPT-6.1 Sol accepts
- * low / medium / high / xhigh / max and NOT none or minimal
- * (https://developers.openai.com/api/docs/models/gpt-6.1-sol), which is why
+ * The backend Responses model GPT-Live delegates to. GPT-6.2 Sol accepts
+ * low / medium / high / xhigh / max and NOT none or minimal, which is why
  * the voice effort ladder starts at low.
  */
-export const GPT_LIVE_DELEGATE_MODEL = "gpt-6.1-sol";
+export const GPT_LIVE_DELEGATE_MODEL = "gpt-6.2-sol";
 
 /** Web search for the delegate unless the relay is told otherwise. */
 function delegateWebSearch(): boolean {
@@ -92,9 +91,9 @@ export class GptLiveSession implements VoiceProviderSession {
    */
   private static readonly SPEECH_GAP_MS = 700;
 
-  constructor(options: { effort?: VoiceReasoningEffort } = {}) {
+  constructor(options: { effort?: VoiceReasoningEffort; model?: string } = {}) {
     this.effort = options.effort ?? DEFAULT_VOICE_REASONING_EFFORT;
-    this.model = process.env.RELAY_OPENAI_MODEL || GPT_LIVE_MODEL;
+    this.model = options.model || process.env.RELAY_OPENAI_MODEL || GPT_LIVE_MODEL;
     this.backendModel = process.env.RELAY_OPENAI_BACKEND_MODEL || GPT_LIVE_DELEGATE_MODEL;
     this.webSearch = delegateWebSearch();
   }

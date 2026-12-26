@@ -17,6 +17,7 @@ import { canShareScreen, canUseCamera, voiceCallView, type VoiceCallState, type 
 import { voiceRestartLabel } from "@/lib/voice-copy";
 import { inputModality } from "@/lib/input-modality";
 import {
+  CALL_VOICE_MODELS,
   VOICE_GEMINI_DELEGATE_MODEL,
   VOICE_OPENAI_DELEGATE_MODEL,
   VOICE_PROVIDER_LABELS,
@@ -628,8 +629,29 @@ function VoiceSettings({ voice }: { voice: VoiceController }) {
   const dialValue = voice.effort ?? voice.capabilities?.defaultReasoningEffort ?? rungs?.[0];
   const dial =
     rungs && rungs.length > 1 && dialValue && (!live || voice.delegate)
-      ? { rungs, value: dialValue, plan: voiceEffortPlan(voice.provider, dialValue) }
+      ? { rungs, value: dialValue, plan: voiceEffortPlan(voice.provider, dialValue, voice.selectedModel) }
       : null;
+
+  const activeModelId = voice.model ?? voice.selectedModel ?? VOICE_PROVIDER_MODELS[voice.provider];
+  const callChoices = React.useMemo(() => {
+    const items = CALL_VOICE_MODELS.map((entry) => ({
+      id: entry.id,
+      provider: entry.provider,
+      label: entry.name,
+      badge: entry.badge,
+      blurb: entry.description,
+    }));
+    if (VOICE_PROVIDERS.includes("mock")) {
+      items.push({
+        id: "mock",
+        provider: "mock",
+        label: voiceModelLabel("mock") ?? "Mock",
+        badge: undefined,
+        blurb: PROVIDER_BLURB.mock,
+      });
+    }
+    return items;
+  }, []);
 
   return (
     <Popover>
@@ -686,47 +708,51 @@ function VoiceSettings({ voice }: { voice: VoiceController }) {
             }}
             className="flex flex-col gap-0.5 p-1"
           >
-            <h3 id={voiceHeadingId} className="px-2.5 pb-1 pt-1 text-caption font-medium text-muted-foreground">Voice</h3>
-            {VOICE_PROVIDERS.map((id) => {
-              const unavailable = voice.availability?.[id] === false;
-              const active = id === voice.provider;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  tabIndex={active ? 0 : -1}
-                  disabled={unavailable}
-                  onClick={() => (switchable ? voice.switchProvider(id) : void voice.start(id))}
-                  className={cn(
-                    "pressable flex items-center gap-2.5 rounded-control px-2.5 py-2 text-left",
-                    "disabled:pointer-events-none disabled:opacity-40",
-                    "motion-reduce:active:scale-100",
-                    active ? "bg-accent" : "hover:bg-accent/60"
-                  )}
-                >
-                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                    {/* The model is the name, as in ChatGPT's own picker: it
-                        is what answers. The active row names what the relay
-                        reports serving the call, the others their default. */}
-                    <span className="truncate text-ui font-medium text-foreground">
-                      {voiceModelLabel(
-                        active && voice.model
-                          ? voice.model
-                          : active && voice.effort
-                            ? (voiceEffortPlan(id, voice.effort)?.voiceModel ?? VOICE_PROVIDER_MODELS[id])
-                            : VOICE_PROVIDER_MODELS[id]
-                      )}
+            <h3 id={voiceHeadingId} className="px-2.5 pb-1 pt-1 text-caption font-medium text-muted-foreground">Voice models</h3>
+            <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+              {callChoices.map((choice) => {
+                const unavailable = voice.availability?.[choice.provider] === false;
+                const active =
+                  choice.id === activeModelId ||
+                  (choice.provider === voice.provider &&
+                    !callChoices.some((c) => c.id === activeModelId) &&
+                    choice.id === VOICE_PROVIDER_MODELS[choice.provider]);
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    tabIndex={active ? 0 : -1}
+                    disabled={unavailable}
+                    onClick={() => (switchable ? voice.switchModel(choice.provider, choice.id) : void voice.start(choice.provider))}
+                    className={cn(
+                      "pressable flex items-center gap-2.5 rounded-control px-2.5 py-2 text-left",
+                      "disabled:pointer-events-none disabled:opacity-40",
+                      "motion-reduce:active:scale-100",
+                      active ? "bg-accent" : "hover:bg-accent/60"
+                    )}
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-ui font-medium text-foreground">
+                          {active && voice.model ? voiceModelLabel(voice.model) : choice.label}
+                        </span>
+                        {choice.badge && (
+                          <Badge variant="muted" className="shrink-0 px-1.5 py-0 text-micro font-medium">
+                            {choice.badge}
+                          </Badge>
+                        )}
+                      </span>
+                      <span className="truncate text-micro text-muted-foreground">
+                        {unavailable ? "Not configured on this relay" : choice.blurb}
+                      </span>
                     </span>
-                    <span className="truncate text-micro text-muted-foreground">
-                      {unavailable ? "Not configured on this relay" : PROVIDER_BLURB[id]}
-                    </span>
-                  </span>
-                  {active && <StatusIcons.success className="size-3.5 shrink-0 text-primary" />}
-                </button>
-              );
-            })}
+                    {active && <StatusIcons.success className="size-3.5 shrink-0 text-primary" />}
+                  </button>
+                );
+              })}
+            </div>
           </section>
 
           {/* The thinking dial, where the provider has one: the composer's own

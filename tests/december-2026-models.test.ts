@@ -243,3 +243,63 @@ test("overdue and deprecated late-2026 models are retired and migrate cleanly", 
     assert.equal(resolveModel(retiredId)?.id, targetId, `resolveModel(${retiredId})`);
   }
 });
+
+test("December 2026 Mistral, Qwen, DeepSeek, Nano Banana 3, Seedance 2.6, and Grok Imagine Video 2.0 are wired", () => {
+  // Text models
+  const mistralFlash = MODELS["mistral:mistral-5-flash"];
+  assert.ok(mistralFlash);
+  assert.equal(mistralFlash.status, "current");
+  assert.equal(mistralFlash.minPlan, "PRO");
+  assert.equal(mistralFlash.contextWindow, 1_000_000);
+  assert.equal(tokenRate(mistralFlash).input, 0.5);
+  assert.equal(tokenRate(mistralFlash).output, 1.5);
+
+  const mistralNano = MODELS["mistral:mistral-5-nano"];
+  assert.ok(mistralNano);
+  assert.equal(mistralNano.status, "current");
+  assert.equal(mistralNano.minPlan, "FREE");
+  assert.equal(mistralNano.contextWindow, 1_000_000);
+  assert.equal(tokenRate(mistralNano).input, 0.1);
+  assert.equal(tokenRate(mistralNano).output, 0.3);
+
+  const qwenOpen = MODELS["qwen:qwen4-35b-a3b"];
+  assert.ok(qwenOpen);
+  assert.equal(qwenOpen.status, "current");
+  assert.equal(qwenOpen.minPlan, "FREE");
+  assert.equal(qwenOpen.contextWindow, 1_000_000);
+  assert.deepEqual(reasoningCaps(qwenOpen).tiers, ["low", "high", "xhigh"]);
+  assert.equal(reasoningCaps(qwenOpen).canDisable, true);
+  assert.equal(tokenRate(qwenOpen).input, 0.15);
+  assert.equal(tokenRate(qwenOpen).output, 0.6);
+
+  const deepseekFlash = MODELS["deepseek:deepseek-flash"];
+  assert.ok(deepseekFlash);
+  assert.equal(deepseekFlash.released, "2026-12");
+  assert.match(deepseekFlash.description ?? "", /1214/);
+
+  // Image model: Nano Banana 3
+  const nb3 = GEN_MODELS.find((m) => m.id === "google:gemini-nano-banana-3");
+  assert.ok(nb3);
+  assert.equal(nb3.status, "current");
+  assert.equal(nb3.modality, "image");
+  assert.ok(capabilitiesFor("google:gemini-nano-banana-3")?.options.resolution);
+
+  // Video models: Seedance 2.6, Seedance 2.6 Flash, Grok Imagine Video 2.0
+  for (const id of [
+    "seedance:dreamina-seedance-2-6-261215",
+    "seedance:dreamina-seedance-2-6-flash-261215",
+    "xai:grok-imagine-video-2.0",
+  ]) {
+    const vid = GEN_MODELS.find((m) => m.id === id);
+    assert.ok(vid, `${id} must be in GEN_MODELS`);
+    assert.equal(vid.status, "current");
+    assert.equal(vid.modality, "video");
+    assert.ok(capabilitiesFor(id), `${id} must have media-params capabilities`);
+  }
+  assert.equal(MODELS["seedance:dreamina-seedance-2-5-260628"]?.status, "legacy");
+  assert.equal(MODELS["seedance:dreamina-seedance-2-0-fast-260128"]?.status, "legacy");
+
+  // Zero deprecated models anywhere in user-facing pickers
+  assert.equal(MODEL_LIST.some((m) => m.status === "deprecated"), false);
+  assert.equal(GEN_MODELS.some((m) => m.status === "deprecated"), false);
+});

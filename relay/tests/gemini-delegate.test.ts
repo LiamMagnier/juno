@@ -33,30 +33,31 @@ function silentEvents(): ProviderEvents {
   };
 }
 
-test("Gemini 3.8 Live delegates to Gemini 3.8 Flash at low; Extended Thinking at high", () => {
+test("Gemini Live 1 delegates to Gemini Helium at low; thinking levels scale delegate effort", () => {
   const previous = process.env.RELAY_GEMINI_DELEGATE_MODEL;
   delete process.env.RELAY_GEMINI_DELEGATE_MODEL;
   try {
-    assert.deepEqual(geminiDelegateConfig(false), { model: "gemini-3.8-flash", effort: "low", webSearch: true });
-    assert.deepEqual(geminiDelegateConfig(true), { model: "gemini-3.8-flash", effort: "high", webSearch: true });
+    assert.deepEqual(geminiDelegateConfig(false), { model: "gemini-helium", effort: "low", webSearch: true });
+    assert.deepEqual(geminiDelegateConfig(true), { model: "gemini-helium", effort: "high", webSearch: true });
     assert.deepEqual(new GeminiLiveSession().established().delegate, geminiDelegateConfig(false));
-    // The old on/off `thinking: true` lands on Medium, which hands Flash medium.
+    // The old on/off `thinking: true` lands on Medium, which hands Helium medium.
     assert.deepEqual(new GeminiLiveSession({ thinking: true }).established().delegate, { ...geminiDelegateConfig(true), effort: "medium" });
   } finally {
     if (previous !== undefined) process.env.RELAY_GEMINI_DELEGATE_MODEL = previous;
   }
 });
 
-test("one dial picks the Live model, its own level, and Flash's", () => {
+test("one dial picks the Live thinking level and Helium delegate level, and explicit Duplex model is preserved", () => {
   assert.deepEqual(geminiVoicePlan("low"), { thinking: false, delegate: geminiDelegateConfig(false) });
   assert.deepEqual(geminiVoicePlan("medium"), { thinking: true, liveThinkingLevel: "low", delegate: { ...geminiDelegateConfig(true), effort: "medium" } });
   assert.deepEqual(geminiVoicePlan("high"), { thinking: true, liveThinkingLevel: "high", delegate: geminiDelegateConfig(true) });
   const low = new GeminiLiveSession({ effort: "low" }).established();
-  assert.equal(low.model, process.env.RELAY_GEMINI_MODEL || "gemini-3.8-live");
+  assert.equal(low.model, process.env.RELAY_GEMINI_MODEL || "gemini-live-1");
   assert.equal(low.effort, "low");
-  const high = new GeminiLiveSession({ effort: "high" }).established();
-  assert.equal(high.thinking, true);
-  assert.equal(high.delegate?.effort, "high");
+  const duplex = new GeminiLiveSession({ effort: "high", model: "gemini-live-duplex-1" }).established();
+  assert.equal(duplex.model, "gemini-live-duplex-1");
+  assert.equal(duplex.thinking, true);
+  assert.equal(duplex.delegate?.effort, "high");
   // The older on/off request lands on Medium.
   assert.equal(new GeminiLiveSession({ thinking: true }).established().effort, "medium");
 });
@@ -127,13 +128,13 @@ test("a Live tool call is answered from Gemini 3.8 Flash with a toolResponse", a
     else process.env[k] = v;
   }
   try {
-    const session = new GeminiLiveSession({ effort: "high" });
+    const session = new GeminiLiveSession({ effort: "high", model: "gemini-live-duplex-1" });
     await session.connect(seed, silentEvents());
 
     const setup = (frames.find((f) => "setup" in f) as { setup: Record<string, unknown> }).setup;
     assert.deepEqual(setup.tools, [{ functionDeclarations: [JSON.parse(JSON.stringify(GEMINI_DELEGATE_DECLARATION))] }]);
-    // High: Extended Thinking at its own deepest level.
-    assert.equal(setup.model, "models/gemini-3.8-live-extended-thinking");
+    // High on Gemini Live 1 Duplex: thinkingLevel high.
+    assert.equal(setup.model, "models/gemini-live-duplex-1");
     assert.deepEqual((setup.generationConfig as Record<string, unknown>).thinkingConfig, { thinkingLevel: "high" });
     const instructions = (setup.systemInstruction as { parts: { text: string }[] }).parts[0].text;
     assert.match(instructions, /can search the web/);
@@ -145,7 +146,7 @@ test("a Live tool call is answered from Gemini 3.8 Flash with a toolResponse", a
       { id: "call-1", name: GEMINI_DELEGATE_FUNCTION, response: { answer: "Four." } },
     ]);
     assert.equal(restCalls.length, 1);
-    assert.match(restCalls[0].url, /\/v1beta\/models\/gemini-3\.8-flash:generateContent$/);
+    assert.match(restCalls[0].url, /\/v1beta\/models\/gemini-helium:generateContent$/);
     assert.deepEqual(restCalls[0].body.generationConfig, { thinkingConfig: { thinkingLevel: "high" } });
     assert.deepEqual(restCalls[0].body.tools, [{ google_search: {} }]);
     await session.close();

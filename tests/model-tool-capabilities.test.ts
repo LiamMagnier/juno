@@ -147,6 +147,8 @@ const TABLE = [
   "moonshot:kimi-k2.7-code-highspeed tools cc parallel:default final:none replay:must/reasoning_content max:128",
   "deepseek:deepseek-flash tools cc parallel:unknown final:none replay:must/reasoning_content max:128",
   "deepseek:deepseek-v4-pro tools cc parallel:unknown final:none replay:must/reasoning_content max:128",
+  "mistral:mistral-5-flash tools cc parallel:default final:none no-user-after-tool max:128",
+  "mistral:mistral-5-nano tools cc parallel:default final:none no-user-after-tool max:128",
   "mistral:mistral-medium-latest tools cc parallel:default final:none replay:should/thinkchunk no-user-after-tool max:128",
   "mistral:mistral-large-4 tools cc parallel:default final:none no-user-after-tool max:128",
   "mistral:mistral-large-latest tools cc parallel:default final:none no-user-after-tool max:128",
@@ -176,6 +178,7 @@ const TABLE = [
   "mimo:mimo-v2.5 tools cc parallel:unknown final:omit replay:must/reasoning_content search max:128",
   "mimo:mimo-v2.5-pro tools cc parallel:unknown final:omit replay:must/reasoning_content search max:128",
   "qwen:qwen4-max tools cc parallel:opt_in final:none replay:should/reasoning_content search max:128",
+  "qwen:qwen4-35b-a3b tools cc parallel:opt_in final:none replay:should/reasoning_content search max:128",
   "qwen:qwen3.8-max tools cc parallel:opt_in final:none replay:should/reasoning_content search max:128",
   "qwen:qwen3.7-max tools cc parallel:opt_in final:none replay:should/reasoning_content search max:128",
   "qwen:qwen3.7-plus tools cc parallel:opt_in final:none replay:should/reasoning_content search max:128",
@@ -233,9 +236,8 @@ test("ModelInfo.webSearch is the provider's own search, read from the record", (
   // Pre-Gemini-3 grounds on a request that carries no functions. The flag the
   // chat route reads until WS9a stays on, while the tool plan counts it as
   // having no native search and gives it Juno's web_search beside its tools.
-  const legacyGemini = MODEL_LIST.find((m) => m.id === "google:gemini-2.5-pro");
-  assert.ok(legacyGemini);
-  assert.equal(legacyGemini.webSearch, true);
+  const legacyGemini = { provider: "google" as const, id: "google:gemini-2.5-pro" };
+  assert.equal(providerSearchAvailable(legacyGemini), true);
   assert.equal(toolCapabilitiesFor(legacyGemini).nativeSearch, false);
   // No provider search on Juno's transport: Live Search is gone, and the
   // unconfirmed Grok slug has no Responses search yet (probe P13b).

@@ -93,7 +93,6 @@ export function ComposerTray({
               panel="project"
               open={open}
               onChange={change}
-             
               render={projectPanel}
               disabled={disabled}
               className="composer-tray__item--project"

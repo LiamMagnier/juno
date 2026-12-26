@@ -10,7 +10,7 @@ import {
   VOICE_HISTORY_MAX_TURNS,
 } from "./protocol.js";
 import { mintRelayCallbackToken, type VoiceToolGrant } from "./auth.js";
-import { PROVIDERS, agentVoice } from "./providers/registry.js";
+import { PROVIDERS, agentVoice, resolveVoiceModel } from "./providers/registry.js";
 import type { ProviderEvents, TranscriptEntry, VoiceProviderSession } from "./providers/types.js";
 import { effectiveRelaySessionLimitSec } from "./session-limit.js";
 import { VoiceToolBridge, type VoiceToolListing } from "./tools.js";
@@ -287,10 +287,10 @@ export class RelaySession {
         // Side by side: a call in an agent's thread waits for the slowest of
         // these, not for each in turn.
         await Promise.all([this.loadMemory(), this.loadPersona(), this.loadTools()]);
-        await this.startProvider(msg.provider, msg.thinking === true, msg.effort);
+        await this.startProvider(msg.provider, msg.thinking === true, msg.effort, msg.model);
         return;
       case "session.switch":
-        await this.startProvider(msg.provider, msg.thinking === true, msg.effort);
+        await this.startProvider(msg.provider, msg.thinking === true, msg.effort, msg.model);
         return;
       case "input.text": {
         const text = String(msg.text ?? "").trim().slice(0, VOICE_INPUT_MAX_CHARS);
@@ -411,7 +411,12 @@ export class RelaySession {
     this.provider?.sendVideoFrame(jpeg);
   }
 
-  private async startProvider(id: VoiceProviderId, thinking: boolean, requestedEffort?: unknown): Promise<void> {
+  private async startProvider(
+    id: VoiceProviderId,
+    thinking: boolean,
+    requestedEffort?: unknown,
+    requestedModel?: unknown
+  ): Promise<void> {
     // A caller who hung up — while memory and the persona loaded, say — is
     // owed no provider session: one opened now bills with nobody on the line.
     if (this.closed) return;
@@ -460,7 +465,12 @@ export class RelaySession {
         requestedEffort ?? (thinking && id === "gemini" ? "medium" : undefined),
         factory.capabilities.defaultReasoningEffort
       );
-      const session = factory.create({ thinking: effectiveThinking, ...(effort ? { effort } : {}) });
+      const model = resolveVoiceModel(id, requestedModel);
+      const session = factory.create({
+        thinking: effectiveThinking,
+        ...(effort ? { effort } : {}),
+        ...(model ? { model } : {}),
+      });
       const events = this.makeEvents(id, session);
       // The voice is chosen per connect, not per call: its names belong to a
       // provider, and a switch lands on a provider with different ones.

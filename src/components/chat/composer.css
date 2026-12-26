@@ -451,13 +451,15 @@
   align-self: start;
   padding-bottom: 56px;
 }
-/* The homepage's editorial serif display voice, fluidly keyed to the column. */
+/* Sleek geometric Inter Display voice for the workspace home greeting. */
 .chat-home__title {
-  font-size: clamp(2rem, 1.45rem + 2cqi, 2.75rem);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-  font-optical-sizing: auto;
-  font-variation-settings: "opsz" 48;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+  font-weight: 500;
+  line-height: 1.14;
+  letter-spacing: -0.035em;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
 }
 
 /* The construction behind the composer (empty-state.tsx, HomeField): the dot
@@ -551,10 +553,9 @@
     margin-bottom: 0;
   }
   .chat-home__title {
-    font-size: 34px;
-    line-height: 40px;
-    letter-spacing: -0.026em;
-    font-variation-settings: "opsz" 36;
+    font-size: 1.875rem;
+    line-height: 1.16;
+    letter-spacing: -0.032em;
   }
   .chat-home__field {
     width: 720px;
@@ -669,6 +670,7 @@
   gap: 4px;
   min-width: 0;
   min-height: 28px;
+  padding-inline: 2px;
 }
 .composer-tray__rule {
   flex: none;
@@ -679,9 +681,12 @@
 }
 .composer-tray__item--project {
   flex: none;
-  max-width: 9.5rem;
+  max-width: 9rem;
+  gap: 5px;
+  padding: 0 8px;
+  font-size: 12.5px;
 }
-@container (max-width: 520px) {
+@container (max-width: 580px) {
   .composer-tray__project-label {
     display: none;
   }
