@@ -27,3 +27,20 @@ test("a chunked session cookie is reassembled", async () => {
   assert.equal(claims?.userId, "user_chunks");
   assert.equal(claims?.expired, false);
 });
+
+test("Auth.js token.uid takes precedence over OAuth sub on expired session cookies", async () => {
+  const name = "__Secure-authjs.session-token";
+  const token = await encode({
+    token: { uid: "user_prisma_id", sub: "oauth_subject_id" },
+    secret,
+    salt: name,
+    maxAge: -60,
+  });
+  const header = `${name}=${encodeURIComponent(token)}`;
+  const claims = await readSessionCookieClaims({ cookieHeader: header, secret });
+  assert.equal(claims?.userId, "user_prisma_id");
+  assert.equal(claims?.email, null);
+  assert.equal(claims?.expired, true);
+  assert.equal(claims?.hasUid, true);
+  assert.equal(claims?.hasSub, true);
+});

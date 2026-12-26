@@ -57,6 +57,8 @@ export interface SessionCookieClaims {
   userId: string | null;
   email: string | null;
   expired: boolean;
+  hasUid: boolean;
+  hasSub: boolean;
 }
 
 /**
@@ -81,8 +83,13 @@ export async function readSessionCookieClaims(input: {
       currentDate: new Date(0),
     }
   );
-  const userId = typeof payload.sub === "string" ? payload.sub : typeof payload.id === "string" ? payload.id : null;
-  const email = typeof payload.email === "string" ? payload.email : null;
+  // src/lib/auth.ts stores the Prisma User.id in `token.uid`; fall back to
+  // standard JWT `sub` and legacy `id` when `uid` is absent.
+  const uid = typeof payload.uid === "string" && payload.uid ? payload.uid : null;
+  const sub = typeof payload.sub === "string" && payload.sub ? payload.sub : null;
+  const id = typeof payload.id === "string" && payload.id ? payload.id : null;
+  const userId = uid ?? sub ?? id;
+  const email = typeof payload.email === "string" && payload.email ? payload.email : null;
   const expired = typeof payload.exp === "number" ? payload.exp * 1000 <= Date.now() : false;
-  return { userId, email, expired };
+  return { userId, email, expired, hasUid: Boolean(uid), hasSub: Boolean(sub) };
 }
