@@ -27,7 +27,11 @@ import {
 import type { PatchHunkDecision, PatchSession } from "@/lib/workspace/patch-session";
 import type { ConsoleEntry } from "@/components/canvas/sandbox-frame";
 import type { TerminalSession } from "@/components/code/v2/types";
-import type { FoldedStreamTechnicalState, OrbitPaneAdapter } from "@/lib/workspace/stream-events";
+import {
+  isBoilerplateStreamPlan,
+  type FoldedStreamTechnicalState,
+  type OrbitPaneAdapter,
+} from "@/lib/workspace/stream-events";
 import { canPreviewPatchSession } from "@/lib/workspace/project-preview";
 import { PatchFilesPane } from "./patch-files-pane";
 import { PatchDiffPane } from "./patch-diff-pane";
@@ -191,8 +195,55 @@ export function WorkspaceRightPane({
     [previewNode, orbit?.previewUrl, patchSession],
   );
 
+  // Auto-select newly streamed files so users watch the project come alive
+  // file-by-file without hijacking a file the user manually clicked.
+  const seenFilePathsRef = React.useRef<Set<string>>(new Set());
+  const lastAutoSelectedRef = React.useRef<string | null>(null);
+  const lastSessionIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!patchSession) {
+      seenFilePathsRef.current = new Set();
+      lastAutoSelectedRef.current = null;
+      lastSessionIdRef.current = null;
+      return;
+    }
+    const isNewSession = lastSessionIdRef.current !== patchSession.id;
+    if (isNewSession) {
+      lastSessionIdRef.current = patchSession.id;
+      seenFilePathsRef.current = new Set();
+      lastAutoSelectedRef.current = null;
+    }
+    const currentPaths = Object.keys(patchSession.workingFiles);
+    const newlyAdded = currentPaths.filter((p) => !seenFilePathsRef.current.has(p));
+    seenFilePathsRef.current = new Set(currentPaths);
+
+    if (newlyAdded.length === 0) return;
+
+    const latestPatchFile =
+      technicalState?.patches[technicalState.patches.length - 1]?.files[0]?.path ?? null;
+    const candidate =
+      latestPatchFile && patchSession.workingFiles[latestPatchFile] && newlyAdded.includes(latestPatchFile)
+        ? latestPatchFile
+        : newlyAdded[newlyAdded.length - 1];
+
+    const userPinnedDifferentFile =
+      selectedFilePath !== null &&
+      selectedFilePath !== lastAutoSelectedRef.current &&
+      Boolean(patchSession.workingFiles[selectedFilePath]);
+
+    if (!userPinnedDifferentFile && candidate && candidate !== selectedFilePath) {
+      lastAutoSelectedRef.current = candidate;
+      onSelectFilePath(candidate);
+    }
+  }, [patchSession, selectedFilePath, onSelectFilePath, technicalState?.patches]);
+
+  const codeWorkspaceActive =
+    technicalState?.modeTransition?.to === "code" ||
+    technicalState?.modeTransition?.mode === "code";
+
   const capabilities: WorkspacePaneCapabilities = React.useMemo(() => {
-    const hasFiles = Boolean(patchSession && Object.keys(patchSession.workingFiles).length > 0);
+    const workingFileCount = patchSession ? Object.keys(patchSession.workingFiles).length : 0;
+    const hasFiles = workingFileCount > 0 || codeWorkspaceActive;
     const hasDiff = Boolean(patchSession);
     const hasPreview = Boolean(previewNode || orbit?.previewUrl || hasBuiltInProjectPreview);
     const hasTerminal = Boolean(
@@ -201,21 +252,43 @@ export function WorkspaceRightPane({
         orbit ||
         patchSession
     );
+    const visiblePlans = (technicalState?.plans ?? []).filter(
+      (p) => !isBoilerplateStreamPlan(p) || p.completedCount > 0 || Boolean(p.awaitingApproval),
+    );
+    const liveWorkspaceStepCount = (technicalState?.workspaceSteps ?? []).filter(
+      (s) => s.operation !== "enter" || s.status === "running" || s.status === "error",
+    ).length;
+    const realActivityCount =
+      liveWorkspaceStepCount +
+      (technicalState?.verifications.length ?? 0) +
+      visiblePlans.reduce((sum, p) => sum + p.totalCount, 0);
     const hasActivity = Boolean(activityNode || technicalState?.hasTechnicalContent);
     const headRev = patchSession?.revisions[patchSession.revisions.length - 1];
     return {
       hasFiles,
+      codeWorkspaceActive,
+      fileCount: workingFileCount > 0 ? workingFileCount : undefined,
       hasDiff,
       hasPreview,
       hasTerminal,
       hasActivity,
       changedFilesCount: patchSession?.dirty
-        ? Object.keys(patchSession.workingFiles).length
+        ? workingFileCount
         : headRev?.stats.filesChanged,
       terminalErrorCount: mergedConsoleEntries.filter((e) => e.level === "error").length,
-      activityCount: technicalState?.plans[0]?.totalCount,
+      activityCount: realActivityCount > 0 ? realActivityCount : undefined,
     };
-  }, [patchSession, previewNode, orbit, hasBuiltInProjectPreview, terminals, mergedConsoleEntries, activityNode, technicalState]);
+  }, [
+    patchSession,
+    codeWorkspaceActive,
+    previewNode,
+    orbit,
+    hasBuiltInProjectPreview,
+    terminals,
+    mergedConsoleEntries,
+    activityNode,
+    technicalState,
+  ]);
 
   const tabs = React.useMemo(() => visibleWorkspaceTabs(capabilities), [capabilities]);
   const currentTab = resolveActiveWorkspaceTab(activeTab, tabs);
@@ -332,20 +405,22 @@ export function WorkspaceRightPane({
 
         {capabilities.hasFiles && (
           <TabsContent value="files" className="m-0 min-h-0 flex-1 overflow-hidden">
-            {patchSession && (
-              <PatchFilesPane
-                session={patchSession}
-                selectedPath={selectedFilePath}
-                onSelectPath={onSelectFilePath}
-                onEditFile={(path, content) => onEditFile?.(path, content)}
-                onAddFile={onAddFile}
-                onSaveVersion={() => onSavePatchVersion?.()}
-                onDiscard={() => onDiscardPatchWorking?.()}
-                onOpenDiff={() => onTabChange("diff")}
-                saving={savingPatch}
-                readOnly={!onEditFile}
-              />
-            )}
+            <PatchFilesPane
+              session={patchSession}
+              selectedPath={selectedFilePath}
+              onSelectPath={onSelectFilePath}
+              onEditFile={(path, content) => onEditFile?.(path, content)}
+              onAddFile={onAddFile}
+              onSaveVersion={() => onSavePatchVersion?.()}
+              onDiscard={() => onDiscardPatchWorking?.()}
+              onOpenDiff={capabilities.hasDiff ? () => onTabChange("diff") : undefined}
+              onOpenPreview={capabilities.hasPreview ? () => onTabChange("preview") : undefined}
+              saving={savingPatch}
+              readOnly={!onEditFile}
+              liveSteps={technicalState?.workspaceSteps}
+              workspaceTitle={technicalState?.modeTransition?.title ?? title}
+              workspaceStack={technicalState?.modeTransition?.stack}
+            />
           </TabsContent>
         )}
 
@@ -408,11 +483,17 @@ export function WorkspaceRightPane({
           <TabsContent value="activity" className="ws-pane-scroll m-0 min-h-0 flex-1 p-3">
             {technicalState?.hasTechnicalContent && (
               <StreamingTechnicalTray
+                variant="pane"
                 state={technicalState}
+                onOpenFile={(path) => {
+                  onSelectFilePath(path);
+                  onTabChange("files");
+                }}
                 onOpenDiff={(path) => {
                   if (path) onSelectFilePath(path);
                   onTabChange("diff");
                 }}
+                onOpenPreview={() => onTabChange("preview")}
                 onOpenTerminal={() => onTabChange("terminal")}
               />
             )}

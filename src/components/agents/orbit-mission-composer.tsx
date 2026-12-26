@@ -100,15 +100,10 @@ function agentStageHref(agent: Pick<ClientAgent, "id" | "conversationId">): stri
 }
 
 /**
- * Universal Mission Composer for Orbit Home ("What should Orbit work on?").
- *
- * Lets a person launch an autonomous mission immediately by either:
- *   - Letting Orbit auto-pick the best active specialist (or spin up a fresh one),
- *   - Targeting a specific existing agent from the roster, or
- *   - Spinning up a brand-new specialist agent.
- *
- * Inline minimalist chips control Assignee, Sandbox/Computer target, Model,
- * Schedule/Trigger, and Linked Connectors — zero modal friction.
+ * Serene Mission Composer for Orbit Home, matching Alevr's main Chat composer:
+ * `rounded-[24px]`, crisp `1px` `--border-hairline`, subtle `--elev-1` shadow,
+ * clean `bg-surface-1` ground, single quiet bottom control strip, and crisp
+ * monochrome ink Send arrow.
  */
 export function OrbitMissionComposer({
   team,
@@ -188,7 +183,6 @@ export function OrbitMissionComposer({
   };
 
   const dispatchToExisting = async (agent: ClientAgent, prompt: string, key: string, confirmed = false) => {
-    // Apply any explicit model or connector additions requested on this mission.
     const patch: Parameters<typeof updateAgent>[1] = {};
     if (modelId && modelId !== agent.model) patch.model = modelId;
     if (connectorIds.length > 0) {
@@ -260,7 +254,6 @@ export function OrbitMissionComposer({
         return;
       }
 
-      // Spin up a dedicated new specialist with inline preferences.
       const base = newAgentInput({
         text: prompt,
         name: freshName,
@@ -290,26 +283,23 @@ export function OrbitMissionComposer({
     }
   };
 
-  const routingHint = (() => {
+  const statusLine = (() => {
     if (error) return null;
     if (busy) {
-      if (selectedAgent) return `Launching mission with ${selectedAgent.name}…`;
-      if (autoMatch?.kind === "existing" && autoMatch.agent) return `Routing mission to ${autoMatch.agent.name}…`;
-      return `Spinning up ${freshName}…`;
+      if (selectedAgent) return `Starting with ${selectedAgent.name}…`;
+      if (autoMatch?.kind === "existing" && autoMatch.agent) return `Assigning to ${autoMatch.agent.name}…`;
+      return `Creating ${freshName}…`;
     }
     if (selectedAgent) {
-      return `Assigned to ${selectedAgent.name}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}. Asks before sending, paying, or deleting.`;
-    }
-    if (assignee === "new") {
-      return `${freshName} will spin up for this mission${schedule !== "once" ? ` (${SCHEDULE_CHOICE_LABELS[schedule].label.toLowerCase()})` : ""}. Asks before anything irreversible.`;
+      return `Assigned to ${selectedAgent.name}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}`;
     }
     if (autoMatch?.kind === "existing" && autoMatch.agent) {
-      return `Auto-selected ${autoMatch.agent.name} (${autoMatch.reason}). Press Enter to launch.`;
+      return `Routing to ${autoMatch.agent.name} (${autoMatch.reason})`;
     }
-    if (value.trim()) {
-      return `Orbit will spin up ${freshName} as a dedicated specialist for this mission.`;
+    if (assignee === "new") {
+      return `New agent ${freshName}${schedule !== "once" ? ` · ${SCHEDULE_CHOICE_LABELS[schedule].label}` : ""}`;
     }
-    return "Describe an outcome — Orbit assigns your best specialist or spins one up in an isolated sandbox.";
+    return null;
   })();
 
   return (
@@ -321,22 +311,12 @@ export function OrbitMissionComposer({
         void launch(false);
       }}
     >
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 id="orbit-mission-heading" className="orbit-label m-0">
-          What should Orbit work on?
-        </h2>
-        {selectedAgent ? (
-          <button
-            type="button"
-            onClick={() => onAssigneeChange("auto")}
-            className="text-caption text-muted-foreground transition-colors duration-fast hover:text-foreground"
-          >
-            Clear assignee
-          </button>
-        ) : null}
-      </div>
+      <h2 id="orbit-mission-heading" className="sr-only">
+        What should Orbit work on?
+      </h2>
 
       <ComposerShell
+        className="rounded-composer border border-hairline bg-surface-1 shadow-elev-1"
         field={
           <textarea
             ref={bindField}
@@ -363,10 +343,10 @@ export function OrbitMissionComposer({
             }}
             placeholder={
               selectedAgent
-                ? `Give ${selectedAgent.name} a mission…`
-                : "Research competitors, build a prototype in a sandbox, or triage my inbox…"
+                ? `Give ${selectedAgent.name} a task…`
+                : "What should Orbit work on?"
             }
-            aria-label={`What should Orbit work on?`}
+            aria-label="What should Orbit work on?"
             className={composerFieldClass}
           />
         }
@@ -386,9 +366,6 @@ export function OrbitMissionComposer({
             {!selectedAgent ? (
               <RunsOnChip value={runsOn} onChange={setRunsOn} hosts={hosts} disabled={busy} />
             ) : null}
-            {app ? (
-              <MissionModelChip modelId={modelId} onChange={setModelId} disabled={busy} />
-            ) : null}
             <ScheduleChip value={schedule} onChange={setSchedule} disabled={busy} />
             {connectors && connectors.length > 0 ? (
               <ConnectorsChip
@@ -399,6 +376,11 @@ export function OrbitMissionComposer({
               />
             ) : null}
           </div>
+        }
+        trailing={
+          app ? (
+            <MissionModelChip modelId={modelId} onChange={setModelId} disabled={busy} />
+          ) : undefined
         }
         action={
           <ComposerPrimaryAction
@@ -414,7 +396,7 @@ export function OrbitMissionComposer({
       {confirmCost ? (
         <div
           role="status"
-          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-card border border-[hsl(var(--border-hairline))] bg-[hsl(var(--surface-2))] px-3.5 py-2.5 text-caption"
+          className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline bg-surface-1 px-4 py-2.5 text-caption"
         >
           <p className="min-w-0 flex-1 text-foreground">
             {confirmCost.message} ({formatEstimate(confirmCost.estimateMicroUsd)})
@@ -430,15 +412,26 @@ export function OrbitMissionComposer({
         </div>
       ) : null}
 
-      <p className="mt-2 px-1 text-caption leading-4 text-muted-foreground" aria-live="polite">
-        {error ? (
-          <span role="alert" className="text-destructive-ink">
-            {error}
-          </span>
-        ) : (
-          routingHint
-        )}
-      </p>
+      {error || statusLine ? (
+        <div className="mt-2 flex items-center justify-between gap-2 px-1 text-caption leading-4 text-muted-foreground" aria-live="polite">
+          {error ? (
+            <span role="alert" className="text-destructive-ink">
+              {error}
+            </span>
+          ) : (
+            <span>{statusLine}</span>
+          )}
+          {selectedAgent && !busy ? (
+            <button
+              type="button"
+              onClick={() => onAssigneeChange("auto")}
+              className="shrink-0 text-caption text-muted-foreground transition-colors duration-fast hover:text-foreground"
+            >
+              Reset assignee
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </form>
   );
 }
@@ -464,15 +457,15 @@ function AssigneeChip({
     : value === "new"
       ? `New · ${freshName}`
       : autoCandidate
-        ? `Auto · ${autoCandidate.name}`
-        : "Auto-pick";
+        ? autoCandidate.name
+        : "Auto";
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label={`Assign mission to: ${label}`}
-        className={cn(composerChipClass, "max-w-[12.5rem] shrink-0")}
+        className={cn(composerChipClass, "max-w-[12rem] shrink-0")}
       >
         {chosen ? (
           <AgentFace avatar={chosen.avatar} state={chosen.status === "paused" ? "sleeping" : chosen.state} size={16} still />
@@ -485,12 +478,12 @@ function AssigneeChip({
         <ChevronDown className={composerChevronClass} aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Assign mission</DropdownMenuLabel>
+        <DropdownMenuLabel>Assignee</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => onChange("auto")} className="items-start py-2">
           <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-ui font-medium">Auto-pick specialist</span>
-            <span className="block text-caption text-muted-foreground">Matches your best agent or spins up a new one</span>
+            <span className="block text-ui font-medium">Auto-pick</span>
+            <span className="block text-caption text-muted-foreground">Matches your best agent or creates one</span>
           </span>
           <Check className={cn("mt-0.5 size-4 shrink-0", value === "auto" ? "opacity-100" : "opacity-0")} aria-hidden="true" />
         </DropdownMenuItem>
@@ -560,7 +553,7 @@ function MissionModelChip({
         type="button"
         disabled={disabled}
         aria-label={`Model: ${chosen ? chosen.name : "Default"}`}
-        className={cn(composerChipClass, "max-w-[11rem] shrink-0")}
+        className={cn(composerChipClass, "max-w-[10.5rem] shrink-0", chosen && "text-foreground")}
       >
         {chosen ? (
           <ProviderLogo provider={chosen.provider} className="size-3.5 shrink-0 text-foreground" />
@@ -586,19 +579,20 @@ function ScheduleChip({
   disabled?: boolean;
 }) {
   const options: MissionScheduleChoice[] = ["once", "daily", "weekdays", "weekly"];
+  const isScheduled = value !== "once";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label={`Schedule: ${SCHEDULE_CHOICE_LABELS[value].label}`}
-        className={cn(composerChipClass, "shrink-0", value !== "once" && "text-foreground")}
+        className={cn(composerChipClass, "shrink-0", isScheduled && "text-foreground")}
       >
         <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>{SCHEDULE_CHOICE_LABELS[value].label}</span>
+        {isScheduled ? <span>{SCHEDULE_CHOICE_LABELS[value].label}</span> : null}
         <ChevronDown className={composerChevronClass} aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
-        <DropdownMenuLabel>Schedule &amp; trigger</DropdownMenuLabel>
+        <DropdownMenuLabel>Schedule</DropdownMenuLabel>
         {options.map((opt) => (
           <DropdownMenuItem key={opt} onSelect={() => onChange(opt)} className="items-start py-2">
             <span className="min-w-0 flex-1">
@@ -629,15 +623,15 @@ function ConnectorsChip({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
-        aria-label={value.length > 0 ? `Connectors: ${value.length} selected` : "Connectors"}
+        aria-label={value.length > 0 ? `Connected apps: ${value.length} selected` : "Connected apps"}
         className={cn(composerChipClass, "shrink-0", value.length > 0 && "text-foreground")}
       >
         <Plug className="size-3.5 shrink-0" aria-hidden="true" />
-        <span>{value.length > 0 ? `Apps (${value.length})` : "Apps"}</span>
+        {value.length > 0 ? <span>{value.length}</span> : null}
         <ChevronDown className={composerChevronClass} aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-60 p-1">
-        <DropdownMenuLabel>Grant connected apps</DropdownMenuLabel>
+        <DropdownMenuLabel>Connected apps</DropdownMenuLabel>
         <div className="space-y-0.5">
           {options.map((opt) => {
             const checked = chosen.has(opt.id);

@@ -26,7 +26,12 @@ import {
   selectFallbackModel,
 } from "@/lib/model-registry/harness-contract";
 import { extractFencedCodeBlocks } from "@/lib/workspace/patch-apply";
-import type { AdditivePatchPayload } from "@/lib/workspace/stream-events";
+import type {
+  AdditivePatchPayload,
+  AdditiveWorkspaceStepPayload,
+  WorkspaceFileOperation,
+  WorkspaceOperationStatus,
+} from "@/lib/workspace/stream-events";
 import type { ClientActivityEvent } from "@/types/chat";
 import type { MessageForModel } from "@/types/llm";
 import { createBudgetGuard, type BudgetGuard } from "./budget";
@@ -46,7 +51,7 @@ import {
   type UnifiedIntentDecision,
   type UnifiedMode,
 } from "./intent-router";
-import { adaptModelRegistryContract, createHarnessPlanner } from "./planner";
+import { adaptModelRegistryContract, createHarnessPlanner, isBoilerplatePlanSteps } from "./planner";
 import { projectHarnessActivityEvent } from "./protocol-bridge";
 import { createHarnessTracer, type HarnessTracer } from "./trace";
 import type {
@@ -85,6 +90,7 @@ export interface OrbitMissionActivityMeta {
 export type UnifiedAdditiveActivityEvent = Omit<ClientActivityEvent, "id" | "createdAt" | "patch"> & {
   plan?: WorkspacePlanActivity;
   patch?: string | WorkspacePatchActivity | AdditivePatchPayload;
+  workspaceStep?: AdditiveWorkspaceStepPayload;
   verification?: WorkspaceVerificationActivity;
   harness?: UnifiedHarnessActivityMeta;
   orbitMission?: OrbitMissionActivityMeta;
@@ -137,11 +143,12 @@ export function buildVolatileHarnessGuidance(
       opts.workspaceToolsOn && (decision.wantsProjectWorkspace || decision.explicitCodeRequest)
         ? [
             "Build a REAL structured multi-file project using `workspace_write_file` and `workspace_edit_file` (separate entry HTML/app files, modular stylesheets, modular JS/TS/React components, and `package.json`/`README.md` as appropriate) so the Code Workspace opens live with Files, Diff, 1-click Rollback, and Live Preview.",
+            "Build incrementally — one clean file per `workspace_write_file` call: write `index.html` first so Live Preview opens immediately, then `styles.css`, then modular `app.js` / components (~80–250 lines per file) so every file streams into the Workspace in seconds with zero stalls.",
             "CRITICAL: Do NOT emit a single-file `<juno:artifact type=\"HTML\">` or `<juno:artifact type=\"REACT\">` tag for this request — write the project's actual files via `workspace_write_file` instead, then summarize the architecture and files created in chat.",
             "For web projects, ensure the built-in multi-file preview renders cleanly out of the box (either `index.html` linking relative CSS/JS files in the workspace, or a React/TypeScript project with `src/App.tsx` + modular `src/components/*` + stylesheets).",
           ].join("\n")
         : opts.workspaceToolsOn
-          ? "Prefer `workspace_list_files` / `workspace_read_file` to inspect existing workspace files and `workspace_write_file` / `workspace_edit_file` to persist reversible multi-file changes directly to the Code Workspace."
+          ? "Prefer `workspace_list_files` / `workspace_read_file` to inspect existing workspace files and `workspace_write_file` / `workspace_edit_file` to persist reversible multi-file changes directly to the Code Workspace (one clean file per call, starting with `index.html` for web apps)."
           : "";
     const transitionLine =
       decision.escalatedFrom === "chat"
@@ -320,6 +327,64 @@ function isWorkspaceProjectWriteTool(toolName: string): boolean {
   return /^(?:enter_code_workspace|workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(toolName);
 }
 
+function isWorkspaceCodeTool(toolName: string): boolean {
+  return /^(?:enter_code_workspace|workspace_list_files|workspace_read_file|workspace_write_file|workspace_edit_file|workspace_delete_file)$/i.test(
+    toolName,
+  );
+}
+
+function workspaceOperationForTool(toolName: string): WorkspaceFileOperation {
+  switch (toolName) {
+    case "enter_code_workspace":
+      return "enter";
+    case "workspace_list_files":
+      return "list";
+    case "workspace_read_file":
+      return "read";
+    case "workspace_edit_file":
+      return "modify";
+    case "workspace_delete_file":
+      return "delete";
+    default:
+      return "create";
+  }
+}
+
+function extractWorkspaceArgPath(argsText: string | undefined): string | undefined {
+  if (!argsText) return undefined;
+  try {
+    const parsed = JSON.parse(argsText) as { path?: unknown; title?: unknown };
+    if (typeof parsed.path === "string" && parsed.path.trim()) return parsed.path.trim();
+    if (typeof parsed.title === "string" && parsed.title.trim()) return parsed.title.trim();
+  } catch {
+    const match = argsText.match(/"(?:path|title)"\s*:\s*"([^"]+)"/);
+    if (match?.[1]) return match[1];
+  }
+  return undefined;
+}
+
+function parseLineCountsFromResult(
+  resultText: string,
+): { addedLines?: number; removedLines?: number; modified?: boolean } {
+  const modified = /^(?:Updated|Edited|Modified)\b/i.test(resultText.trim());
+  const addMatch = resultText.match(/\+(\d+)/);
+  const remMatch = resultText.match(/[−-](\d+)/);
+  return {
+    ...(addMatch ? { addedLines: Number.parseInt(addMatch[1], 10) } : {}),
+    ...(remMatch ? { removedLines: Number.parseInt(remMatch[1], 10) } : {}),
+    modified,
+  };
+}
+
+function formatLiveDelta(added?: number, removed?: number): string {
+  const a = added ?? 0;
+  const r = removed ?? 0;
+  if (a > 0 && r > 0) return ` (+${a} / -${r})`;
+  if (a > 0) return ` (+${a})`;
+  if (r > 0) return ` (-${r})`;
+  return "";
+}
+
 function historyToHarnessMessages(
   history: readonly Pick<MessageForModel, "role" | "content">[] | undefined,
 ): HarnessMessage[] {
@@ -459,6 +524,7 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
   let verificationRevision = 0;
   let finalized = false;
   const openToolSpans = new Map<string, ReturnType<HarnessTracer["startSpan"]>>();
+  const openWorkspaceToolPaths = new Map<string, string | undefined>();
 
   const promoteMode: UnifiedHarnessTurnRuntime["promoteMode"] = (target, reason, extra) => {
     const previous = activeMode;
@@ -653,7 +719,11 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
               modelId: activePlan.route.modelId,
             },
           });
-          emitActivity(projectToAdditive({ type: "plan.updated", plan: activePlan, ts: nowIso() }, options.sessionId));
+          // Never spam the user-visible chat/workspace stream with static
+          // deterministic 0/3 boilerplate checklists; only emit real model plans.
+          if (!isBoilerplatePlanSteps(activePlan.steps)) {
+            emitActivity(projectToAdditive({ type: "plan.updated", plan: activePlan, ts: nowIso() }, options.sessionId));
+          }
         } catch {
           activePlan = null;
         }
@@ -723,6 +793,46 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
         budgetGuard.recordToolCall();
         if (isWorkspaceProjectWriteTool(effect.name)) {
           promoteMode("code", `model_tool:${effect.name}`);
+        }
+        if (isWorkspaceCodeTool(effect.name)) {
+          const op = workspaceOperationForTool(effect.name);
+          const argPath = extractWorkspaceArgPath(effect.args);
+          openWorkspaceToolPaths.set(effect.callId, argPath);
+          const runningLabel =
+            op === "enter"
+              ? argPath
+                ? `Opening ${argPath}`
+                : "Opening Code Workspace"
+              : op === "list"
+                ? "Listing workspace files"
+                : op === "read"
+                  ? argPath
+                    ? `Reading ${argPath}`
+                    : "Reading workspace file"
+                  : op === "delete"
+                    ? argPath
+                      ? `Deleting ${argPath}`
+                      : "Deleting file"
+                    : op === "modify"
+                      ? argPath
+                        ? `Editing ${argPath}`
+                        : "Editing file"
+                      : argPath
+                        ? `Creating ${argPath}`
+                        : "Writing file";
+          emitActivity({
+            kind: "tool",
+            title: runningLabel,
+            workspaceStep: {
+              id: `ws_step_${effect.callId}`,
+              callId: effect.callId,
+              toolName: effect.name,
+              operation: op,
+              status: "running",
+              label: runningLabel,
+              ...(argPath ? { path: argPath } : {}),
+            },
+          });
         }
         const span = tracer.startSpan("tool", "tool.call", {
           callId: effect.callId,
@@ -797,6 +907,83 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
 
         if (effect.ok && effect.name === "start_task") {
           promoteMode("work", "model_tool:start_task");
+        }
+
+        if (isWorkspaceCodeTool(effect.name)) {
+          const baseOp = workspaceOperationForTool(effect.name);
+          const argPath = openWorkspaceToolPaths.get(effect.callId) ?? extractWorkspaceArgPath(effect.args);
+          openWorkspaceToolPaths.delete(effect.callId);
+
+          if (!effect.ok) {
+            const errLabel = argPath ? `Failed on ${argPath}` : `${effect.name} failed`;
+            emitActivity({
+              kind: "warning",
+              title: errLabel,
+              detail: effect.result.slice(0, 180),
+              workspaceStep: {
+                id: `ws_step_${effect.callId}`,
+                callId: effect.callId,
+                toolName: effect.name,
+                operation: baseOp,
+                status: "error",
+                label: errLabel,
+                ...(argPath ? { path: argPath } : {}),
+                detail: effect.result.slice(0, 180),
+                durationMs: effect.durationMs,
+              },
+            });
+          } else {
+            const parsed = parseLineCountsFromResult(effect.result);
+            const effectiveOp: WorkspaceFileOperation =
+              baseOp === "create" && parsed.modified ? "modify" : baseOp;
+            const status: WorkspaceOperationStatus =
+              effectiveOp === "delete"
+                ? "deleted"
+                : effectiveOp === "modify"
+                  ? "modified"
+                  : effectiveOp === "create"
+                    ? "created"
+                    : "read";
+            const delta = formatLiveDelta(parsed.addedLines, parsed.removedLines);
+            const settledLabel =
+              effectiveOp === "enter"
+                ? argPath
+                  ? `Opened ${argPath}`
+                  : "Code Workspace ready"
+                : effectiveOp === "list"
+                  ? "Listed workspace files"
+                  : effectiveOp === "read"
+                    ? argPath
+                      ? `Read ${argPath}`
+                      : "Read workspace file"
+                    : effectiveOp === "delete"
+                      ? argPath
+                        ? `Deleted ${argPath}${delta}`
+                        : `Deleted file${delta}`
+                      : effectiveOp === "modify"
+                        ? argPath
+                          ? `Modified ${argPath}${delta}`
+                          : `Modified file${delta}`
+                        : argPath
+                          ? `Created ${argPath}${delta}`
+                          : `Created file${delta}`;
+            emitActivity({
+              kind: "tool",
+              title: settledLabel,
+              workspaceStep: {
+                id: `ws_step_${effect.callId}`,
+                callId: effect.callId,
+                toolName: effect.name,
+                operation: effectiveOp,
+                status,
+                label: settledLabel,
+                ...(argPath ? { path: argPath } : {}),
+                ...(parsed.addedLines !== undefined ? { addedLines: parsed.addedLines } : {}),
+                ...(parsed.removedLines !== undefined ? { removedLines: parsed.removedLines } : {}),
+                durationMs: effect.durationMs,
+              },
+            });
+          }
         }
 
         if (effect.ok && isWorkspaceProjectWriteTool(effect.name)) {
@@ -877,7 +1064,9 @@ export function createUnifiedHarnessTurn(options: UnifiedHarnessTurnOptions): Un
           })),
         };
         activePlan = completedPlan;
-        emitActivity(projectToAdditive({ type: "plan.updated", plan: completedPlan, ts: nowIso() }, options.sessionId));
+        if (!isBoilerplatePlanSteps(completedPlan.steps)) {
+          emitActivity(projectToAdditive({ type: "plan.updated", plan: completedPlan, ts: nowIso() }, options.sessionId));
+        }
       }
     },
 

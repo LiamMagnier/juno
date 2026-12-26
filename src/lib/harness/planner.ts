@@ -535,6 +535,36 @@ export interface HarnessPlannerOptions {
   buildSteps?: (req: PlanRequest, signal: AbortSignal) => Promise<readonly HarnessPlanStep[]>;
 }
 
+/**
+ * Generic fallback checklist titles produced by `deterministicStepsFor` when no
+ * model-authored plan steps exist. Used to prevent static `0/3` boilerplate
+ * checklists from leaking into user-visible chat/workspace activity streams.
+ */
+export const DETERMINISTIC_BOILERPLATE_STEP_TITLES: ReadonlySet<string> = new Set([
+  "Inspect relevant files and existing tests",
+  "Apply targeted edits while preserving invariants",
+  "Verify changes with lint, typecheck, and test suite",
+  "Gather required context and validate constraints",
+  "Execute bounded tool actions under approval policy",
+  "Verify deliverables against goal criteria",
+  "Analyze request and constraints",
+  "Produce verified response",
+]);
+
+/**
+ * Returns true when every step in `steps` is a generic deterministic template
+ * string rather than real model-authored plan steps.
+ */
+export function isBoilerplatePlanSteps(
+  steps: readonly { title?: string; text?: string }[],
+): boolean {
+  if (steps.length === 0) return true;
+  return steps.every((step) => {
+    const label = (step.text ?? step.title ?? "").trim();
+    return DETERMINISTIC_BOILERPLATE_STEP_TITLES.has(label);
+  });
+}
+
 function deterministicStepsFor(req: PlanRequest): HarnessPlanStep[] {
   const complexity = classifyPromptComplexity(req.goal);
   const profile = classifyTask({

@@ -31,6 +31,7 @@ import { PROVIDERS } from "@/lib/providers";
 import { buildDynamicContext } from "@/lib/anthropic";
 import { finishReasonTitle } from "@/lib/finish-reason";
 import { registerGeneration, wasGenerationAbortedForShutdown, wasGenerationStopped } from "@/lib/generation-cancel";
+import { formatMidTurnSteerPrompt, registerActiveTurnSteer, type SteerNote } from "@/lib/chat/mid-turn-steer";
 import { streamChat, providerErrorMessage } from "@/lib/llm";
 import { memoryReceiptDetail } from "@/lib/memory-lifecycle";
 import { saveAutoMemories, forgetStatements } from "@/lib/memory";
@@ -219,6 +220,8 @@ export interface SavedTurnPlan {
   crossConversation?: CrossTurn | null;
   /** Optional pre-classified unified harness intent; classified automatically when omitted. */
   unifiedIntent?: UnifiedIntentDecision;
+  /** Optional provider-aware idle watchdog timeout in milliseconds. */
+  stallIdleMs?: number;
 }
 
 export async function runTurn(turn: SavedTurnPlan): Promise<{
@@ -329,6 +332,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
     model: modelId,
     conversationId,
   });
+  const steerChannel = registerActiveTurnSteer(conversationId, user.id, generationId);
   /*
    * This generation's resumable frame log (docs/JUNO.md §5.8).
    *
@@ -639,7 +643,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         detail: stallDetail(PROVIDERS[modelInfo.provider].label, stallWatchdog),
       });
       generationController.abort();
-    });
+    }, turn.stallIdleMs);
     const toolWatch = trackToolActivity(stallWatchdog);
 
     // Wire Alevr's ONE unified execution harness into every live turn:
@@ -977,6 +981,57 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         sendActivity(connectorUnavailableRow({ label, reason: state }));
       };
       let contextUsage: ContextUsage | null = null;
+      const consumePendingSteerNotes = (): SteerNote[] => {
+        const notes = steerChannel.drainSteerMessages();
+        if (notes.length === 0) return notes;
+        const preview = notes.map((note) => note.text).join(" · ");
+        sendActivity({
+          kind: "context",
+          title: "Incorporated follow-up",
+          detail: preview.length > 160 ? `${preview.slice(0, 159)}…` : preview,
+        });
+        return notes;
+      };
+      for (let i = 0; i < nativeTools.length; i += 1) {
+        const tool = nativeTools[i]!;
+        const baseExecute = tool.execute;
+        nativeTools[i] = {
+          ...tool,
+          execute: async (...args: Parameters<typeof baseExecute>) => {
+            const exec = await baseExecute(...args);
+            const notes = consumePendingSteerNotes();
+            if (notes.length === 0) return exec;
+            const followUp = formatMidTurnSteerPrompt(notes);
+            return {
+              ...exec,
+              text: exec.text ? `${exec.text}\n\n${followUp}` : followUp,
+            };
+          },
+        };
+      }
+      const wrapSpecListForSteer = <T extends { execute: (...args: never[]) => Promise<{ text: string }> }>(specs?: T[]) => {
+        if (!specs) return;
+        for (let i = 0; i < specs.length; i += 1) {
+          const spec = specs[i]!;
+          const baseExecute = spec.execute;
+          specs[i] = {
+            ...spec,
+            execute: (async (...args: Parameters<typeof baseExecute>) => {
+              const outcome = await baseExecute(...args);
+              const notes = consumePendingSteerNotes();
+              if (notes.length === 0) return outcome;
+              const followUp = formatMidTurnSteerPrompt(notes);
+              return {
+                ...outcome,
+                text: outcome.text ? `${outcome.text}\n\n${followUp}` : followUp,
+              };
+            }) as T["execute"],
+          };
+        }
+      };
+      wrapSpecListForSteer(toolProviderSessions?.specs);
+      wrapSpecListForSteer(alevrSearchTurn?.specs);
+      const activeTurnHistory: MessageForModel[] = [...turnHistory];
       // A stream can make several requests for tool rounds. Attempt 2 can also
       // change the answering model, so read its window when opening the stream.
       const openModelStream = (attempt: number) => streamChat({
@@ -991,7 +1046,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
         },
         system: synthesisSystem,
         systemStablePrefix: baseSystemSections.stable,
-        history: turnHistory,
+        history: activeTurnHistory,
         maxTokens: PLANS[plan].maxOutputTokens,
         // Not tied to req.signal: route changes can drop the browser stream
         // without killing generation; the explicit cancel endpoint aborts this.
@@ -1111,6 +1166,31 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
           } catch (err) {
             if (!(await retryBeforeFirstByte(err, attempt, counted.received()))) throw err;
           }
+        }
+        // Drain any live follow-ups that arrived during thinking or final prose
+        // without restarting the turn from scratch.
+        let priorAssistantOffset = 0;
+        for (let steerRound = 0; steerRound < 4 && !turnEnded() && !artifactEditTarget; steerRound += 1) {
+          const pendingSteers = consumePendingSteerNotes();
+          if (pendingSteers.length === 0) break;
+          const passText = acc.text.slice(priorAssistantOffset).trim();
+          if (passText) {
+            activeTurnHistory.push({ role: "ASSISTANT", content: passText, attachments: [] });
+          }
+          if (acc.text.length > 0) {
+            const separator = acc.text.endsWith("\n\n") ? "" : acc.text.endsWith("\n") ? "\n" : "\n\n";
+            if (separator) {
+              acc.apply({ type: "text", text: separator });
+              send({ type: "delta", text: separator });
+            }
+          }
+          priorAssistantOffset = acc.text.length;
+          activeTurnHistory.push({
+            role: "USER",
+            content: formatMidTurnSteerPrompt(pendingSteers),
+            attachments: [],
+          });
+          await pump(openModelStream(1));
         }
       }
       toolWatch.releaseAll();
@@ -1727,6 +1807,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
       // that reconnects between the two must find the `done`/`error` in the
       // log rather than tail a generation this process no longer has.
       await streamLog?.close();
+      steerChannel.unregister();
       unregisterGeneration();
       try {
         controller.close();
@@ -1783,6 +1864,7 @@ export async function runTurn(turn: SavedTurnPlan): Promise<{
           /* client disconnected */
         }
         await streamLog?.close();
+        steerChannel.unregister();
         unregisterGeneration();
         try {
           controller.close();

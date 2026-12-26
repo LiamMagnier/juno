@@ -25,6 +25,34 @@
 export const PROVIDER_IDLE_TIMEOUT_MS = 120_000;
 
 /**
+ * Extended idle budget (4 minutes) for multi-file Code Workspace tool generation
+ * and high/max extended-thinking turns, where providers (e.g. Google Gemini)
+ * buffer large JSON tool-call arguments without streaming partial deltas.
+ * Stays safely below undici's ~300s transport body timeout.
+ */
+export const PROVIDER_TOOL_IDLE_TIMEOUT_MS = 240_000;
+
+/**
+ * Resolve the appropriate inter-event idle window for a chat turn.
+ * Plain chat keeps the 120s budget; Code Workspace tools or high/xhigh/max
+ * thinking effort receive the 240s extended tool/thinking budget.
+ */
+export function resolveProviderIdleTimeoutMs(opts: {
+  workspaceCodeToolsOn?: boolean;
+  reasoningEffort?: string | null;
+}): number {
+  if (
+    opts.workspaceCodeToolsOn ||
+    opts.reasoningEffort === "high" ||
+    opts.reasoningEffort === "xhigh" ||
+    opts.reasoningEffort === "max"
+  ) {
+    return PROVIDER_TOOL_IDLE_TIMEOUT_MS;
+  }
+  return PROVIDER_IDLE_TIMEOUT_MS;
+}
+
+/**
  * Five minutes for the FIRST event, which is a different measurement entirely.
  *
  * Nothing can be touched before the generator yields, so everything ahead of the
@@ -73,16 +101,19 @@ export function stallMessageFor(watchdog: Pick<StallWatchdog, "startedStreaming"
  */
 export function stallDetail(
   providerLabel: string,
-  watchdog: Pick<StallWatchdog, "startedStreaming">
+  watchdog: Pick<StallWatchdog, "startedStreaming"> & { readonly idleMs?: number }
 ): string {
+  const idleSec = Math.round((watchdog.idleMs ?? PROVIDER_IDLE_TIMEOUT_MS) / 1000);
   return watchdog.startedStreaming
-    ? `Nothing received from ${providerLabel} for ${Math.round(PROVIDER_IDLE_TIMEOUT_MS / 1000)}s.`
+    ? `Nothing received from ${providerLabel} for ${idleSec}s.`
     : `${providerLabel} sent nothing at all within ${Math.round(PROVIDER_STARTUP_TIMEOUT_MS / 1000)}s.`;
 }
 
 export interface StallWatchdog {
   /** Restart the idle clock. Call on every event received from the provider. */
   touch(): void;
+  /** The configured inter-event idle timeout in milliseconds. */
+  readonly idleMs: number;
   /** True once the watchdog has fired. */
   readonly stalled: boolean;
   /** True once the provider has produced at least one event. */
@@ -186,6 +217,9 @@ export function createStallWatchdog(
       // counted hold (trackToolActivity), which a touch never clears.
       paused = false;
       arm(idleMs);
+    },
+    get idleMs() {
+      return idleMs;
     },
     get startedStreaming() {
       return started;

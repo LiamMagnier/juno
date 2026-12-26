@@ -112,11 +112,16 @@ export function AgentComputerOverlay({
   agent,
   open,
   initialMode = "watch",
+  initialSurface = "desktop",
+  autoStart = false,
   onClose,
 }: {
   agent: ClientAgent;
   open: boolean;
   initialMode?: "watch" | "control";
+  initialSurface?: "desktop" | "terminal" | "files";
+  /** Automatically wake an asleep or uninitialized sandbox container on open. */
+  autoStart?: boolean;
   onClose: () => void;
 }) {
   const session = useComputerSession(agent.id, open);
@@ -217,19 +222,19 @@ export function AgentComputerOverlay({
     );
     void loadFolder(COMPUTER_INBOX_FOLDER);
   };
-  const loadFolder = async (path?: string) => {
+  const loadFolder = React.useCallback(async (path?: string) => {
     setFilesLoading(true);
     setFilesError(null);
     const outcome = await fetchComputerFiles(agent.id, path);
     setFilesLoading(false);
     if (outcome.kind === "ok") setFolder(outcome.value);
     else setFilesError(outcome.message);
-  };
-  const openFiles = () => {
+  }, [agent.id]);
+  const openFiles = React.useCallback(() => {
     setFilesOpen(true);
     setFolder(null);
     void loadFolder();
-  };
+  }, [loadFolder]);
 
   const computer = session.computer;
   const status = session.loading ? "checking" : computer?.status ?? "disabled";
@@ -237,9 +242,13 @@ export function AgentComputerOverlay({
   // The question this takeover is for, pinned when control is taken, so Hand
   // back answers that one and never whichever question happens to be first.
   const takeover = React.useRef<TakeoverPin | null>(null);
+  const autoWokeRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      autoWokeRef.current = null;
+      return;
+    }
     // The PiP's "Your turn · Take control" opens straight into control.
     const requested = consumeComputerControlRequest(agent.id);
     takeover.current = requested ? pinTakeover(workRef.current.questions) : null;
@@ -247,8 +256,20 @@ export function AgentComputerOverlay({
     setControlConnected(false);
     setControlInWindow(false);
     setNotice(null);
-    setPane("screen");
-  }, [open, initialMode, agent.id]);
+    if (initialSurface === "terminal") {
+      setPane("terminal");
+      setSideTab("terminal");
+      setFilesOpen(false);
+    } else if (initialSurface === "files") {
+      setPane("screen");
+      setFilesOpen(true);
+      setFolder(null);
+      void loadFolder();
+    } else {
+      setPane("screen");
+      setFilesOpen(false);
+    }
+  }, [open, initialMode, initialSurface, agent.id, loadFolder]);
 
   const inControl = mode === "control" || controlInWindow;
   const requestClose = React.useCallback(() => {
@@ -258,12 +279,20 @@ export function AgentComputerOverlay({
     else onClose();
   }, [inControl, onClose]);
 
-
-  // A resting computer opens instantly; waking it is the point of opening the view.
+  // A resting computer opens instantly; when `autoStart` is requested (e.g.
+  // one-click Live Desktop launch), also boot an asleep or uninitialized
+  // container once automatically so the live X11 desktop starts immediately.
   React.useEffect(() => {
-    if (!open || status !== "resting" || computerAccessOk === false) return;
+    if (!open || session.loading || computerAccessOk === false) return;
+    const shouldWake =
+      status === "resting" ||
+      (autoStart && (status === "asleep" || status === "disabled"));
+    if (!shouldWake) return;
+    const key = `${agent.id}:${status}`;
+    if (autoWokeRef.current === key) return;
+    autoWokeRef.current = key;
     void computerSessionAction("wake");
-  }, [open, status, computerAccessOk, computerSessionAction]);
+  }, [open, session.loading, status, autoStart, agent.id, computerAccessOk, computerSessionAction]);
 
   const announce = (text: string) => {
     // Cleared first so the same words twice in a row are announced twice.
@@ -437,12 +466,60 @@ export function AgentComputerOverlay({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <div className="orbit-computer-header flex shrink-0 flex-wrap items-center gap-3 px-5 py-3.5">
-        <AgentPresence avatar={agent.avatar} state={agent.state} size={28} haloScale={1.8} />
+      <div className="orbit-computer-header flex shrink-0 flex-wrap items-center gap-3 bg-surface-1 px-5 py-3">
+        <AgentPresence avatar={agent.avatar} state={agent.state} size={26} haloScale={1.6} />
         <div className="min-w-0 flex-1">
-          <DialogTitle className="truncate text-ui font-medium text-foreground">{agent.name}’s computer</DialogTitle>
-          <p className="mt-0.5 text-caption text-muted-foreground">Isolated Linux sandbox workspace</p>
+          <div className="flex items-center gap-2">
+            <DialogTitle className="truncate text-ui font-medium text-foreground">{agent.name}</DialogTitle>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 font-mono text-micro",
+                status === "awake" ? "text-success-ink" : "text-muted-foreground",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "size-1.5 rounded-full",
+                  status === "awake"
+                    ? "bg-success"
+                    : waking
+                      ? "bg-foreground/60"
+                      : "bg-muted-foreground/40",
+                )}
+              />
+              {status === "awake"
+                ? inControl
+                  ? controlConnected
+                    ? "Interactive"
+                    : "Connecting"
+                  : "Live"
+                : waking
+                  ? "Starting"
+                  : status === "checking"
+                    ? "Checking"
+                    : "Standby"}
+            </span>
+          </div>
+          <p className="truncate text-caption text-muted-foreground">Isolated Linux sandbox desktop</p>
         </div>
+
+        {status === "awake" ? (
+          <SegmentedControl
+            value={inControl ? "control" : "watch"}
+            onChange={(next) => {
+              if (next === "control" && !inControl) takeControl();
+              else if (next === "watch" && inControl) void handBack();
+            }}
+            options={[
+              { value: "watch", label: "Watch" },
+              { value: "control", label: "Control" },
+            ]}
+            ariaLabel="Desktop interaction mode"
+            size="sm"
+          />
+        ) : null}
+
         <SandboxControlsBar
           agentId={agent.id}
           agentName={agent.name}

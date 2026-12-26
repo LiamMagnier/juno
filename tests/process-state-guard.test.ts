@@ -51,6 +51,9 @@ const ALLOWED: Record<string, Category> = {
   "src/lib/code-v2/env-link-select.ts#globalThis": "singleton",
   "src/lib/code-v2/env-link-hub.ts#globalThis": "known-gap",
   "src/lib/chat/local-folder-bridge.ts#globalThis": "known-gap",
+  // Mid-turn steer queue lives in the process holding the active SSE generation;
+  // misses gracefully return mode="client_queue" so the browser auto-sends on finish.
+  "src/lib/chat/mid-turn-steer.ts#globalThis": "per-process",
   // Teach by demonstration: a recording's live browser connection is held by
   // the one web process that started it (juno-backend runs a single
   // instance); the durable record is the AgentDemonstration row, checkpointed

@@ -315,6 +315,13 @@ export const WORKSPACE_CODE_TOOL_SCHEMAS: Readonly<Record<WorkspaceCodeToolId, P
   },
 };
 
+function formatLineDelta(addedLines: number, removedLines: number): string {
+  if (addedLines > 0 && removedLines > 0) return `+${addedLines} / -${removedLines}`;
+  if (addedLines > 0) return `+${addedLines}`;
+  if (removedLines > 0) return `-${removedLines}`;
+  return "+0";
+}
+
 function sanitizePresentPath(raw: unknown): string {
   if (typeof raw !== "string") return "";
   return raw.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 180);
@@ -364,6 +371,7 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
 
   const emitPatch = (params: {
     callId: string;
+    toolName: "workspace_write_file" | "workspace_edit_file" | "workspace_delete_file";
     session: PatchSession;
     path: string;
     change: "add" | "modify" | "delete";
@@ -373,11 +381,16 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
     content?: string;
     language?: string | null;
   }) => {
-    const verb = params.change === "add" ? "Created" : params.change === "delete" ? "Deleted" : "Edited";
+    const operation: "create" | "modify" | "delete" =
+      params.change === "add" ? "create" : params.change === "delete" ? "delete" : "modify";
+    const verb = operation === "create" ? "Created" : operation === "delete" ? "Deleted" : "Modified";
+    const deltaText = formatLineDelta(params.additions, params.deletions);
+    const title = `${verb} ${params.path} (${deltaText})`;
+    const status = operation === "create" ? "created" : operation === "delete" ? "deleted" : "modified";
     input.onPatchActivity?.({
       kind: "tool",
-      title: `${verb} ${params.path}`,
-      detail: `+${params.additions} −${params.deletions} · v${params.session.currentVersion}`,
+      title,
+      detail: `${deltaText} · v${params.session.currentVersion}`,
       patch: {
         callId: params.callId,
         sessionId: params.session.artifactId ?? params.session.id,
@@ -387,13 +400,28 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
           {
             path: params.path,
             change: params.change,
+            operation,
             diff: params.diff.slice(0, 12_000),
             additions: params.additions,
             deletions: params.deletions,
+            addedLines: params.additions,
+            removedLines: params.deletions,
             ...(params.content !== undefined ? { content: params.content } : {}),
             ...(params.language !== undefined ? { language: params.language } : {}),
           },
         ],
+      },
+      workspaceStep: {
+        id: params.callId,
+        callId: params.callId,
+        toolName: params.toolName,
+        operation,
+        status,
+        label: title,
+        path: params.path,
+        addedLines: params.additions,
+        removedLines: params.deletions,
+        detail: `v${params.session.currentVersion}`,
       },
     });
   };
@@ -527,6 +555,20 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
           .map((line, i) => `${start + i} | ${line}`)
           .join("\n");
         const text = `File: ${safePath} (lines ${start}-${end} of ${lines.length})\n${numbered}`;
+        input.onPatchActivity?.({
+          kind: "tool",
+          title: `Read ${safePath}`,
+          detail: `lines ${start}-${end} of ${lines.length}`,
+          workspaceStep: {
+            id: issueCallId(),
+            toolName: "workspace_read_file",
+            operation: "read",
+            status: "read",
+            label: `Read ${safePath}`,
+            path: safePath,
+            detail: `lines ${start}-${end} of ${lines.length}`,
+          },
+        });
         return { ok: true, text, body: text };
       });
     },
@@ -601,6 +643,7 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
         const callId = issueCallId();
         emitPatch({
           callId,
+          toolName: "workspace_write_file",
           session: persisted,
           path: safePath,
           change,
@@ -700,6 +743,7 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
         const callId = issueCallId();
         emitPatch({
           callId,
+          toolName: "workspace_edit_file",
           session: persisted,
           path: safePath,
           change: "modify",
@@ -767,6 +811,7 @@ export function createWorkspaceCodeTools(input: CreateWorkspaceCodeToolsInput): 
         const callId = issueCallId();
         emitPatch({
           callId,
+          toolName: "workspace_delete_file",
           session: persisted,
           path: safePath,
           change: "delete",

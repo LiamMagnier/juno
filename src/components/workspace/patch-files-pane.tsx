@@ -3,11 +3,13 @@
 import * as React from "react";
 import nextDynamic from "next/dynamic";
 import {
+  Eye,
   FileCode2,
   FilePlus,
   Folder,
   FolderOpen,
   GitCompare,
+  Loader2,
   Save,
   Search,
   Undo2,
@@ -16,6 +18,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { PatchSession } from "@/lib/workspace/patch-session";
 import { sanitizeWorkspacePath } from "@/lib/workspace/patch-apply";
+import type { WorkspaceStepStreamView } from "@/lib/workspace/stream-events";
+import { WorkspaceStepFeed } from "./plan-stream-card";
 
 const CodeSurface = nextDynamic(
   () => import("@/components/canvas/code-surface").then((m) => m.CodeSurface),
@@ -56,7 +60,7 @@ function buildFileTree(paths: readonly string[]): FileTreeNode {
 }
 
 export interface PatchFilesPaneProps {
-  session: PatchSession;
+  session: PatchSession | null;
   selectedPath: string | null;
   onSelectPath: (path: string) => void;
   onEditFile: (path: string, content: string) => void;
@@ -64,15 +68,20 @@ export interface PatchFilesPaneProps {
   onSaveVersion: () => void | Promise<void>;
   onDiscard: () => void;
   onOpenDiff?: () => void;
+  onOpenPreview?: () => void;
   saving?: boolean;
   readOnly?: boolean;
+  /** Real live workspace operations shown while files are being created. */
+  liveSteps?: readonly WorkspaceStepStreamView[];
+  workspaceTitle?: string | null;
+  workspaceStack?: string | null;
 }
 
 /**
  * Unified Files & Editor tab for promoted Chat patch sessions and multi-file
- * workspaces: file tree (shown when 2+ files or adding files), searchable
- * filter, full `CodeSurface` editor, and non-destructive Save Version / Discard
- * bar.
+ * workspaces: shows a calm live building state before the first file arrives,
+ * then transitions seamlessly into the interactive File Tree + `CodeSurface`
+ * editor with non-destructive Save Version / Discard controls.
  */
 export function PatchFilesPane({
   session,
@@ -83,15 +92,25 @@ export function PatchFilesPane({
   onSaveVersion,
   onDiscard,
   onOpenDiff,
+  onOpenPreview,
   saving = false,
   readOnly = false,
+  liveSteps = [],
+  workspaceTitle,
+  workspaceStack,
 }: PatchFilesPaneProps) {
-  const paths = React.useMemo(() => Object.keys(session.workingFiles).sort(), [session.workingFiles]);
-  const activePath = selectedPath && session.workingFiles[selectedPath] ? selectedPath : paths[0] ?? null;
-  const activeFile = activePath ? session.workingFiles[activePath] : null;
+  const paths = React.useMemo(
+    () => (session ? Object.keys(session.workingFiles).sort() : []),
+    [session]
+  );
+  const activePath =
+    session && selectedPath && session.workingFiles[selectedPath]
+      ? selectedPath
+      : paths[0] ?? null;
+  const activeFile = session && activePath ? session.workingFiles[activePath] : null;
   const headFiles = React.useMemo(
-    () => session.revisions.find((r) => r.version === session.currentVersion)?.files ?? {},
-    [session.revisions, session.currentVersion]
+    () => (session ? session.revisions.find((r) => r.version === session.currentVersion)?.files ?? {} : {}),
+    [session]
   );
 
   const [query, setQuery] = React.useState("");
@@ -105,6 +124,49 @@ export function PatchFilesPane({
   const filtered = query.trim()
     ? paths.filter((p) => p.toLowerCase().includes(query.trim().toLowerCase()))
     : null;
+
+  // Calm live building state when Code Workspace is open before the first file finishes writing.
+  if (!session || paths.length === 0) {
+    const visibleSteps = liveSteps.filter(
+      (s) => s.operation !== "enter" || s.status === "running" || s.status === "error"
+    );
+    return (
+      <div className="flex h-full min-h-0 flex-col" data-ws-files-building="">
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-card px-3">
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-caption font-medium text-foreground">
+            {workspaceTitle ? `${workspaceTitle} · Preparing files` : "Preparing workspace"}
+          </span>
+          {workspaceStack && (
+            <span className="shrink-0 font-mono text-label text-muted-foreground">{workspaceStack}</span>
+          )}
+        </div>
+        <div className="ws-pane-scroll flex flex-1 flex-col justify-center p-6">
+          <div className="ws-files-building mx-auto w-full max-w-md space-y-3 rounded-panel border border-hairline bg-surface-2 p-4">
+            <div className="flex items-start gap-2.5">
+              <Loader2
+                className="mt-0.5 size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+                aria-hidden
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <p className="text-ui font-medium text-foreground">
+                  Workspace ready — creating project files…
+                </p>
+                <p className="text-caption text-muted-foreground">
+                  Files stream into the editor automatically as they are written, lighting up Diff and Live Preview.
+                </p>
+              </div>
+            </div>
+            {visibleSteps.length > 0 && (
+              <div className="rounded-control border border-border/50 bg-background/60">
+                <WorkspaceStepFeed steps={visibleSteps} onOpenFile={onSelectPath} compact />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const handleCreateFile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,7 +236,7 @@ export function PatchFilesPane({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Sub-toolbar: active file path + add file + jump to diff */}
+      {/* Sub-toolbar: active file path + add file + jump to diff/preview */}
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-card px-3">
         <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1 truncate font-mono text-caption text-foreground" title={activePath ?? ""}>
@@ -194,6 +256,18 @@ export function PatchFilesPane({
           >
             <FilePlus className="size-3.5" aria-hidden />
             <span className="hidden @[28rem]/shell:inline">Add file</span>
+          </Button>
+        )}
+        {onOpenPreview && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onOpenPreview}
+            className="h-7 gap-1 px-2 text-caption text-muted-foreground hover:text-foreground"
+          >
+            <Eye className="size-3.5" aria-hidden />
+            <span>Preview</span>
           </Button>
         )}
         {onOpenDiff && (

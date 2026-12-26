@@ -14,6 +14,11 @@ import type { ClientAgent } from "@/lib/agents/types";
 import { OrbitInlineMissionCard } from "@/components/agents/orbit-inline-mission-card";
 import { OrbitMachinePane } from "@/components/agents/orbit-machine-pane";
 import { AgentsHome } from "@/components/agents/agents-home";
+import {
+  liveDesktopStatusInfo,
+  personalSandboxDesktopInput,
+  pickLiveDesktopAgent,
+} from "@/components/agents/orbit-live-desktop-launcher";
 import { normalizeAgentPanelTab } from "@/components/agents/agent-panel";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -87,27 +92,22 @@ test("matchSpecialistForMission routes bilingual prompts to the best active spec
     mockAgent("paused-writer", { name: "Quill", role: "Editorial writer", status: "paused" }),
   ];
 
-  // Explicit name mention wins
   const named = matchSpecialistForMission("Ask Orion to review the release notes", roster);
   assert.equal(named.kind, "existing");
   assert.equal(named.agent?.id, "orion");
 
-  // French research prompt matches Scout via bilingual domain hints
   const researchFr = matchSpecialistForMission("Fais une analyse concurrentielle et un rapport avec sources", roster);
   assert.equal(researchFr.kind, "existing");
   assert.equal(researchFr.agent?.id, "scout");
 
-  // Code prompt matches Orion
   const code = matchSpecialistForMission("Fix the TypeScript bug in the API route and run tests", roster);
   assert.equal(code.kind, "existing");
   assert.equal(code.agent?.id, "orion");
 
-  // Paused agents are never auto-assigned
   const paused = matchSpecialistForMission("Draft a newsletter post with Quill", roster);
   assert.equal(paused.kind, "new");
   assert.equal(paused.agent, null);
 
-  // Empty roster spins up new
   assert.equal(matchSpecialistForMission("Research AI agents", []).kind, "new");
 });
 
@@ -121,7 +121,7 @@ test("deriveMissionTitle trims cleanly to <= 80 chars", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 2. Specialist presets validate cleanly without altering Swift-pinned AGENT_TEMPLATES
+// 2. Specialist presets & Live Sandbox Desktop provisioning schema safety
 // ---------------------------------------------------------------------------
 
 test("all 4 Orbit specialist presets validate against createAgentSchema while AGENT_TEMPLATES stays untouched", () => {
@@ -140,6 +140,28 @@ test("all 4 Orbit specialist presets validate against createAgentSchema while AG
     assert.ok(parsed.starterMessage && parsed.starterMessage.length > 10);
     assert.equal(parsed.executionTarget, "cloud");
   }
+});
+
+test("Live Sandbox Desktop launcher selects best cloud desktop and generates schema-valid personal desktop input", () => {
+  const macOnly = mockAgent("mac1", { name: "MacBot", executionTarget: "mac", computer: null });
+  const asleep = mockAgent("c1", { name: "Sandbox Desktop", computer: { enabled: true, status: "asleep" } });
+  const awake = mockAgent("c2", { name: "Scout", computer: { enabled: true, status: "awake" } });
+
+  assert.equal(pickLiveDesktopAgent([macOnly]), null);
+  assert.equal(pickLiveDesktopAgent([macOnly, asleep])?.id, "c1");
+  assert.equal(pickLiveDesktopAgent([macOnly, asleep, awake])?.id, "c2");
+  assert.equal(pickLiveDesktopAgent([macOnly, asleep, awake], "c1")?.id, "c1");
+
+  assert.equal(liveDesktopStatusInfo(null).tone, "empty");
+  assert.equal(liveDesktopStatusInfo(awake).tone, "live");
+  assert.equal(liveDesktopStatusInfo(asleep).tone, "ready");
+
+  const first = personalSandboxDesktopInput([], "22222222-2222-4222-8222-222222222222");
+  assert.equal(createAgentSchema.parse(first).name, "Sandbox Desktop");
+  assert.equal(first.executionTarget, "cloud");
+
+  const second = personalSandboxDesktopInput([asleep], "33333333-3333-4333-8333-333333333333");
+  assert.equal(createAgentSchema.parse(second).name, "Sandbox Desktop 2");
 });
 
 // ---------------------------------------------------------------------------
@@ -216,12 +238,24 @@ test("OrbitMachinePane renders all 4 contextual tabs and uses zero viewport lg: 
 });
 
 // ---------------------------------------------------------------------------
-// 4. Redesigned Orbit Home SSR & Plan-Gate Safety
+// 4. Anti-Slop Orbit Home SSR & Live Desktop Bar
 // ---------------------------------------------------------------------------
 
-test("AgentsHome renders Mission Composer, Pulse bar, Roster Cards, and Specialist Templates on Pro plan", () => {
+test("AgentsHome renders serene composer, Live Sandbox Desktop bar, hairline roster rows, and starter chips without AI-slop pulse bar", () => {
   const agents = [
-    mockAgent("scout", { name: "Scout", role: "Research", state: "working", task: { sessionId: "s1", title: "Market brief", status: "running", needsAttention: false, lastActivityAt: "2026-12-26T10:00:00.000Z", conversationId: "conv_scout" } }),
+    mockAgent("scout", {
+      name: "Scout",
+      role: "Research",
+      state: "working",
+      task: {
+        sessionId: "s1",
+        title: "Market brief",
+        status: "running",
+        needsAttention: false,
+        lastActivityAt: "2026-12-26T10:00:00.000Z",
+        conversationId: "conv_scout",
+      },
+    }),
     mockAgent("orion", { name: "Orion", role: "Engineering", state: "idle" }),
   ];
   const AgentsHomeTyped = AgentsHome as (
@@ -230,21 +264,41 @@ test("AgentsHome renders Mission Composer, Pulse bar, Roster Cards, and Speciali
   const html = renderWithProviders(
     React.createElement(AgentsHomeTyped, { initialAgents: agents, plan: "PRO" }),
   );
+
+  // Header + Live Desktop launcher
+  assert.match(html, /Launch live desktop/);
+  assert.match(html, /New agent/);
+  assert.match(html, /data-orbit-live-desktop-bar=""/);
+  assert.match(html, /Live sandbox desktop/);
+  assert.match(html, /Open desktop/);
+  assert.match(html, /Terminal/);
+  assert.match(html, /Files/);
+  assert.match(html, /New sandbox/);
+
+  // Serene composer
   assert.match(html, /What should Orbit work on\?/);
-  assert.match(html, /Quick-start specialists/);
-  assert.match(html, /Research Analyst/);
-  assert.match(html, /Software Engineer/);
-  assert.match(html, /Ops &amp; Monitor/);
-  assert.match(html, /Content &amp; Deck Builder/);
-  assert.match(html, /Assign task/);
-  assert.match(html, /Sandbox · Awake/);
-  assert.match(html, /running/);
-  assert.match(html, /ready/);
+
+  // Hairline roster rows (no chunky multi-badge card grid)
+  assert.match(html, /data-agent-row="scout"/);
+  assert.match(html, /data-agent-row="orion"/);
+  assert.match(html, /Cloud sandbox · Live/);
+  assert.match(html, /Assign/);
+
+  // Starter chips row (no 4-col specialist card grid)
+  assert.match(html, /Deep research/);
+  assert.match(html, /Code &amp; PR/);
+  assert.match(html, /Competitive brief/);
+  assert.match(html, /Live browser task/);
+
+  // Anti-slop invariants: pulse bar & old specialist card grid are gone
+  assert.doesNotMatch(html, /orbit-pulse-bar/);
+  assert.doesNotMatch(html, /Quick-start specialists/);
 });
 
 test("agents.css obeys zero backdrop-filter, zero ease-in-out loops, and zero universal sibling selectors", () => {
   const css = read("src/components/agents/agents.css");
   assert.doesNotMatch(css, /backdrop-filter/);
+  assert.doesNotMatch(css, /\*\s*[+~]|(?<!\()\s+[+~]\s+/);
   for (const m of css.matchAll(/animation: [\w-]+ [^;]*infinite/g)) {
     assert.doesNotMatch(m[0], /\bease-in-out\b|var\(--ease-in-out/, m[0]);
   }

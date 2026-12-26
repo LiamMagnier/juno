@@ -293,18 +293,63 @@ export function OrbitMachinePane({
     <aside
       aria-label={`${agent.name}’s live machine`}
       data-orbit-machine-pane={agent.id}
-      className="@container/machine flex h-full min-h-0 w-full flex-col bg-background"
+      className="@container/machine flex h-full min-h-0 w-full flex-col bg-surface-1"
     >
-      {/* Calm top bar */}
-      <header className="flex shrink-0 items-center gap-2.5 border-b border-[hsl(var(--border-hairline))] px-4 py-2.5">
-        <AgentPresence avatar={agent.avatar} state={agent.status === "paused" ? "sleeping" : agent.state} size={26} still />
+      {/* Calm native-feeling monochrome top bar */}
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-hairline px-4 py-2.5">
+        <AgentPresence avatar={agent.avatar} state={agent.status === "paused" ? "sleeping" : agent.state} size={24} still />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-ui font-medium text-foreground">{agent.name}’s machine</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="truncate text-ui font-medium text-foreground">{agent.name}</h2>
+            {!runsOnMac ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 font-mono text-micro",
+                  status === "awake" ? "text-success-ink" : "text-muted-foreground",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    status === "awake" ? "bg-success" : waking ? "bg-foreground/60" : "bg-muted-foreground/40",
+                  )}
+                />
+                {status === "awake"
+                  ? mode === "control"
+                    ? controlConnected
+                      ? "Interactive"
+                      : "Connecting"
+                    : "Live"
+                  : waking
+                    ? "Starting"
+                    : status === "checking"
+                      ? "Checking"
+                      : "Standby"}
+              </span>
+            ) : null}
+          </div>
           <p className="truncate text-micro text-muted-foreground">
             {runsOnMac ? "Connected Mac via Work" : "Isolated Linux sandbox"}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {!runsOnMac && status === "awake" ? (
+            <SegmentedControl
+              value={mode}
+              onChange={(next) => {
+                if (next === "control" && mode !== "control") takeControl();
+                else if (next === "watch" && mode === "control") void handBack();
+              }}
+              options={[
+                { value: "watch", label: "Watch" },
+                { value: "control", label: "Control" },
+              ]}
+              ariaLabel="Desktop interaction mode"
+              size="sm"
+              className="hidden @[26rem]/machine:grid"
+            />
+          ) : null}
           {!runsOnMac && onExpandFullscreen ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -337,8 +382,8 @@ export function OrbitMachinePane({
 
       {/* Compact live telemetry ribbon for cloud sandboxes */}
       {!runsOnMac ? (
-        <div className="shrink-0 border-b border-[hsl(var(--border-hairline))] px-4 py-2">
-          <SandboxTelemetryBar telemetry={telemetry} compact className="border-[hsl(var(--border-hairline))] bg-[hsl(var(--surface-2))]" />
+        <div className="shrink-0 border-b border-hairline px-4 py-2">
+          <SandboxTelemetryBar telemetry={telemetry} compact className="border-hairline bg-background" />
         </div>
       ) : null}
 
@@ -348,7 +393,7 @@ export function OrbitMachinePane({
         onValueChange={(next) => setTab(next as OrbitMachineTab)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <div className="shrink-0 border-b border-[hsl(var(--border-hairline))] px-4 py-2">
+        <div className="shrink-0 border-b border-hairline px-4 py-2">
           <TabsList size="sm" className="grid w-full grid-cols-4">
             <TabsTrigger value="live" className="gap-1.5 text-caption">
               <Monitor className="size-3.5 shrink-0" aria-hidden="true" />

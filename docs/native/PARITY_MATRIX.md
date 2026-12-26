@@ -22,13 +22,13 @@ Pages (`src/app/(app)/**/page.tsx`), per app (Mac, iPhone and iPad):
 
 ## Summary
 
-405 routes: 230 native, 97 planned, 58 web only, 20 internal. 52 pages: on the Mac 38 native, 2 partial, 3 planned, 9 web only; on iOS 25 native, 9 partial, 9 planned, 9 web only.
+406 routes: 230 native, 98 planned, 58 web only, 20 internal. 52 pages: on the Mac 38 native, 2 partial, 3 planned, 9 web only; on iOS 25 native, 9 partial, 9 planned, 9 web only.
 
 | Feature | Pages (Mac) | Pages (iOS) | Routes native | Planned | Web only | Internal |
 |---|---|---|---|---|---|---|
 | [Sign-in and account security](#auth) | – | – | 16 | 3 | 6 | 0 |
 | [Sync and bootstrap](#sync) | – | – | 9 | 0 | 2 | 0 |
-| [Chat and streaming](#chat) | 2/2 | 2/2 | 14 | 6 | 1 | 0 |
+| [Chat and streaming](#chat) | 2/2 | 2/2 | 14 | 7 | 1 | 0 |
 | [Conversations, messages and sharing](#conversations) | – | – | 9 | 5 | 4 | 0 |
 | [Search and recents](#search) | – | – | 2 | 0 | 0 | 0 |
 | [Projects](#projects) | 2/2 | 2/2 | 2 | 5 | 0 | 0 |
@@ -132,6 +132,7 @@ POST /api/chat's body and frames are classified field by field in the chat wire 
 | `/api/chat/local-tools/[callId]` | POST | Native | JunoChatKit | The Mac answers a chat turn's local folder tool call here (NativeLocalFolderWire); the waiting turn reads it from an in-memory wait, so it needs a single backend instance. |
 | `/api/mentions` | GET | Native | JunoChatKit | The composer's @ lookup for typed context tokens (agents, files, projects, apps with their connection and approval state, skills, chats, artifacts). Both apps' composers call it and send the chosen tokens as request.context. |
 | `/api/chat/receipt` | GET | Planned |  | Receipt refresh for a durable first submission, built for native recovery; the Swift apps append the turn first and have not adopted the durable pair (request.clientRequestId in the chat wire). |
+| `/api/chat/steer` | POST | Planned |  | Non-interrupting mid-turn steering (Queue & Steer): injects a live follow-up into an active chat turn between tool rounds or returns mode=client_queue when the turn is finishing; native apps do not call it yet. |
 | `/api/chat/stream/[generationId]` | GET | Native | JunoChatKit |  |
 | `/api/chat/stream/active` | GET | Native | JunoChatKit |  |
 | `/api/code/console` | POST | Native | JunoChatKit | The console document a chat code block or a Live UI exercise answer runs in (JavaScript, TypeScript, Python, SQL), built from the web's own builder; the apps load it in a WKWebView for Run. |

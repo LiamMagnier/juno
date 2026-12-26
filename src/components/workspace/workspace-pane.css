@@ -168,6 +168,18 @@
   padding: 3px 0;
 }
 
+.ws-build-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 0;
+}
+
+.ws-files-building {
+  contain: layout style;
+}
+
 .ws-log-scroller {
   max-height: 260px;
   overflow: auto;

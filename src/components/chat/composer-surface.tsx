@@ -17,13 +17,14 @@ type SurfaceProps = Omit<React.ComponentPropsWithoutRef<typeof ComposerShell>, "
   armed?: React.ReactNode;
   context?: React.ReactNode;
   dictate?: { active: boolean; disabled?: boolean; onOpen: () => void };
+  secondaryAction?: React.ReactNode;
   primary?: React.ComponentPropsWithoutRef<typeof ComposerPrimaryAction> & { tooltip: string };
   voice?: VoiceCallParts | null;
 };
 
 /** Chat and Code supply their own session state to this composer. */
 export const ChatComposerSurface = React.forwardRef<HTMLDivElement, SurfaceProps>(function ChatComposerSurface(
-  { add, model, armed, context, dictate, primary, voice, className, ...shell },
+  { add, model, armed, context, dictate, secondaryAction, primary, voice, className, ...shell },
   ref,
 ) {
   const { tooltip, ...action } = primary ?? { tooltip: undefined, face: undefined };
@@ -67,6 +68,7 @@ export const ChatComposerSurface = React.forwardRef<HTMLDivElement, SurfaceProps
         )}
         action={
           <>
+            {secondaryAction}
             {action.face && (
               <Tooltip>
                 <TooltipTrigger asChild>

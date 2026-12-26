@@ -26,6 +26,7 @@ import { focusTranscriptMessage } from "@/lib/chat/transcript-window";
 import { MessageList } from "@/components/chat/message-list";
 import { ConversationFind } from "@/components/chat/conversation-find";
 import { Composer } from "@/components/chat/composer";
+import { MAX_CLIENT_QUEUED_FOLLOW_UPS, type QueuedFollowUp } from "@/components/chat/composer-queue-tray";
 import { createComposerDraftSession } from "@/lib/chat/composer-draft-session";
 import { AnimatedTitle } from "@/components/app/animated-title";
 import { EmptyGreeting, PrivateGreeting } from "@/components/chat/empty-state";
@@ -583,6 +584,10 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
   // The task hook is created below the chat hook (it follows the conversation
   // id the chat hook learns), so the stream reaches it through a ref.
   const adoptWorkRef = React.useRef<(session: ClientWorkSession) => void>(() => {});
+  // Tracks whether the last turn ended via Stop so auto-drain never fires after
+  // a manual cancel.
+  const manualStopRef = React.useRef(false);
+  const lastFinishReasonRef = React.useRef<ClientMessage["finishReason"] | null>(null);
 
   React.useEffect(() => {
     setActiveConversationId(conversationId);
@@ -647,6 +652,7 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
       }
     },
     onDone: (_assistant, meta) => {
+      lastFinishReasonRef.current = meta?.finishReason ?? null;
       const id = createdIdRef.current ?? conversationId;
       // Settings › Notifications: a system notification and/or chime when the
       // reply finished while the reader was in another tab or app.
@@ -3078,6 +3084,174 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
     : undefined;
 
   const onComposerSend = useLatestHandler(sendFromComposer);
+
+  // ——— Codex-style Queue & Steer: non-interrupting mid-turn follow-ups ———
+  const [queuedFollowUps, setQueuedFollowUps] = React.useState<QueuedFollowUp[]>([]);
+  const queuedFollowUpsRef = React.useRef<QueuedFollowUp[]>(queuedFollowUps);
+  queuedFollowUpsRef.current = queuedFollowUps;
+
+  // Isolate queued items per conversation / privacy mode.
+  React.useEffect(() => {
+    queuedFollowUpsRef.current = [];
+    setQueuedFollowUps([]);
+    manualStopRef.current = false;
+    lastFinishReasonRef.current = null;
+  }, [conversationId, privateMode]);
+
+  const enqueueFollowUp = React.useCallback(
+    (
+      text: string,
+      attachments: ClientAttachment[],
+      options?: import("@/hooks/use-chat").SendOptions,
+    ): import("@/hooks/use-chat").SendResult => {
+      const trimmed = text.trim();
+      if (!trimmed && attachments.length === 0) return { accepted: false };
+      if (queuedFollowUpsRef.current.length >= MAX_CLIENT_QUEUED_FOLLOW_UPS) {
+        toast.error(`Up to ${MAX_CLIENT_QUEUED_FOLLOW_UPS} follow-up messages can be queued at once.`);
+        return { accepted: false };
+      }
+      const nextItem: QueuedFollowUp = {
+        id:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `queued-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        text: trimmed,
+        attachments,
+        options,
+        createdAt: Date.now(),
+      };
+      const next = [...queuedFollowUpsRef.current, nextItem];
+      queuedFollowUpsRef.current = next;
+      setQueuedFollowUps(next);
+      return { accepted: true, queued: true };
+    },
+    [],
+  );
+
+  const removeQueuedFollowUp = React.useCallback((id: string) => {
+    const next = queuedFollowUpsRef.current.filter((item) => item.id !== id);
+    queuedFollowUpsRef.current = next;
+    setQueuedFollowUps(next);
+  }, []);
+
+  const requestMidTurnSteer = React.useCallback(
+    async (text: string): Promise<"injected" | "client_queue"> => {
+      if (privateMode || !currentConversationId) return "client_queue";
+      try {
+        const res = await fetch("/api/chat/steer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ conversationId: currentConversationId, text }),
+        });
+        if (!res.ok) return "client_queue";
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          accepted?: boolean;
+          mode?: "injected" | "client_queue";
+        } | null;
+        return data?.ok && data?.accepted && data?.mode === "injected" ? "injected" : "client_queue";
+      } catch {
+        return "client_queue";
+      }
+    },
+    [currentConversationId, privateMode],
+  );
+
+  const steerLiveFromComposer = React.useCallback(
+    async (
+      text: string,
+      attachments: ClientAttachment[],
+      options?: import("@/hooks/use-chat").SendOptions,
+    ): Promise<import("@/hooks/use-chat").SendResult> => {
+      const trimmed = text.trim();
+      if (!trimmed && attachments.length === 0) return { accepted: false };
+      if (attachments.length > 0 || privateMode || !currentConversationId) {
+        return enqueueFollowUp(text, attachments, options);
+      }
+      const mode = await requestMidTurnSteer(trimmed);
+      if (mode === "injected") {
+        toast.message("Live follow-up sent — incorporating on the next step.");
+        return { accepted: true };
+      }
+      return enqueueFollowUp(text, attachments, options);
+    },
+    [currentConversationId, enqueueFollowUp, privateMode, requestMidTurnSteer],
+  );
+
+  const steerQueuedFollowUp = React.useCallback(
+    (id: string) => {
+      const target = queuedFollowUpsRef.current.find((item) => item.id === id);
+      if (!target || target.steering || target.attachments.length > 0) return;
+      const marked = queuedFollowUpsRef.current.map((item) =>
+        item.id === id ? { ...item, steering: true } : item,
+      );
+      queuedFollowUpsRef.current = marked;
+      setQueuedFollowUps(marked);
+
+      void requestMidTurnSteer(target.text).then((mode) => {
+        if (mode === "injected") {
+          const remaining = queuedFollowUpsRef.current.filter((item) => item.id !== id);
+          queuedFollowUpsRef.current = remaining;
+          setQueuedFollowUps(remaining);
+          toast.message("Live follow-up sent — incorporating on the next step.");
+          return;
+        }
+        const current = queuedFollowUpsRef.current;
+        const found = current.find((item) => item.id === id);
+        if (!found) return;
+        const reordered = [{ ...found, steering: false }, ...current.filter((item) => item.id !== id)];
+        queuedFollowUpsRef.current = reordered;
+        setQueuedFollowUps(reordered);
+        toast.message("Finishing this reply — queued to send next.");
+      });
+    },
+    [requestMidTurnSteer],
+  );
+
+  const onComposerQueue = useLatestHandler(enqueueFollowUp);
+  const onComposerSteerLive = useLatestHandler(steerLiveFromComposer);
+
+  // Auto-drain the first queued follow-up when a turn completes cleanly
+  // (`isBusy` transitions true → false and was NOT manually stopped/errored).
+  const wasBusyForQueueRef = React.useRef(chat.isBusy);
+  React.useEffect(() => {
+    const wasBusy = wasBusyForQueueRef.current;
+    wasBusyForQueueRef.current = chat.isBusy;
+    if (chat.isBusy) {
+      if (!wasBusy) {
+        manualStopRef.current = false;
+        lastFinishReasonRef.current = null;
+      }
+      return;
+    }
+    if (!wasBusy) return;
+    if (
+      manualStopRef.current ||
+      chat.status === "error" ||
+      lastFinishReasonRef.current === "user_stopped" ||
+      chat.pendingClarification ||
+      voiceOpen ||
+      voiceSaving ||
+      !!voiceSaveError ||
+      voiceTurnSending
+    ) {
+      return;
+    }
+    const queue = queuedFollowUpsRef.current;
+    if (queue.length === 0) return;
+    const [next, ...rest] = queue;
+    queuedFollowUpsRef.current = rest;
+    setQueuedFollowUps(rest);
+    void sendFromComposerRef.current(next.text, next.attachments, next.options);
+  }, [
+    chat.isBusy,
+    chat.status,
+    chat.pendingClarification,
+    voiceOpen,
+    voiceSaving,
+    voiceSaveError,
+    voiceTurnSending,
+  ]);
   const onSubmitClarification = useLatestHandler((answers: Parameters<typeof chat.resolvePendingClarification>[0]) => chat.resolvePendingClarification(answers));
   const onSkipClarification = useLatestHandler(() => chat.resolvePendingClarification([], true));
   const onOpenVoice = useLatestHandler(openVoice);
@@ -3128,6 +3302,12 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
       ) : undefined}
       isBusy={chat.isBusy}
       status={chat.status}
+      queuedMessages={queuedFollowUps}
+      onQueueMessage={onComposerQueue}
+      onSteerLive={onComposerSteerLive}
+      canSteerLive={!privateMode && !!currentConversationId && !voiceOpen}
+      onSteerQueued={steerQueuedFollowUp}
+      onRemoveQueued={removeQueuedFollowUp}
       // Stopping a deep-research turn has to stop BOTH halves. The stream is
       // only the tail of it: cancel the generation without cancelling the run
       // and a worker keeps searching and keeps spending against a turn nobody
@@ -3136,6 +3316,7 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
       onStop={
         guidingResearch
           ? () => {
+              manualStopRef.current = true;
               researchSteering.stop();
               chat.stop();
             }
@@ -3150,8 +3331,14 @@ export function ChatView({ conversationId, conversationKind, codeWorkspaceName, 
             ? // A task is not this conversation's generation, so there is no
               // stream to tear down beside it: Stop ends the attempt, the way
               // it already ends a research run.
-              () => void workSteering.stop()
-            : chat.stop
+              () => {
+                manualStopRef.current = true;
+                void workSteering.stop();
+              }
+            : () => {
+                manualStopRef.current = true;
+                chat.stop();
+              }
       }
       steering={
         guidingResearch

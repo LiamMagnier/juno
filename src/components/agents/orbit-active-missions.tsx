@@ -6,14 +6,13 @@ import { toast } from "sonner";
 import {
   ArrowUpRight,
   Check,
-  JunoOrbit,
+  Monitor,
   Pause,
   Play,
   Square,
   X,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import { AgentStatusBadge, type AgentRunStatus } from "@/components/ui/agent-status-badge";
 import { isTerminalStatus } from "@/lib/work/domain";
 import type { ClientWorkApproval, ClientWorkRun } from "@/lib/work/serializers";
 import type { ClientAgent } from "@/lib/agents/types";
@@ -28,7 +27,6 @@ import {
 import { actionVerb } from "@/components/work/approvals/action-verbs";
 import { statusSentence } from "@/components/work/work-vocabulary";
 import { TIMING } from "@/lib/interaction";
-import { staggerDelay } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { AgentFace } from "./agent-face";
 import { formatAgo, localStateSentence } from "./agent-bits";
@@ -39,30 +37,26 @@ interface HydratedSessionMeta {
   approvals: ClientWorkApproval[];
 }
 
-function statusToBadge(status: string): AgentRunStatus {
+function missionStatusWord(status: string): { label: string; dotClass: string; inkClass?: string } {
   switch (status) {
     case "waiting_approval":
-      return "waiting_approval";
+      return { label: "Needs approval", dotClass: "bg-status-needs-you-ink", inkClass: "text-status-needs-you-ink" };
     case "waiting_input":
-      return "waiting_for_input";
+      return { label: "Needs you", dotClass: "bg-status-needs-you-ink", inkClass: "text-status-needs-you-ink" };
     case "paused":
-      return "paused";
+      return { label: "Paused", dotClass: "bg-muted-foreground/40" };
     case "queued":
     case "preparing":
-      return "starting";
+      return { label: "Starting", dotClass: "bg-foreground/60" };
     case "running":
-      return "running";
-    case "completed":
-      return "completed";
+      return { label: "Running", dotClass: "bg-foreground" };
     case "failed":
     case "timed_out":
     case "budget_exceeded":
     case "host_offline":
-      return "failed";
-    case "cancelled":
-      return "cancelled";
+      return { label: "Blocked", dotClass: "bg-destructive-ink", inkClass: "text-destructive-ink" };
     default:
-      return "idle";
+      return { label: "Active", dotClass: "bg-muted-foreground/50" };
   }
 }
 
@@ -94,20 +88,21 @@ async function fetchSessionDetailWithApprovals(sessionId: string): Promise<Hydra
 }
 
 /**
- * Active Missions / Live Runs Strip on Orbit Home.
+ * Linear-style hairline-divided Active Missions list on Orbit Home.
  *
- * Shows live autonomous runs & `Needs you` items right below the Universal
- * Mission Composer with live step narrative, one-click inline `Approve / Deny`
- * (for non-irreversible HITL approvals, armed on `TIMING.approvalArm`),
- * Pause / Resume / Stop controls, and direct jump into the Split-Canvas stage.
+ * Clean, understated rows with status indicator, mission title, target agent,
+ * live step summary, and compact inline Approve / Deny / Open desktop / Stop
+ * actions.
  */
 export function OrbitActiveMissions({
   agents,
   onChanged,
+  onOpenDesktop,
   onStatsChange,
 }: {
   agents: readonly ClientAgent[];
   onChanged: () => void;
+  onOpenDesktop?: (agent: ClientAgent) => void;
   onStatsChange?: (stats: { running: number; needsYou: number }) => void;
 }) {
   const [sessions, setSessions] = React.useState<WorkInboxSession[]>([]);
@@ -132,7 +127,6 @@ export function OrbitActiveMissions({
     const needsYou = live.filter((s) => s.needsAttention || s.status === "waiting_approval" || s.status === "waiting_input").length;
     onStatsChange?.({ running, needsYou });
 
-    // Hydrate pending approvals + run ids for items that need attention or live controls.
     const toHydrate = live.slice(0, 6);
     if (toHydrate.length === 0) return;
     const entries = await Promise.all(
@@ -170,7 +164,6 @@ export function OrbitActiveMissions({
     };
   }, [load]);
 
-  // Fallback items from the agent roster (covers first SSR paint before client fetch lands).
   const rosterAttentionFallback = React.useMemo(() => {
     const knownSessionIds = new Set(sessions.map((s) => s.id));
     return agents.filter(
@@ -222,7 +215,7 @@ export function OrbitActiveMissions({
     const res = await decideWorkApproval(approval.id, approval.actionDigest, decision);
     setBusyKey(null);
     if (res.kind === "ok") {
-      toast.success(decision === "allowed" ? "Approved — mission continuing." : "Declined.");
+      toast.success(decision === "allowed" ? "Approved — continuing." : "Declined.");
       window.dispatchEvent(new CustomEvent(WORK_SYNC_EVENT));
       announceAgentsChanged();
       onChanged();
@@ -232,10 +225,6 @@ export function OrbitActiveMissions({
     }
   };
 
-  const needsYouCount =
-    sortedSessions.filter((s) => s.needsAttention || s.status === "waiting_approval" || s.status === "waiting_input").length +
-    rosterAttentionFallback.length;
-
   return (
     <section aria-labelledby="orbit-active-missions" className="orbit-active-missions">
       <div className="orbit-section-heading">
@@ -244,30 +233,20 @@ export function OrbitActiveMissions({
           <span className="font-mono text-caption font-normal tabular-nums text-muted-foreground">
             {totalCount}
           </span>
-          {needsYouCount > 0 ? (
-            <span className="inline-flex h-5 items-center rounded-full bg-signal-wash px-2 font-mono text-micro font-medium tabular-nums text-status-needs-you-ink">
-              {needsYouCount} needs you
-            </span>
-          ) : null}
         </h2>
       </div>
 
-      <ul className="grid grid-cols-1 gap-2.5 @[42rem]/orbit:grid-cols-2">
-        {sortedSessions.slice(0, 6).map((session, index) => {
+      <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface-1">
+        {sortedSessions.slice(0, 6).map((session) => {
           const agent = session.agentId ? agentById.get(session.agentId) ?? null : null;
           const meta = hydrated[session.id];
           const pendingApproval = meta?.approvals.find((a) => a.decision === "pending") ?? null;
           const isRunning = session.status === "running" || session.status === "preparing" || session.status === "queued";
           const isPaused = session.status === "paused";
-          const needsAttention = session.needsAttention || session.status === "waiting_approval" || session.status === "waiting_input";
           const href = stageHrefFor(session, agent);
 
           return (
-            <li
-              key={session.id}
-              style={staggerDelay(index, "tight")}
-              className="motion-safe:animate-rise-in [animation-fill-mode:backwards]"
-            >
+            <li key={session.id} className="border-b border-hairline last:border-b-0">
               <LiveMissionRow
                 session={session}
                 agent={agent}
@@ -275,8 +254,8 @@ export function OrbitActiveMissions({
                 href={href}
                 isRunning={isRunning}
                 isPaused={isPaused}
-                needsAttention={needsAttention}
                 busyKey={busyKey}
+                onOpenDesktop={agent && agent.executionTarget !== "mac" && onOpenDesktop ? () => onOpenDesktop(agent) : undefined}
                 onPause={() => void handleControl(session, "pause")}
                 onResume={() => void handleControl(session, "resume")}
                 onStop={() => void handleControl(session, "cancel")}
@@ -287,36 +266,55 @@ export function OrbitActiveMissions({
           );
         })}
 
-        {rosterAttentionFallback.map((agent, index) => {
+        {rosterAttentionFallback.map((agent) => {
           const href = agent.task?.conversationId
             ? `/chat/${encodeURIComponent(agent.task.conversationId)}?agent=machine`
             : agent.conversationId
               ? `/chat/${encodeURIComponent(agent.conversationId)}?agent=machine`
               : `/agents/${encodeURIComponent(agent.id)}`;
           return (
-            <li
-              key={`fallback-${agent.id}`}
-              style={staggerDelay(sortedSessions.length + index, "tight")}
-              className="motion-safe:animate-rise-in [animation-fill-mode:backwards]"
-            >
-              <Link
-                href={href}
-                className="orbit-card flex items-center gap-3 rounded-card border border-[hsl(var(--status-needs-you-ink)/0.35)] bg-[hsl(var(--surface-2))] px-3.5 py-3"
-              >
-                <AgentFace avatar={agent.avatar} state={agent.state} size={28} still />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2">
-                    <span className="truncate text-ui font-medium text-foreground">
+            <li key={`fallback-${agent.id}`} className="border-b border-hairline last:border-b-0">
+              <div className="orbit-row flex items-center gap-3 px-4 py-3">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    agent.state === "blocked" ? "bg-destructive-ink" : "bg-status-needs-you-ink",
+                  )}
+                />
+                <AgentFace avatar={agent.avatar} state={agent.state} size={22} still />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <Link href={href} className="truncate text-ui font-medium text-foreground hover:underline underline-offset-4">
                       {agent.task?.title?.trim() || agent.name}
-                    </span>
-                    <AgentStatusBadge status={agent.state === "blocked" ? "failed" : "waiting_approval"} size="sm" />
-                  </span>
-                  <span className="mt-0.5 block truncate text-caption text-muted-foreground">
+                    </Link>
+                    <span className="shrink-0 text-caption text-muted-foreground">{agent.name}</span>
+                  </div>
+                  <p className="truncate text-caption text-muted-foreground">
                     {localStateSentence(agent, agent.state)}
-                  </span>
-                </span>
-                <ArrowUpRight className="orbit-row__go size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </Link>
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {agent.executionTarget !== "mac" && onOpenDesktop ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onOpenDesktop(agent)}
+                      className="h-7 gap-1 rounded-full px-2.5 text-caption text-muted-foreground hover:text-foreground"
+                    >
+                      <Monitor className="size-3.5" aria-hidden="true" />
+                      <span className="hidden @[36rem]/orbit:inline">Open desktop</span>
+                    </Button>
+                  ) : null}
+                  <Button asChild size="sm" variant="ghost" className="h-7 gap-1 rounded-full px-2.5 text-caption text-foreground">
+                    <Link href={href}>
+                      <span>Review</span>
+                      <ArrowUpRight className="orbit-row__go size-3.5" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
             </li>
           );
         })}
@@ -332,8 +330,8 @@ function LiveMissionRow({
   href,
   isRunning,
   isPaused,
-  needsAttention,
   busyKey,
+  onOpenDesktop,
   onPause,
   onResume,
   onStop,
@@ -346,15 +344,14 @@ function LiveMissionRow({
   href: string;
   isRunning: boolean;
   isPaused: boolean;
-  needsAttention: boolean;
   busyKey: string | null;
+  onOpenDesktop?: () => void;
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
   onApprove: (approval: ClientWorkApproval) => void;
   onDeny: (approval: ClientWorkApproval) => void;
 }) {
-  // Arm inline Approve button after TIMING.approvalArm (prevents accidental instant taps).
   const [armed, setArmed] = React.useState(false);
   React.useEffect(() => {
     if (!pendingApproval) {
@@ -372,55 +369,46 @@ function LiveMissionRow({
     pendingApproval.risk !== "irreversible" &&
     Boolean(pendingApproval.actionDigest);
 
+  const statusMeta = missionStatusWord(session.status);
   const stepLine =
     pendingApproval?.summary ||
     session.currentStep ||
     statusSentence(session.status, agent?.name ?? null);
 
   return (
-    <div
-      className={cn(
-        "orbit-card relative flex flex-col gap-2.5 overflow-hidden rounded-card border bg-[hsl(var(--surface-2))] px-3.5 py-3",
-        needsAttention
-          ? "border-[hsl(var(--status-needs-you-ink)/0.38)]"
-          : "border-[hsl(var(--border-hairline))]",
-      )}
-    >
-      <div className="flex items-start gap-2.5">
-        {agent ? (
-          <span className="mt-0.5 shrink-0">
-            <AgentFace avatar={agent.avatar} state={agent.status === "paused" ? "sleeping" : agent.state} size={28} still />
-          </span>
-        ) : (
-          <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-control border border-[hsl(var(--border-hairline))] bg-background text-foreground">
-            <JunoOrbit className="size-4" aria-hidden="true" />
-          </span>
-        )}
+    <div className="orbit-row relative flex flex-wrap items-center gap-3 px-4 py-3">
+      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", statusMeta.dotClass)} />
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <Link
-              href={href}
-              className="min-w-0 truncate text-ui font-medium text-foreground hover:underline underline-offset-4"
-            >
-              {session.title.trim() || session.goal}
-            </Link>
-            <AgentStatusBadge status={statusToBadge(session.status)} size="sm" />
-          </div>
-          <p className="mt-0.5 line-clamp-1 text-caption text-muted-foreground">
-            {agent ? <span className="font-medium text-foreground">{agent.name} · </span> : null}
-            {stepLine}
-            <span className="whitespace-nowrap font-mono text-micro text-muted-foreground">
-              {` · ${formatAgo(session.lastActivityAt)}`}
-            </span>
-          </p>
+      {agent ? (
+        <span className="shrink-0">
+          <AgentFace avatar={agent.avatar} state={agent.status === "paused" ? "sleeping" : agent.state} size={22} still />
+        </span>
+      ) : null}
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <Link
+            href={href}
+            className="min-w-0 truncate text-ui font-medium text-foreground hover:underline underline-offset-4"
+          >
+            {session.title.trim() || session.goal}
+          </Link>
+          {agent ? <span className="shrink-0 text-caption text-muted-foreground">{agent.name}</span> : null}
+          <span className={cn("shrink-0 text-caption", statusMeta.inkClass ?? "text-muted-foreground")}>
+            {statusMeta.label}
+          </span>
         </div>
+        <p className="mt-0.5 truncate text-caption text-muted-foreground">
+          {stepLine}
+          <span className="whitespace-nowrap font-mono text-micro tabular-nums text-muted-foreground">
+            {` · ${formatAgo(session.lastActivityAt)}`}
+          </span>
+        </p>
       </div>
 
-      {/* Inline HITL Approve/Deny or Run Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1">
         {canInlineApprove && pendingApproval ? (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <>
             <Button
               type="button"
               size="sm"
@@ -435,8 +423,8 @@ function LiveMissionRow({
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              className="h-7 gap-1 rounded-full px-3 text-caption"
+              variant="ghost"
+              className="h-7 gap-1 rounded-full px-2.5 text-caption text-muted-foreground hover:text-foreground"
               disabled={busyKey !== null}
               loading={busyKey === `approval:${pendingApproval.id}:denied`}
               onClick={() => onDeny(pendingApproval)}
@@ -444,34 +432,46 @@ function LiveMissionRow({
               <X className="size-3.5" aria-hidden="true" />
               Deny
             </Button>
-          </div>
+          </>
         ) : (
-          <div className="flex items-center gap-1">
+          <>
+            {onOpenDesktop ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={onOpenDesktop}
+                className="h-7 gap-1 rounded-full px-2.5 text-caption text-muted-foreground hover:text-foreground"
+              >
+                <Monitor className="size-3.5" aria-hidden="true" />
+                <span className="hidden @[40rem]/orbit:inline">Open desktop</span>
+              </Button>
+            ) : null}
             {isRunning ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 gap-1 px-2 text-caption text-muted-foreground hover:text-foreground"
+                className="h-7 gap-1 rounded-full px-2 text-caption text-muted-foreground hover:text-foreground"
                 disabled={busyKey !== null}
                 loading={busyKey === `${session.id}:pause`}
                 onClick={onPause}
               >
                 <Pause className="size-3.5" aria-hidden="true" />
-                Pause
+                <span className="hidden @[48rem]/orbit:inline">Pause</span>
               </Button>
             ) : isPaused ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 gap-1 px-2 text-caption text-muted-foreground hover:text-foreground"
+                className="h-7 gap-1 rounded-full px-2 text-caption text-muted-foreground hover:text-foreground"
                 disabled={busyKey !== null}
                 loading={busyKey === `${session.id}:resume`}
                 onClick={onResume}
               >
                 <Play className="size-3.5" aria-hidden="true" />
-                Resume
+                <span className="hidden @[48rem]/orbit:inline">Resume</span>
               </Button>
             ) : null}
             {!isTerminalStatus(session.status) ? (
@@ -479,22 +479,22 @@ function LiveMissionRow({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-7 gap-1 px-2 text-caption text-muted-foreground hover:text-destructive-ink"
+                className="h-7 gap-1 rounded-full px-2 text-caption text-muted-foreground hover:text-destructive-ink"
                 disabled={busyKey !== null}
                 loading={busyKey === `${session.id}:cancel`}
                 onClick={onStop}
               >
                 <Square className="size-3" aria-hidden="true" />
-                Stop
+                <span>Stop</span>
               </Button>
             ) : null}
-          </div>
+          </>
         )}
 
-        <Button asChild size="sm" variant="ghost" className="ml-auto h-7 gap-1 rounded-full px-2.5 text-caption text-foreground">
+        <Button asChild size="sm" variant="ghost" className="h-7 gap-1 rounded-full px-2.5 text-caption text-foreground">
           <Link href={href}>
-            <span>{pendingApproval?.risk === "irreversible" ? "Review approval" : "Open stage"}</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            <span>{pendingApproval?.risk === "irreversible" ? "Review" : "Open"}</span>
+            <ArrowUpRight className="orbit-row__go size-3.5" aria-hidden="true" />
           </Link>
         </Button>
       </div>

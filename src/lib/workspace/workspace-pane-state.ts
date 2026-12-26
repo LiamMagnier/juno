@@ -24,6 +24,9 @@ export type FocusModeReason = "canvas" | "code" | "agent";
 
 export interface WorkspacePaneCapabilities {
   hasFiles: boolean;
+  /** True while Code Workspace mode is active (shows Files tab immediately even at 0 files). */
+  codeWorkspaceActive?: boolean;
+  fileCount?: number;
   hasDiff: boolean;
   hasPreview: boolean;
   hasTerminal: boolean;
@@ -80,8 +83,12 @@ export type WorkspacePaneAction =
  */
 export function visibleWorkspaceTabs(caps: WorkspacePaneCapabilities): WorkspaceTabDescriptor[] {
   const tabs: WorkspaceTabDescriptor[] = [];
-  if (caps.hasFiles) {
-    tabs.push({ id: "files", label: WORKSPACE_TAB_LABELS.files });
+  if (caps.hasFiles || caps.codeWorkspaceActive) {
+    tabs.push({
+      id: "files",
+      label: WORKSPACE_TAB_LABELS.files,
+      count: caps.fileCount && caps.fileCount > 0 ? caps.fileCount : undefined,
+    });
   }
   if (caps.hasDiff) {
     tabs.push({

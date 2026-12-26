@@ -155,8 +155,11 @@ test("createUnifiedHarnessTurn wires intent router, model registry, budget guard
   // 6. Fold emitted additive activity rows with WorkspaceRightPane's stream adapter
   const folded = foldActivityStreamEvents(emittedActivity);
   assert.equal(folded.hasTechnicalContent, true);
-  assert.ok(folded.plans.length >= 1, "plan projection folded cleanly");
-  assert.equal(folded.plans[0].completedCount, folded.plans[0].totalCount, "plan marked completed on finish");
+  assert.equal(
+    folded.plans.length,
+    0,
+    "static deterministic 0/3 boilerplate plans must not leak into user-visible chat stream",
+  );
   assert.ok(folded.verifications.length >= 1, "verification projection folded cleanly");
   assert.equal(folded.verifications[0].status, "passed");
   assert.ok(folded.patches.length >= 1, "patch projection folded cleanly");

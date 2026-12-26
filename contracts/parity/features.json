@@ -146,6 +146,10 @@
           "status": "planned",
           "note": "Receipt refresh for a durable first submission, built for native recovery; the Swift apps append the turn first and have not adopted the durable pair (request.clientRequestId in the chat wire)."
         },
+        "/api/chat/steer": {
+          "status": "planned",
+          "note": "Non-interrupting mid-turn steering (Queue & Steer): injects a live follow-up into an active chat turn between tool rounds or returns mode=client_queue when the turn is finishing; native apps do not call it yet."
+        },
         "/api/chat/stream/[generationId]": "native",
         "/api/chat/stream/active": "native",
         "/api/code/console": {

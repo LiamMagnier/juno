@@ -25,6 +25,7 @@ import nextDynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
+  ArrowUp,
   AudioLines,
   Crop,
   Plus,
@@ -138,6 +139,7 @@ import type { SendOptions, SendResult } from "@/hooks/use-chat";
 import { readSkillInvocation, useChatSkills, YOURS_SOURCE_LABEL } from "@/components/chat/use-chat-skills";
 import { ComposerSkillsPanel } from "@/components/skills/composer-skills-panel";
 import { ComposerMediaParams, useMediaParams } from "@/components/chat/composer-media-params";
+import { ComposerQueueTray, type QueuedFollowUp } from "@/components/chat/composer-queue-tray";
 import { ComposerTray } from "@/components/chat/composer-tray";
 import { MenuEmpty, MenuSearch, MenuSkeleton } from "@/components/chat/composer-menu";
 import { trustPermitsAutoSelection, type ClientWorkSkill } from "@/lib/work/skills";
@@ -181,6 +183,26 @@ interface ComposerProps {
   isBusy: boolean;
   status: GenerationStatus;
   onStop: () => void;
+  /** Follow-up messages queued while the model is thinking/streaming (Queue & Steer). */
+  queuedMessages?: readonly QueuedFollowUp[];
+  /** Queue a follow-up while `isBusy` without interrupting the active turn. */
+  onQueueMessage?: (
+    text: string,
+    attachments: ClientAttachment[],
+    options?: SendOptions,
+  ) => Promise<SendResult> | SendResult | void;
+  /** Inject a live mid-turn steer while `isBusy` (falls back to client queue if finishing). */
+  onSteerLive?: (
+    text: string,
+    attachments: ClientAttachment[],
+    options?: SendOptions,
+  ) => Promise<SendResult> | SendResult | void;
+  /** True when live `/api/chat/steer` injection is supported for this thread. */
+  canSteerLive?: boolean;
+  /** Steer an already-queued item live mid-turn. */
+  onSteerQueued?: (id: string) => void;
+  /** Remove a queued item from the tray. */
+  onRemoveQueued?: (id: string) => void;
   /** An explicit destination choice; shown in both ordinary and steering mode. */
   modeControl?: React.ReactNode;
   /**
@@ -534,6 +556,12 @@ function ComposerImpl({
   isBusy,
   status,
   onStop,
+  queuedMessages,
+  onQueueMessage,
+  onSteerLive,
+  canSteerLive = false,
+  onSteerQueued,
+  onRemoveQueued,
   steering,
   modeControl,
   taskModeControl,
@@ -1419,6 +1447,15 @@ function ComposerImpl({
    * refuses it, in which case the draft simply stays where it was.
    */
   const sendBlocked = submitting || sendLocked || uploading || !!quotaReached;
+  const canMidTurnQueue =
+    isBusy &&
+    !steerMode &&
+    !voiceCall &&
+    !pendingClarification &&
+    status !== "checking" &&
+    (!!onQueueMessage || !!onSteerLive);
+  const hasBusyDraft = text.trim().length > 0 || sendAttachments.length > 0;
+  const showBusyQueueAction = canMidTurnQueue && hasBusyDraft && !sendBlocked;
   const canSend = steerMode
     ? // No attachments and no clarification answers: direction is words, and a
       // file cannot be handed to a run that is already reading.
@@ -1566,7 +1603,7 @@ function ComposerImpl({
     ],
   );
 
-  const submit = async (overrideText?: string) => {
+  const submit = async (overrideText?: string, busyMode?: "queue" | "steer") => {
     const draft = overrideText !== undefined ? overrideText : text;
     const trimmedDraft = draft.trim();
     if (
@@ -1662,7 +1699,7 @@ function ComposerImpl({
         ? serializeQuote(quote, draftForSend)
         : draftForSend;
       const connectorsForSend = await resolveSendConnectors(outgoing);
-      const result = await onSend(outgoing, sendAttachments, {
+      const sendPayloadOptions: SendOptions = {
         ...outgoingOptions,
         // A canvas modify drops `outgoingOptions` wholesale — it is its own
         // output protocol and a skill would be a third one — so the skill is
@@ -1679,7 +1716,14 @@ function ComposerImpl({
                 : rangesForStoredText(draft, tokensForText(draft, contextTokens)),
             }
           : null),
-      });
+      };
+      const result = canMidTurnQueue
+        ? busyMode === "steer" && onSteerLive
+          ? await onSteerLive(outgoing, sendAttachments, sendPayloadOptions)
+          : onQueueMessage
+            ? await onQueueMessage(outgoing, sendAttachments, sendPayloadOptions)
+            : await onSend(outgoing, sendAttachments, sendPayloadOptions)
+        : await onSend(outgoing, sendAttachments, sendPayloadOptions);
       if (result && result.accepted === false) {
         if (result.clarificationPending && ownsScope()) {
           if (ownsDraft() && draftSession.clearIfCurrent(ticket.revision)) {
@@ -2140,6 +2184,10 @@ function ComposerImpl({
       // which the field inserts when this leaves the event alone.
       if (!plainReturnSends(e)) return;
       e.preventDefault();
+      if (canMidTurnQueue) {
+        void submit(e.currentTarget.value, e.metaKey || e.ctrlKey ? "steer" : "queue");
+        return;
+      }
       void submit(e.currentTarget.value);
     }
   };
@@ -2163,6 +2211,24 @@ function ComposerImpl({
     setText(next);
     if (next.length <= COMPOSER_INLINE_SOFT_CHARS) setDraftExpanded(false);
   }, [setText]);
+
+  const handleEditQueued = React.useCallback(
+    (id: string) => {
+      const item = queuedMessages?.find((entry) => entry.id === id);
+      if (!item) return;
+      onRemoveQueued?.(id);
+      if (item.attachments.length > 0) addComposerAttachments(item.attachments);
+      setDraftText(item.text);
+      requestAnimationFrame(() => {
+        const field = textareaRef.current;
+        if (!field) return;
+        field.focus();
+        field.setSelectionRange(item.text.length, item.text.length);
+        autoresize();
+      });
+    },
+    [queuedMessages, onRemoveQueued, addComposerAttachments, setDraftText, autoresize],
+  );
 
   // Load the project list when the normal + menu opens, and also when a
   // brand-new chat already belongs to a project whose name is not loaded yet.
@@ -2444,6 +2510,7 @@ function ComposerImpl({
   // so the hint is right on a PC without a hydration mismatch.
   const modifierKey = useModifierKeyLabel();
   const attachShortcut = modifierKey === "⌘" ? "⌘U" : "Ctrl+U";
+  const steerShortcut = modifierKey === "⌘" ? "⌘↵" : "Ctrl+Enter";
 
   // ⌘U is the one attach shortcut, and the + menu's first row prints it. Bound
   // here rather than in use-global-shortcuts because it needs THIS composer's
@@ -3094,6 +3161,17 @@ function ComposerImpl({
         </div>
       )}
 
+      {!steerMode && queuedMessages && queuedMessages.length > 0 && onRemoveQueued && (
+        <ComposerQueueTray
+          queuedMessages={queuedMessages}
+          isBusy={isBusy}
+          canSteerLive={canSteerLive}
+          onSteer={onSteerQueued}
+          onEdit={handleEditQueued}
+          onRemove={onRemoveQueued}
+        />
+      )}
+
       {/*
        * Composer ⇄ Dictation live in the SAME grid cell and cross-fade.
        *
@@ -3491,7 +3569,11 @@ function ComposerImpl({
                       ? ""
                       : steerMode && steering
                         ? steering.placeholder
-                        : placeholder
+                        : canMidTurnQueue && !quote && modality === "chat"
+                          ? canSteerLive
+                            ? `Queue a follow-up… (${steerShortcut} to steer)`
+                            : "Queue a follow-up…"
+                          : placeholder
                   }
                   // The "/" palette is driven from here (focus never moves to
                   // it), so the field names the row the arrows are on. The @
@@ -3537,11 +3619,34 @@ function ComposerImpl({
               {contextUsage}
             </>
           )}
-          dictate={speechSupported ? {
+          dictate={speechSupported && !showBusyQueueAction ? {
             active: dictating,
             disabled: controlsLocked || dictating || voiceActive,
             onOpen: () => setDictating(true),
           } : undefined}
+          secondaryAction={showBusyQueueAction && !steerMode ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  data-composer-queue-action=""
+                  onClick={(event) =>
+                    void submit(undefined, event.metaKey || event.ctrlKey ? "steer" : "queue")
+                  }
+                  aria-label="Queue follow-up message"
+                  className="pressable inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-subtle bg-secondary px-3 text-ui font-medium text-foreground hover:bg-selected active:bg-selected coarse:h-11"
+                >
+                  <ArrowUp aria-hidden="true" className="size-4" motion="none" />
+                  <span>Queue</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>
+                {canSteerLive
+                  ? `Queue follow-up (Enter) · Steer live (${steerShortcut})`
+                  : "Queue follow-up (Enter)"}
+              </TooltipContent>
+            </Tooltip>
+          ) : undefined}
           primary={(!voiceCall || canSend) ? {
             face: PRIMARY_FACES[primaryFace],
             onClick: primaryFace === "stop" ? onStop : primaryFace === "voice" ? onOpenVoiceMode : () => void submit(),

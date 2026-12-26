@@ -6,23 +6,29 @@ import {
   ChevronRight,
   Circle,
   CircleDashed,
+  Eye,
   FileCode2,
+  FilePlus,
   GitCompare,
   ListChecks,
   Loader2,
   PanelRightOpen,
+  Pencil,
   Terminal,
+  Trash2,
   XCircle,
 } from "@/components/ui/icons";
 import { OrbitInlineMissionCard } from "@/components/agents/orbit-inline-mission-card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type {
-  FoldedStreamTechnicalState,
-  HarnessTransitionView,
-  PatchStreamView,
-  PlanStreamView,
-  VerificationStreamView,
+import {
+  isBoilerplateStreamPlan,
+  type FoldedStreamTechnicalState,
+  type HarnessTransitionView,
+  type PatchStreamView,
+  type PlanStreamView,
+  type VerificationStreamView,
+  type WorkspaceStepStreamView,
 } from "@/lib/workspace/stream-events";
 
 function formatDurationCompact(ms: number | undefined): string | null {
@@ -30,6 +36,243 @@ function formatDurationCompact(ms: number | undefined): string | null {
   if (ms < 1000) return `${Math.round(ms)}ms`;
   const sec = ms / 1000;
   return sec < 60 ? `${sec.toFixed(sec < 10 ? 1 : 0)}s` : `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
+}
+
+function isPreviewablePath(filePath: string): boolean {
+  return /\.(?:html?|tsx|jsx|svg)$/i.test(filePath);
+}
+
+function stepVerb(step: WorkspaceStepStreamView): string {
+  if (step.status === "running") {
+    if (step.operation === "enter") return "Opening";
+    if (step.operation === "list") return "Listing";
+    if (step.operation === "read") return "Reading";
+    if (step.operation === "modify") return "Editing";
+    if (step.operation === "delete") return "Deleting";
+    return "Creating";
+  }
+  if (step.status === "error") return "Failed";
+  if (step.operation === "enter") return "Opened";
+  if (step.operation === "list") return "Listed";
+  if (step.operation === "read") return "Read";
+  if (step.operation === "delete" || step.status === "deleted") return "Deleted";
+  if (step.operation === "modify" || step.status === "modified") return "Modified";
+  return "Created";
+}
+
+function WorkspaceStepIcon({ step }: { step: WorkspaceStepStreamView }) {
+  if (step.status === "running") {
+    return (
+      <Loader2
+        className="size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+        aria-hidden
+      />
+    );
+  }
+  if (step.status === "error") {
+    return <XCircle className="size-3.5 shrink-0 text-destructive" aria-hidden />;
+  }
+  if (step.status === "deleted" || step.operation === "delete") {
+    return <Trash2 className="size-3.5 shrink-0 text-destructive" aria-hidden />;
+  }
+  if (step.status === "created" || step.operation === "create") {
+    return <FilePlus className="size-3.5 shrink-0 text-success" aria-hidden />;
+  }
+  if (step.status === "modified" || step.operation === "modify") {
+    return <Pencil className="size-3.5 shrink-0 text-foreground" aria-hidden />;
+  }
+  return <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
+}
+
+/**
+ * Clean chronological list of real file/workspace operations with crisp
+ * tabular `+N` / `-M` diff counters and 1-click file navigation.
+ */
+export function WorkspaceStepFeed({
+  steps,
+  onOpenFile,
+  onOpenDiff,
+  compact = false,
+}: {
+  steps: readonly WorkspaceStepStreamView[];
+  onOpenFile?: (path: string) => void;
+  onOpenDiff?: (path?: string) => void;
+  compact?: boolean;
+}) {
+  const fileSteps = steps.filter((s) => s.operation !== "enter" || s.status === "running" || s.status === "error");
+  if (fileSteps.length === 0) return null;
+
+  return (
+    <ul
+      data-ws-step-feed=""
+      className={cn(
+        "divide-y divide-border/40",
+        compact ? "px-3 py-1" : "px-3 py-1.5",
+      )}
+    >
+      {fileSteps.map((step) => {
+        const hasPath = Boolean(step.path);
+        const canOpen = Boolean(hasPath && step.operation !== "enter" && step.operation !== "list");
+        const isDeleted = step.status === "deleted" || step.operation === "delete";
+        const added = step.addedLines ?? 0;
+        const removed = step.removedLines ?? 0;
+        const showDelta =
+          step.status !== "running" &&
+          step.status !== "read" &&
+          step.status !== "error" &&
+          (step.addedLines !== undefined || step.removedLines !== undefined);
+        const verb = stepVerb(step);
+
+        return (
+          <li
+            key={step.id}
+            data-ws-step-status={step.status}
+            className="ws-build-row"
+          >
+            <WorkspaceStepIcon step={step} />
+            <span className="shrink-0 text-caption text-muted-foreground">{verb}</span>
+            {canOpen && step.path ? (
+              <button
+                type="button"
+                onClick={() => (isDeleted ? onOpenDiff?.(step.path) : onOpenFile?.(step.path!))}
+                className="min-w-0 flex-1 truncate text-left font-mono text-caption text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title={step.path}
+              >
+                {step.path}
+              </button>
+            ) : (
+              <span className="min-w-0 flex-1 truncate text-caption text-foreground">
+                {step.path ?? step.label}
+              </span>
+            )}
+            {showDelta && (
+              <span className="shrink-0 font-mono text-label tabular-nums">
+                {added > 0 && <span className="text-success">+{added}</span>}
+                {added > 0 && removed > 0 && <span className="text-muted-foreground"> </span>}
+                {removed > 0 && <span className="text-destructive">-{removed}</span>}
+                {added === 0 && removed === 0 && <span className="text-muted-foreground">+0</span>}
+              </span>
+            )}
+            {step.status === "error" && step.detail && (
+              <span className="max-w-36 shrink-0 truncate text-caption text-destructive" title={step.detail}>
+                {step.detail}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Quiet, editorial Live Build Card rendered in the Chat column (`variant="chat"`)
+ * when Code Workspace is engaged. Replaces duplicate status pills and static
+ * boilerplate checklists with real chronological file progress.
+ */
+export function LiveWorkspaceBuildCard({
+  transition,
+  steps,
+  fileCount,
+  hasPreviewable,
+  onOpenWorkspace,
+  onOpenFile,
+  onOpenDiff,
+  onOpenPreview,
+}: {
+  transition?: HarnessTransitionView | null;
+  steps: readonly WorkspaceStepStreamView[];
+  fileCount: number;
+  hasPreviewable: boolean;
+  onOpenWorkspace: () => void;
+  onOpenFile: (path: string) => void;
+  onOpenDiff?: (path?: string) => void;
+  onOpenPreview?: () => void;
+}) {
+  const isRunning = steps.some((s) => s.status === "running");
+  const titleText = transition?.title || null;
+  const stackText = transition?.stack || null;
+  const subtitleParts: string[] = [];
+  if (titleText) subtitleParts.push(titleText);
+  if (stackText) subtitleParts.push(stackText);
+  const subtitle = subtitleParts.join(" · ");
+  const hasVisibleRows = steps.some((s) => s.operation !== "enter" || s.status === "running" || s.status === "error");
+
+  return (
+    <section
+      aria-label={titleText ? `Code Workspace: ${titleText}` : "Code Workspace"}
+      data-ws-live-build-card=""
+      data-ws-mode-transition={transition?.mode ?? "code"}
+      data-model-chosen={transition?.modelChosen ? "true" : "false"}
+      className="ws-stream-card my-2"
+    >
+      <div className="ws-stream-card__header">
+        {isRunning ? (
+          <Loader2
+            className="size-3.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+            aria-hidden
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              fileCount > 0 ? "bg-success" : "bg-primary",
+            )}
+          />
+        )}
+        <span className="shrink-0 text-label font-medium text-foreground">
+          {transition?.label || "Code Workspace"}
+        </span>
+        {subtitle && (
+          <>
+            <span aria-hidden="true" className="text-ink-tertiary">·</span>
+            <span className="min-w-0 truncate text-caption text-muted-foreground">{subtitle}</span>
+          </>
+        )}
+        <span className="min-w-0 flex-1" />
+        <span className="shrink-0 font-mono text-label tabular-nums text-muted-foreground">
+          {fileCount > 0
+            ? `${fileCount} ${fileCount === 1 ? "file" : "files"}`
+            : isRunning
+              ? "Building"
+              : "Ready"}
+        </span>
+        {hasPreviewable && onOpenPreview && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onOpenPreview}
+            className="h-7 shrink-0 gap-1 px-2 text-caption text-muted-foreground hover:text-foreground"
+          >
+            <Eye className="size-3.5" aria-hidden />
+            <span>Preview</span>
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onOpenWorkspace}
+          className="h-7 shrink-0 gap-1.5 px-2 text-caption text-muted-foreground hover:text-foreground"
+        >
+          <PanelRightOpen className="size-3.5" aria-hidden />
+          <span>Open workspace</span>
+        </Button>
+      </div>
+
+      {hasVisibleRows && (
+        <div className="border-t border-border/50 bg-background/40">
+          <WorkspaceStepFeed
+            steps={steps}
+            onOpenFile={onOpenFile}
+            onOpenDiff={onOpenDiff}
+          />
+        </div>
+      )}
+    </section>
+  );
 }
 
 /**
@@ -258,7 +501,7 @@ export function TestOutputCard({
   );
 }
 
-/** Compact patch summary pill rendered inline when harness emits file diffs. */
+/** Compact patch summary pill rendered inline when harness emits standalone file diffs. */
 export function PatchSummaryCard({
   patch,
   onOpenDiff,
@@ -362,49 +605,178 @@ export function HarnessModeTransitionBar({
   );
 }
 
-/** Combined inline container for folded Mode / Orbit Mission / Plan / Test / Patch stream cards. */
+/** Combined inline container for folded Mode / Orbit Mission / Plan / Test / Patch / Live Build stream cards. */
 export function StreamingTechnicalTray({
   state,
+  variant = "chat",
   onApprovePlan,
   onDeclinePlan,
+  onOpenFile,
   onOpenDiff,
+  onOpenPreview,
   onOpenTerminal,
   className,
 }: {
   state: FoldedStreamTechnicalState;
+  variant?: "chat" | "pane";
   onApprovePlan?: (planId: string) => void;
   onDeclinePlan?: (planId: string) => void;
+  onOpenFile?: (path: string) => void;
   onOpenDiff?: (path?: string) => void;
+  onOpenPreview?: () => void;
   onOpenTerminal?: () => void;
   className?: string;
 }) {
   if (!state.hasTechnicalContent) return null;
+
   const orbitMissions = state.orbitMissions ?? [];
+  const workspaceSteps = state.workspaceSteps ?? [];
+
+  // Filter out static unstarted deterministic boilerplate 0/3 plans while keeping
+  // all real model-authored plans, approval-gated plans, or progressed plans.
+  const visiblePlans = state.plans.filter(
+    (plan) => !isBoilerplateStreamPlan(plan) || plan.completedCount > 0 || Boolean(plan.awaitingApproval),
+  );
+
+  // Track unique live files across patches and workspace steps.
   const uniqueFiles = new Set<string>();
   for (const patch of state.patches) {
-    for (const f of patch.files) uniqueFiles.add(f.path);
+    for (const f of patch.files) {
+      if (f.change !== "delete") uniqueFiles.add(f.path);
+    }
   }
+  for (const step of workspaceSteps) {
+    if (step.path && step.status !== "deleted" && step.operation !== "delete" && step.operation !== "enter" && step.operation !== "list") {
+      uniqueFiles.add(step.path);
+    }
+  }
+
+  const hasPreviewable = [...uniqueFiles].some(isPreviewablePath);
+  const isCodeMode = state.modeTransition?.mode === "code";
+  const hasRealWorkspaceToolSteps = workspaceSteps.some((s) => Boolean(s.toolName));
+  const showChatBuildCard = variant === "chat" && (isCodeMode || hasRealWorkspaceToolSteps);
+
+  // Avoid duplicating patch summaries already shown inside the live build card or pane file log.
+  const coveredStepPaths = new Set(
+    workspaceSteps
+      .filter((s) => s.path && (s.operation === "create" || s.operation === "modify" || s.operation === "delete"))
+      .map((s) => s.path!),
+  );
+  const standalonePatches =
+    showChatBuildCard || (variant === "pane" && workspaceSteps.length > 0)
+      ? state.patches.filter((p) => !p.files.every((f) => coveredStepPaths.has(f.path)))
+      : state.patches;
+
+  const dispatchPaneEvent = (tab: "files" | "diff" | "preview" | "terminal" | "activity", path?: string) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("juno:open-workspace-pane", { detail: { tab, path } }));
+    }
+  };
+
+  const handleOpenFile = (path: string) => {
+    if (onOpenFile) {
+      onOpenFile(path);
+    } else {
+      dispatchPaneEvent("files", path);
+    }
+  };
+
+  const handleOpenPreview = () => {
+    if (onOpenPreview) {
+      onOpenPreview();
+    } else {
+      dispatchPaneEvent("preview");
+    }
+  };
+
   const openWorkspaceFromTray = () => {
-    const firstPath = state.patches[state.patches.length - 1]?.files[0]?.path;
+    const latestFile =
+      [...workspaceSteps].reverse().find((s) => s.path && s.operation !== "enter" && s.operation !== "delete")?.path ??
+      state.patches[state.patches.length - 1]?.files[0]?.path;
     if (typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("juno:open-workspace-pane", {
-          detail: { tab: state.modeTransition?.suggestedPaneTab ?? "files", path: firstPath },
+          detail: { tab: state.modeTransition?.suggestedPaneTab ?? "files", path: latestFile },
         }),
       );
     } else {
-      onOpenDiff?.(firstPath);
+      onOpenDiff?.(latestFile);
     }
   };
+
+  // In the right pane Activity tab, suppress the duplicate mode-transition bar.
+  const showWorkModeBar =
+    variant === "chat" &&
+    Boolean(state.modeTransition && state.modeTransition.mode === "work" && orbitMissions.length === 0);
+
+  const paneVisibleSteps =
+    variant === "pane"
+      ? workspaceSteps.filter((s) => s.operation !== "enter" || s.status === "running" || s.status === "error")
+      : [];
+
+  const hasRenderableContent =
+    showChatBuildCard ||
+    showWorkModeBar ||
+    paneVisibleSteps.length > 0 ||
+    orbitMissions.length > 0 ||
+    visiblePlans.length > 0 ||
+    standalonePatches.length > 0 ||
+    state.verifications.length > 0;
+
+  if (!hasRenderableContent) return null;
+
   return (
-    <div className={cn("my-2 space-y-2", className)} data-ws-technical-tray="">
-      {state.modeTransition && (state.modeTransition.mode === "code" || orbitMissions.length === 0) && (
+    <div
+      className={cn(variant === "pane" ? "mb-3 space-y-2.5" : "my-2 space-y-2", className)}
+      data-ws-technical-tray=""
+      data-variant={variant}
+    >
+      {showChatBuildCard && (
+        <LiveWorkspaceBuildCard
+          transition={state.modeTransition}
+          steps={workspaceSteps}
+          fileCount={uniqueFiles.size}
+          hasPreviewable={hasPreviewable}
+          onOpenWorkspace={openWorkspaceFromTray}
+          onOpenFile={handleOpenFile}
+          onOpenDiff={onOpenDiff}
+          onOpenPreview={handleOpenPreview}
+        />
+      )}
+
+      {showWorkModeBar && state.modeTransition && (
         <HarnessModeTransitionBar
           transition={state.modeTransition}
           fileCount={uniqueFiles.size}
-          onOpenWorkspace={state.modeTransition.mode === "code" ? openWorkspaceFromTray : undefined}
         />
       )}
+
+      {variant === "pane" && paneVisibleSteps.length > 0 && (
+        <section
+          aria-label="Live file changes"
+          data-ws-pane-activity-log=""
+          className="ws-stream-card"
+        >
+          <div className="ws-stream-card__header">
+            <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-label font-medium text-foreground">
+              Workspace activity
+            </span>
+            <span className="shrink-0 font-mono text-label tabular-nums text-muted-foreground">
+              {paneVisibleSteps.length} {paneVisibleSteps.length === 1 ? "event" : "events"}
+            </span>
+          </div>
+          <div className="border-t border-border/50 bg-background/40">
+            <WorkspaceStepFeed
+              steps={paneVisibleSteps}
+              onOpenFile={handleOpenFile}
+              onOpenDiff={onOpenDiff}
+              compact
+            />
+          </div>
+        </section>
+      )}
+
       {orbitMissions.map((mission) => (
         <OrbitInlineMissionCard
           key={mission.sessionId}
@@ -418,7 +790,8 @@ export function StreamingTechnicalTray({
           sandboxPosture={mission.sandboxPosture}
         />
       ))}
-      {state.plans.map((plan) => (
+
+      {visiblePlans.map((plan) => (
         <PlanStreamCard
           key={plan.planId}
           plan={plan}
@@ -426,9 +799,11 @@ export function StreamingTechnicalTray({
           onDecline={onDeclinePlan}
         />
       ))}
-      {state.patches.map((patch) => (
+
+      {standalonePatches.map((patch) => (
         <PatchSummaryCard key={patch.callId} patch={patch} onOpenDiff={onOpenDiff} />
       ))}
+
       {state.verifications.map((verification) => (
         <TestOutputCard
           key={verification.runId}

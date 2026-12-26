@@ -31,6 +31,7 @@ import { failDurableReceiptAtStart } from "@/lib/chat/turn/durable-receipt";
 import { createTurnTrace } from "@/lib/chat/turn/trace";
 import { emitTurnTrace } from "@/lib/chat/turn/trace-sink";
 import { isRefusal } from "@/lib/chat/turn/types";
+import { resolveProviderIdleTimeoutMs } from "@/lib/chat-stall";
 import { resolveCrossConversation, withCrossConversationSection } from "@/lib/chat/turn/cross";
 import { markCrossAnswered } from "@/lib/cross-conversation/store";
 
@@ -437,6 +438,10 @@ async function handleChat(req: Request) {
       baseSystemSections,
       trace,
       crossConversation,
+      stallIdleMs: resolveProviderIdleTimeoutMs({
+        workspaceCodeToolsOn: approvals.workspaceCodeToolsOn,
+        reasoningEffort: model.autoReasoningEffort ?? model.requestedEffort,
+      }),
     });
 
     // `after` runs once the response is settled — including when the client

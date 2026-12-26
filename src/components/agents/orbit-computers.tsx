@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, ChevronDown, ChevronRight, Cloud, Laptop, Plus, ShieldCheck, Zap } from "@/components/ui/icons";
+import { Check, ChevronDown, ChevronRight, Cloud, Laptop, Monitor, Plus, Zap } from "@/components/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,26 +23,9 @@ import { AgentFace } from "./agent-face";
 import { announceAgentsChanged, triggerKillSwitch, updateAgent } from "./agents-transport";
 import type { WorkHostsState } from "./use-work-hosts";
 
-/*
- * Orbit's computers: the real machines its agents work on.
- *
- * An agent runs either on its own cloud computer (a private Linux desktop,
- * src/lib/computer) or on one of the person's Macs through Work
- * (native/Packages/JunoWork: files, browser, and screen control when the Mac
- * allows it). The server has carried both for a while; Orbit never showed
- * them, so "which computer is Atlas using, and is it on?" had no answer
- * outside each agent's profile. This panel is that answer: one row per
- * machine, its live state in words, the faces of the agents that work there,
- * and one menu to move an agent onto it. Hiring picks the machine up front
- * (`RunsOnChip`).
- *
- * Presence comes from the Mac's own heartbeat (`ClientWorkHost.state`, from
- * `hostStateFor`): online, not responding, offline. Nothing here is a guess.
- */
-
 export type RunsOn = { target: "cloud" } | { target: "mac"; hostId: string | null };
 
-export const CLOUD_LABEL = "Cloud computer";
+export const CLOUD_LABEL = "Cloud sandbox";
 
 /** Where an agent works, in the shape the composer and the rows share. */
 export function runsOnOf(agent: Pick<ClientAgent, "executionTarget" | "preferredHostId">): RunsOn {
@@ -65,14 +48,13 @@ function presenceOf(host: ClientWorkHost): Presence {
 }
 
 const PRESENCE_WORDS: Record<Presence, string> = {
-  busy: "Working now",
+  busy: "Working",
   online: "Online",
   stale: "Not responding",
   offline: "Offline",
-  off: "Work switched off",
+  off: "Work off",
 };
 
-/** What the Mac lets an agent do, after its presence: the one capability people ask about. */
 function hostLine(host: ClientWorkHost): string {
   const presence = presenceOf(host);
   const words = PRESENCE_WORDS[presence];
@@ -82,13 +64,11 @@ function hostLine(host: ClientWorkHost): string {
   return [presence === "busy" && runs ? runs : words, control].join(" · ");
 }
 
-/** The agents working on this Mac: those that named it, and those that take any Mac. */
 function agentsOnHost(agents: readonly ClientAgent[], host: ClientWorkHost, hosts: readonly ClientWorkHost[]): ClientAgent[] {
   return agents.filter((agent) => {
     if (agent.executionTarget !== "mac") return false;
     const named = agent.preferredHostId ?? null;
     if (named === host.id) return true;
-    // No Mac named, or one that is gone: dispatch uses any of them.
     return named === null || !hosts.some((h) => h.id === named);
   });
 }
@@ -98,7 +78,6 @@ function sameMachine(a: RunsOn, b: RunsOn): boolean {
   return a.target === "cloud" || a.hostId === (b as { hostId: string | null }).hostId;
 }
 
-/** A row's face stack: up to three faces, then a count. */
 function FaceStack({ agents }: { agents: readonly ClientAgent[] }) {
   if (agents.length === 0) return null;
   const shown = agents.slice(0, 3);
@@ -108,14 +87,14 @@ function FaceStack({ agents }: { agents: readonly ClientAgent[] }) {
       {shown.map((agent, index) => (
         <span
           key={agent.id}
-          className={cn("grid size-7 place-items-center", index > 0 && "-ml-1.5")}
+          className={cn("grid size-6 place-items-center", index > 0 && "-ml-1.5")}
           style={{ zIndex: shown.length - index }}
         >
-          <AgentFace avatar={agent.avatar} state={agent.status === "paused" ? "sleeping" : agent.state} size={24} still />
+          <AgentFace avatar={agent.avatar} state={agent.status === "paused" ? "sleeping" : agent.state} size={22} still />
         </span>
       ))}
       {rest > 0 ? (
-        <span className="-ml-1 grid h-6 min-w-6 place-items-center rounded-full bg-secondary px-1.5 font-mono text-caption tabular-nums text-muted-foreground">
+        <span className="-ml-1 grid h-5 min-w-5 place-items-center rounded-full bg-secondary px-1 font-mono text-micro tabular-nums text-muted-foreground">
           {`+${rest}`}
         </span>
       ) : null}
@@ -123,19 +102,18 @@ function FaceStack({ agents }: { agents: readonly ClientAgent[] }) {
   );
 }
 
-/** The machine's glyph, with its presence as a dot on the corner, in the 28px seat a face takes in the Needs you rows. */
 function MachineMark({ kind, presence }: { kind: "cloud" | "mac"; presence: Presence }) {
   const Icon = kind === "cloud" ? Cloud : Laptop;
   return (
-    <span className="relative grid size-7 shrink-0 place-items-center text-foreground">
-      <Icon className="size-5" aria-hidden="true" />
-      <span className="orbit-machine__dot absolute bottom-0.5 right-0 size-2 rounded-full ring-2 ring-card" data-presence={presence} aria-hidden="true" />
+    <span className="relative grid size-7 shrink-0 place-items-center text-muted-foreground">
+      <Icon className="size-4.5" aria-hidden="true" />
+      <span className="orbit-machine__dot absolute bottom-0.5 right-0.5 size-2 rounded-full ring-2 ring-surface-1" data-presence={presence} aria-hidden="true" />
     </span>
   );
 }
 
 const PRESENCE_INK: Record<Presence, string> = {
-  busy: "text-presence-ink",
+  busy: "text-foreground",
   online: "text-success-ink",
   stale: "text-attention",
   offline: "text-muted-foreground",
@@ -156,7 +134,7 @@ function MoveHere({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Move an agent to ${label}`}
-        className="orbit-row__action grid size-7 shrink-0 place-items-center rounded-control text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        className="orbit-row__action grid size-7 shrink-0 place-items-center rounded-control text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Plus className="size-4" aria-hidden="true" />
       </DropdownMenuTrigger>
@@ -180,6 +158,7 @@ function MachineRow({
   detail,
   presence,
   agents,
+  action,
   move,
 }: {
   kind: "cloud" | "mac";
@@ -188,10 +167,11 @@ function MachineRow({
   detail: string | null;
   presence: Presence;
   agents: readonly ClientAgent[];
+  action?: React.ReactNode;
   move: React.ReactNode;
 }) {
   return (
-    <li className="orbit-row flex items-center gap-3 rounded-inner px-3 py-2.5" data-presence={presence}>
+    <li className="orbit-row flex items-center gap-3 border-b border-hairline px-4 py-3 last:border-b-0" data-presence={presence}>
       <MachineMark kind={kind} presence={presence} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-ui font-medium leading-5 text-foreground" translate={kind === "mac" ? "no" : undefined}>
@@ -203,6 +183,7 @@ function MachineRow({
         </span>
       </span>
       <FaceStack agents={agents} />
+      {action}
       {move}
     </li>
   );
@@ -212,11 +193,13 @@ export function OrbitComputers({
   agents,
   hosts,
   onRetry,
+  onOpenDesktop,
   onChanged,
 }: {
   agents: readonly ClientAgent[];
   hosts: WorkHostsState;
   onRetry: () => void;
+  onOpenDesktop?: (agent?: ClientAgent | null) => void;
   onChanged: () => void;
 }) {
   const macs = hosts.kind === "ok" ? hosts.hosts : [];
@@ -231,7 +214,7 @@ export function OrbitComputers({
     const res = await triggerKillSwitch(agent.id, { reason: "Quick kill-switch from Orbit Computers" });
     setKillingId(null);
     if (res.kind === "ok") {
-      toast.success(`Kill-switch engaged for ${agent.name}’s sandbox.`);
+      toast.success(`Stopped ${agent.name}’s sandbox.`);
       announceAgentsChanged();
       onChanged();
     } else if (res.kind === "failed") {
@@ -244,7 +227,7 @@ export function OrbitComputers({
     if (outcome.kind === "ok") {
       announceAgentsChanged();
       onChanged();
-      toast.success(`${agent.name} now works on ${label}`);
+      toast.success(`${agent.name} now runs on ${label}`);
     } else {
       toast.error(outcome.message || `Couldn’t move ${agent.name}.`);
     }
@@ -252,56 +235,73 @@ export function OrbitComputers({
 
   return (
     <section className="orbit-machines" aria-labelledby="orbit-computers">
-      <div className="orbit-label">
-        <h2 id="orbit-computers">
-          Computers
-        </h2>
+      <div className="orbit-section-heading">
+        <h2 id="orbit-computers">Machines</h2>
         {macs.length > 0 ? (
           <button
             type="button"
             onClick={() => openSettings("devices")}
-            className="ml-auto rounded-sm text-caption text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-caption text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
             Manage
           </button>
         ) : null}
       </div>
-      <ul className="nest-card nest-p-1 flex flex-col border border-[hsl(var(--border-hairline))] bg-[hsl(var(--surface-2))]">
+      <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface-1">
         <MachineRow
           kind="cloud"
-          // Without cloud desktops on this server the agents still work in the
-          // cloud (tasks, browsing, files); there is just no screen. "Cloud
-          // computer · Desktop not available" read as a broken computer.
           name={desktopConfigured ? CLOUD_LABEL : "Cloud"}
-          status={desktopConfigured ? (awake > 0 ? `${awake} isolated awake` : "Starts on demand") : "Tasks run here, without a desktop"}
-          detail={desktopConfigured ? "Per-agent hardened sandbox" : null}
+          status={desktopConfigured ? (awake > 0 ? `${awake} live` : "Starts on demand") : "Runs in cloud"}
+          detail={desktopConfigured ? "Isolated Linux desktop" : null}
           presence={awake > 0 ? "online" : "off"}
           agents={cloudAgents}
+          action={
+            onOpenDesktop ? (
+              <button
+                type="button"
+                onClick={() => onOpenDesktop(awakeAgents[0] ?? cloudAgents[0] ?? null)}
+                className="orbit-row__action inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-caption text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground"
+              >
+                <Monitor className="size-3.5" aria-hidden="true" />
+                <span>Open desktop</span>
+              </button>
+            ) : null
+          }
           move={
             <MoveHere
               label="the cloud"
               candidates={agents.filter((agent) => agent.executionTarget === "mac")}
-              onPick={(agent) => void move(agent, { target: "cloud" }, "its cloud computer")}
+              onPick={(agent) => void move(agent, { target: "cloud" }, "Cloud sandbox")}
             />
           }
         />
         {awakeAgents.map((agent) => (
           <li
             key={`sandbox-${agent.id}`}
-            className="flex items-center gap-2.5 border-t border-border/40 px-3 py-2 text-caption"
+            className="orbit-row flex items-center gap-3 border-b border-hairline px-4 py-2.5 text-caption last:border-b-0"
           >
-            <ShieldCheck className="size-3.5 shrink-0 text-success-ink" aria-hidden="true" />
+            <span className="size-2 shrink-0 rounded-full bg-success" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-foreground">
-              {agent.name}’s sandbox <span className="font-mono text-micro text-muted-foreground">· isolated</span>
+              {agent.name} <span className="text-muted-foreground">· live desktop</span>
             </span>
+            {onOpenDesktop ? (
+              <button
+                type="button"
+                onClick={() => onOpenDesktop(agent)}
+                className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-caption text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground"
+              >
+                <Monitor className="size-3.5" aria-hidden="true" />
+                <span>Open</span>
+              </button>
+            ) : null}
             <button
               type="button"
               disabled={killingId === agent.id}
               onClick={() => void killSandbox(agent)}
-              className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-micro font-medium text-destructive-ink hover:bg-destructive/15 disabled:opacity-50"
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-caption text-muted-foreground transition-colors duration-fast hover:bg-destructive/10 hover:text-destructive-ink disabled:opacity-50"
             >
               <Zap className="size-3" aria-hidden="true" />
-              {killingId === agent.id ? "Stopping…" : "Kill-switch"}
+              <span>{killingId === agent.id ? "Stopping…" : "Stop"}</span>
             </button>
           </li>
         ))}
@@ -328,11 +328,11 @@ export function OrbitComputers({
           );
         })}
         {hosts.kind === "loading" ? (
-          <li className="px-3 py-2.5 text-caption text-muted-foreground" role="status" aria-live="polite">
-            Checking your Macs…
+          <li className="px-4 py-3 text-caption text-muted-foreground" role="status" aria-live="polite">
+            Checking paired Macs…
           </li>
         ) : hosts.kind === "failed" ? (
-          <li className="flex flex-wrap items-baseline gap-x-2 px-3 py-2.5 text-caption text-muted-foreground" role="status">
+          <li className="flex flex-wrap items-baseline gap-x-2 px-4 py-3 text-caption text-muted-foreground" role="status">
             <span>{hosts.message}</span>
             <button
               type="button"
@@ -350,25 +350,20 @@ export function OrbitComputers({
   );
 }
 
-/**
- * No Mac yet: a row in the same list, saying what connecting one gives. The
- * pairing happens in the Mac app (sign in, turn on Work), so the way in is
- * the download; the list picks the Mac up on its next poll.
- */
 function ConnectMac() {
   return (
     <li>
       <Link
         href="/download"
-        className="orbit-row group/connect flex items-center gap-3 rounded-inner px-3 py-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="orbit-row group/connect flex items-center gap-3 px-4 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <span className="grid size-7 shrink-0 place-items-center text-muted-foreground">
-          <Laptop className="size-5" aria-hidden="true" />
+          <Laptop className="size-4.5" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-ui font-medium leading-5 text-foreground">Connect your Mac</span>
           <span className="block text-pretty text-caption leading-4 text-muted-foreground">
-            {`Use your own computer without renting a cloud desktop. Install ${PRODUCT_NAME} for Mac and turn on Work.`}
+            {`Run agents directly on your computer via ${PRODUCT_NAME} for Mac.`}
           </span>
         </span>
         <ChevronRight className="orbit-row__go size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -377,11 +372,6 @@ function ConnectMac() {
   );
 }
 
-/**
- * The composer's machine choice: where a new agent will work. Cloud by
- * default; each Mac with its live state, so picking an offline one is a
- * choice made knowing it (its tasks wait for it).
- */
 export function RunsOnChip({
   value,
   onChange,
@@ -395,30 +385,27 @@ export function RunsOnChip({
 }) {
   const macs = hosts.kind === "ok" ? hosts.hosts.filter((host) => host.enabled) : [];
   const chosen = value.target === "mac" ? macs.find((host) => host.id === value.hostId) ?? null : null;
-  const label = value.target === "cloud" ? "Cloud" : chosen?.displayName ?? "Your Mac";
+  const label = value.target === "cloud" ? "Cloud sandbox" : chosen?.displayName ?? "Mac";
   const Icon = value.target === "cloud" ? Cloud : Laptop;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label={`Runs on: ${label}`}
-        // Chat's composer chip (composer-shell.tsx): a borderless pill on the
-        // row's 36px line, 44 under touch. It was an outlined 32px pill, the
-        // one bordered control on a composer row.
         className={cn(composerChipClass, "max-w-[12rem] shrink-0")}
       >
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate" translate={chosen ? "no" : undefined}>
           {label}
         </span>
         <ChevronDown className={composerChevronClass} aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72">
-        <DropdownMenuLabel>Works on</DropdownMenuLabel>
+        <DropdownMenuLabel>Target machine</DropdownMenuLabel>
         <RunsOnItem
           icon={Cloud}
           title={CLOUD_LABEL}
-          detail="Its own private desktop. Works with your laptop closed."
+          detail="Isolated Linux desktop. Works with your laptop closed."
           checked={value.target === "cloud"}
           onSelect={() => onChange({ target: "cloud" })}
         />
@@ -482,4 +469,3 @@ function RunsOnItem({
     </DropdownMenuItem>
   );
 }
-
